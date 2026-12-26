@@ -16,3 +16,10 @@ def test_parse_boxes_times_and_retired_classes():
 def test_parse_error():
     with pytest.raises(RuntimeError, match="sin memoria"):
         aeon_ai._parse("ERROR: sin memoria", ["a"], ["a"])
+
+
+def test_mascot_names():
+    import crops
+    assert crops.mascot("frambuesa") == "Rubi" and crops.mascot("frutilla") == "Fragi"
+    assert crops.mascot("cranberry") == "Bacsi"          # no está en el catálogo, pero tiene la suya
+    assert set(crops.CROPS) <= set(crops.MASCOTS) and len(set(crops.MASCOTS.values())) == len(crops.MASCOTS)

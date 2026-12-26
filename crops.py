@@ -63,21 +63,28 @@ DEFAULT = "frambuesa"
 MODULE = "Fenología y mediciones"
 
 # Cultivos del selector del inicio (fruto dibujado en assets/crops_fruit/<id>.png) y su
-# mascota. Los que no están en CROPS aún no tienen escala ni datos: se ven «Próximamente».
+# mascota (del nombre científico o en inglés: Rubus, Fragaria, Corylus…). Los que no están en CROPS aún no tienen escala ni datos: se ven «Próximamente».
 CATALOG = (
     ("frambuesa", "Frambuesa", "Frutal", "Rubi"),
     ("arandano", "Arándano", "Frutal", "Azulín"),
-    ("cerezo", "Cerezo", "Frutal", "Cerecín"),
-    ("manzano", "Manzano", "Frutal", "Pipo"),
-    ("vid", "Vid", "Frutal", "Uvina"),
-    ("nogal", "Nogal", "Frutal", "Nogui"),
-    ("avellano", "Avellano europeo", "Frutal", "Avellín"),
-    ("frutilla", "Frutilla", "Frutal menor", "Fruti"),
-    ("trigo", "Trigo", "Cultivo", "Trigui"),
-    ("maiz", "Maíz", "Cultivo", "Choclín"),
-    ("tomate", "Tomate", "Hortaliza", "Tomi"),
-    ("papa", "Papa", "Hortaliza", "Papín"),
+    ("cerezo", "Cerezo", "Frutal", "Cherr"),
+    ("manzano", "Manzano", "Frutal", "Malú"),
+    ("vid", "Vid", "Frutal", "Grapi"),
+    ("nogal", "Nogal", "Frutal", "Jugla"),
+    ("avellano", "Avellano europeo", "Frutal", "Cory"),
+    ("frutilla", "Frutilla", "Frutal menor", "Fragi"),
+    ("trigo", "Trigo", "Cultivo", "Triti"),
+    ("maiz", "Maíz", "Cultivo", "Zea"),
+    ("tomate", "Tomate", "Hortaliza", "Lyco"),
+    ("papa", "Papa", "Hortaliza", "Tuber"),
 )
+
+MASCOTS = {cid: mascot for cid, _name, _kind, mascot in CATALOG} | {"cranberry": "Bacsi"}
+
+
+def mascot(crop_id: str | None = None) -> str:
+    """Nombre de la mascota del cultivo: «Rubi»."""
+    return MASCOTS.get(crop_id or _current) or MASCOTS[DEFAULT]
 
 
 def title(crop_id: str | None = None) -> str:

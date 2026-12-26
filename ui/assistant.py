@@ -89,10 +89,7 @@ def name_for(who: str) -> str:
     if who in NAMES:
         return NAMES[who]
     import crops
-    for cid, _n, _g, mascot in crops.CATALOG:
-        if cid == theme.crop_id:
-            return mascot
-    return "Rubi"
+    return crops.mascot(theme.crop_id)
 
 
 class Mascot(Image):
