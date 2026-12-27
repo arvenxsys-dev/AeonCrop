@@ -25,6 +25,7 @@ class CampoMap(TrialMap):
         self.on_tap_m, self.on_view = on_tap, on_view
         self.sheet_h = 0.0           # lo que tapa la ficha de abajo
         self.me = None               # (x, y, precisión m) en metros del plano
+        self._me_drawn = None        # la última posición dibujada
         self.goal = None             # parcela a la que se va: (x, y)
         self.spot = None             # punto tocado fuera de un ensayo
         self.sel = None              # (uid, clave de la parcela)
@@ -367,4 +368,8 @@ class CampoMap(TrialMap):
     def set_me(self, lat, lon, acc):
         x, y = to_plan(self.plan, lat, lon)
         self.me = (x, y, acc)
-        self._redraw()
+        # Quieto (el GPS informa cada medio segundo) no se redibuja todo el mapa.
+        if self._me_drawn is None or math.dist(self._me_drawn[:2], (x, y)) > .4 \
+                or abs(self._me_drawn[2] - acc) > max(.5, acc * .15):
+            self._me_drawn = self.me
+            self._redraw()

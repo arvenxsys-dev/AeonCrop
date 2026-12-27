@@ -48,18 +48,39 @@ class GpsMap(TrialMap):
         self.me = None              # (lat, lon, precisión)
         self.mks = []               # [(lat, lon, texto, color, elegida)]
         self.goal = None            # (lat, lon) donde debería estar el punto que se marca
+        self._me_ins = None         # dibujo de mi posición: se mueve sin rehacer el mapa
 
     def set_gps(self, me=None, mks=None, goal=False):
         if me is not None:
             self.me = me
+            if mks is None and goal is False and self._move_me():
+                return
         if mks is not None:
             self.mks = mks
         if goal is not False:
             self.goal = goal
         self._redraw()
 
+    def _move_me(self) -> bool:
+        """Corre solo mi punto (llega una lectura cada medio segundo). False: hay que dibujar."""
+        if self._me_ins is None or self._drawn is None or self._drawn[2] != tuple(self.size) or self.rotate:
+            return False
+        s, pan, _size = self._drawn             # la escala con que está hecho el dibujo
+        mw, mh = self._dims()
+        px, py = to_plan(self.plan, *self.me[:2])
+        x = self.width / 2 + (px - mw / 2) * s + pan[0]
+        y = self.height / 2 + (py - mh / 2) * s + pan[1]
+        R = max(dp(7), self.me[2] * s)
+        halo, ring, white, dot = self._me_ins
+        halo.pos, halo.size = (x - R, y - R), (2 * R, 2 * R)
+        ring.circle = (x, y, R)
+        white.pos = (x - dp(8), y - dp(8))
+        dot.pos = (x - dp(6), y - dp(6))
+        return True
+
     def _overlay(self, ts):
         super()._overlay(ts)
+        self._me_ins = None
         s = self._base() * self.zoom                       # px por metro
         P = lambda lat, lon: ts(*to_plan(self.plan, lat, lon))   # noqa: E731
         if self.goal:
@@ -90,13 +111,14 @@ class GpsMap(TrialMap):
             x, y = P(lat, lon)
             R = max(dp(7), acc * s)
             Color(*c(BLUE, .18))
-            Ellipse(pos=(x - R, y - R), size=(2 * R, 2 * R))
+            halo = Ellipse(pos=(x - R, y - R), size=(2 * R, 2 * R))
             Color(*c(BLUE, .7))
-            Line(circle=(x, y, R), width=dp(1))
+            ring = Line(circle=(x, y, R), width=dp(1))
             Color(1, 1, 1, 1)
-            Ellipse(pos=(x - dp(8), y - dp(8)), size=(dp(16), dp(16)))
+            white = Ellipse(pos=(x - dp(8), y - dp(8)), size=(dp(16), dp(16)))
             Color(*c(BLUE))
-            Ellipse(pos=(x - dp(6), y - dp(6)), size=(dp(12), dp(12)))
+            dot = Ellipse(pos=(x - dp(6), y - dp(6)), size=(dp(12), dp(12)))
+            self._me_ins = (halo, ring, white, dot)
 
 
 # ============================================================================ pantalla
@@ -113,6 +135,7 @@ class GpsTrackScreen(PlScreen):
         self.marking = None      # clave de la marca en curso
         self.preview = None      # resultado del ajuste aún sin guardar
         self.sel = ""
+        self._centered = False
         self.build()
         self.start_gps()
 
@@ -128,6 +151,8 @@ class GpsTrackScreen(PlScreen):
             if not ok:
                 self.gps_state("Sin permiso de ubicación: actívelo para la app en Ajustes.")
                 return
+            if app().sm.current_screen is not self and self.parent is None:
+                return                        # se salió mientras se pedía el permiso
             self._stream = geo.LocationStream(self.on_fix, lambda msg: self.gps_state(msg))
             self._stream.start()
             if not geo.IS_ANDROID:
@@ -140,15 +165,23 @@ class GpsTrackScreen(PlScreen):
             st.stop()
         self._stream = None
 
+    def _away_m(self) -> float:
+        """Metros desde mi posición hasta el borde del plano del predio (0 = adentro)."""
+        plan = self.p["plan"]
+        x, y = to_plan(plan, *self.me[:2])
+        return math.hypot(max(0, -x, x - plan["w"]), max(0, -y, y - plan["h"]))
+
     def on_fix(self, lat, lon, acc, t=None):
+        if not getattr(self, "map", None):
+            return                            # sin predios o sin diseños: no hay mapa
         self.me = (lat, lon, acc)
-        if self.marking:
+        if self.marking and not getattr(self._stream, "rough", False):
             self.fixes.append((lat, lon, acc, t or time.time()))
             self._mark_tick()
         self.map.set_gps(me=self.me)
         self.gps_state()
-        if getattr(self, "_follow", True) and not getattr(self, "_centered", False):
-            self._centered = True
+        if not self._centered and acc <= 100 and self._away_m() < 300:
+            self._centered = True             # lejos del predio se queda a la vista el ensayo
             self.center_me()
 
     def gps_state(self, msg=None):
@@ -162,7 +195,17 @@ class GpsTrackScreen(PlScreen):
             w.text = "Buscando satélites… (al aire libre, lejos de techos)"
             return
         lat, lon, acc = self.me
+        st = getattr(self, "_stream", None)
         txt = f"GPS [color={_acc_color(acc)}]±{acc:.1f} m[/color]"
+        if not getattr(st, "precise", True):
+            txt = "Ubicación solo aproximada: elija «Precisa» en los permisos de la app"
+        elif getattr(st, "rough", False):
+            txt = f"Posición aproximada (±{acc:.0f} m): buscando satélites, mejor al aire libre"
+        away = self._away_m()
+        if away > 300:
+            w.markup = True
+            w.text = f"{txt}  ·  está a {away / 1000:.1f} km del predio".replace(".", ",")
+            return
         t = self._target(self.sel)
         p = G.predicted(self.d, self.sel) if self.sel and self.d.get("geo") else None
         if t and p:
@@ -335,6 +378,9 @@ class GpsTrackScreen(PlScreen):
     def center_me(self):
         if not self.me:
             app().toast("Aún no hay señal GPS")
+            return
+        if self._away_m() > 300:
+            app().toast(f"Está a {self._away_m() / 1000:.1f} km de este predio".replace(".", ","))
             return
         self.map.focus_box(*self._box([self.me[:2]], 25), fill=.8)
 

@@ -80,3 +80,72 @@ def test_one_mark_only_moves_and_marks_edit():
     assert m["edited"] and abs((m["lat"] + 36.5001) * G.M_LAT - 1.0) < 1e-6
     G.set_mark(d, "0:head", None)
     assert G.marks(d) == {}
+
+
+# ---------------------------------------------------------------- lecturas del teléfono (geo.py)
+class _Loc:
+    def __init__(self, prov, acc, lat=-36.5, lon=-72.1):
+        self.prov, self.acc, self.lat, self.lon = prov, acc, lat, lon
+
+    def hasAccuracy(self): return True          # noqa: E704, N802
+    def getAccuracy(self): return self.acc      # noqa: E704, N802
+    def getLatitude(self): return self.lat      # noqa: E704, N802
+    def getLongitude(self): return self.lon     # noqa: E704, N802
+    def getProvider(self): return self.prov     # noqa: E704, N802
+
+
+def test_stream_shows_rough_position_until_satellites_arrive(monkeypatch):
+    import geo
+    clock = [100.0]
+    monkeypatch.setattr(geo.time, "monotonic", lambda: clock[0])
+    got = []
+    st = geo.LocationStream(lambda la, lo, acc, t: got.append((acc, st.rough)), lambda m: None,
+                            schedule=lambda fn: fn())
+    st._offer(_Loc("network", 35))              # bajo techo: antes se botaba y no se veía nada
+    st._offer(_Loc("fused", 9))
+    assert got == [(35, True), (9, False)]
+    st._offer(_Loc("gps", 4))
+    clock[0] += 1
+    st._offer(_Loc("network", 30))              # con satélites, lo demás se ignora
+    assert got[2:] == [(4, False)]
+    clock[0] += 10                              # se perdieron los satélites
+    st._offer(_Loc("network", 30))
+    assert got[3:] == [(30, True)]
+    st.stop()
+    st._offer(_Loc("gps", 3))
+    assert len(got) == 4
+
+
+def test_permission_asks_for_precise_and_answers_in_kivy_thread(monkeypatch):
+    """Con solo «Aproximada» se vuelve a pedir, y la respuesta (de otro hilo) pasa por el reloj."""
+    import sys
+    import types
+
+    import geo
+    fine, coarse = geo.LOCATION_PERMISSIONS
+    have, asked, queue, got = {coarse}, [], [], []
+    mod = types.ModuleType("android.permissions")
+    mod.check_permission = lambda p: p in have
+    mod.request_permissions = lambda ps, cb: (asked.append(ps), cb(ps, [False, True]))
+    monkeypatch.setitem(sys.modules, "android", types.ModuleType("android"))
+    monkeypatch.setitem(sys.modules, "android.permissions", mod)
+    monkeypatch.setattr(geo, "IS_ANDROID", True)
+    monkeypatch.setattr(geo.LocationRequest, "_kivy_schedule", staticmethod(queue.append))
+    geo.request_location_permission(got.append)
+    assert asked == [[fine, coarse]] and not got
+    queue.pop()()
+    assert got == [True]                        # aproximada: igual sirve, la pantalla lo avisa
+    have.add(fine)
+    geo.request_location_permission(got.append)
+    assert got == [True, True] and len(asked) == 1
+
+
+def test_plan_geometry_is_shared_between_maps():
+    """Triangular los sectores es lento: una sola vez por plano, el mismo para todos los mapas."""
+    import pytest
+    pytest.importorskip("kivy")
+    from ui.sector_map import geometry, load_map
+    plan = load_map("AM")
+    parts, labels, bbox = geometry(plan)
+    assert geometry(plan)[0] is parts
+    assert set(labels) == set(bbox) == {s["id"] for s in plan["sectors"]}

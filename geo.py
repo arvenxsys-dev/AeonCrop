@@ -14,8 +14,10 @@ from __future__ import annotations
 import math
 import os
 import threading
+import time
 import urllib.request
 
+import perf
 from platform_utils import IS_ANDROID, data_subdir
 
 TILE_SIZE = 256
@@ -165,22 +167,38 @@ LOCATION_PERMISSIONS = ["android.permission.ACCESS_FINE_LOCATION",
                         "android.permission.ACCESS_COARSE_LOCATION"]
 
 
+def has_precise_location() -> bool:
+    """¿Permiso «Precisa»? Con solo «Aproximada», Android corre la posición hasta ~2 km."""
+    if not IS_ANDROID:
+        return True
+    from android.permissions import check_permission  # type: ignore
+    return bool(check_permission(LOCATION_PERMISSIONS[0]))
+
+
 def request_location_permission(callback) -> None:
-    """callback(bool) con el permiso de ubicación concedido o no."""
+    """callback(bool) con el permiso de ubicación concedido o no, en el hilo de Kivy.
+
+    Si solo está la «Aproximada», se vuelve a pedir: Android ofrece cambiarla a «Precisa»."""
     if not IS_ANDROID:
         callback(True)
         return
     from android.permissions import check_permission, request_permissions  # type: ignore
-    if any(check_permission(p) for p in LOCATION_PERMISSIONS):
+    if has_precise_location():
         callback(True)
         return
-    request_permissions(LOCATION_PERMISSIONS, lambda perms, grants: callback(any(grants)))
+
+    def answered(_perms, _grants):
+        # Android responde desde otro hilo: la pantalla y el GPS se tocan solo desde el de Kivy.
+        LocationRequest._kivy_schedule(
+            lambda: callback(any(check_permission(p) for p in LOCATION_PERMISSIONS)))
+    request_permissions(LOCATION_PERMISSIONS, answered)
 
 
 class LocationRequest:
     """Posición precisa del teléfono. callback(lat, lon, precisión_m) o error(msg).
 
-    Escucha GPS (satélites) y red a la vez con LocationManager.requestLocationUpdates,
+    Escucha GPS (satélites), red y la combinada de Android («fused», Android 12+) a la vez
+    con LocationManager.requestLocationUpdates,
     guarda la mejor lectura y termina en cuanto la precisión llega a `target` metros
     (±10 m por defecto) o al vencer `timeout`, entregando la mejor obtenida.
     `progress(lat, lon, precisión)` informa cada mejora (para mostrarla en vivo).
@@ -202,6 +220,8 @@ class LocationRequest:
         self._done = False
         self._lm = None
         self._timer = None
+        self.precise = True    # permiso «Precisa» (se comprueba al partir)
+        self._state = ""
 
     @staticmethod
     def _kivy_schedule(fn):
@@ -260,7 +280,6 @@ class LocationRequest:
         if not IS_ANDROID:
             self.error("La ubicación GPS está disponible en el teléfono.")
             return
-        import time
         from jnius import PythonJavaClass, autoclass, java_method  # type: ignore
         from kivy.clock import Clock
         act = autoclass("org.kivy.android.PythonActivity").mActivity
@@ -268,14 +287,21 @@ class LocationRequest:
         lm = act.getSystemService(Context.LOCATION_SERVICE)
         self._lm = lm
         LocationManager = autoclass("android.location.LocationManager")
-        providers = [p for p in (LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-                     if lm.getAllProviders().contains(p) and lm.isProviderEnabled(p)]
-        if not providers:
-            self.error("La ubicación del teléfono está desactivada. Actívela en Ajustes rápidos.")
+        present = lm.getAllProviders()
+        providers = [p for p in (LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, "fused")
+                     if present.contains(p) and lm.isProviderEnabled(p)]
+        self.precise = has_precise_location()
+        state = (f"{'precisa' if self.precise else 'solo aproximada'} · "
+                 f"proveedores: {', '.join(providers) or 'ninguno'}")
+        if state != self._state:             # al reintentar, no repetir la línea
+            self._state = state
+            perf.note("gps.inicio", state)
+        if not any(p != "fused" for p in providers):
+            self._disabled("La ubicación del teléfono está desactivada. Actívela en Ajustes rápidos.")
             return
         if LocationManager.GPS_PROVIDER not in providers:
-            self.error("El GPS del teléfono está desactivado: active «Ubicación» en modo de alta "
-                       "precisión para lograr ±10 m.")
+            self._disabled("El GPS del teléfono está desactivado: active «Ubicación» en modo de alta "
+                           "precisión para lograr ±10 m.")
             return
         me = self
 
@@ -316,8 +342,14 @@ class LocationRequest:
         looper = autoclass("android.os.Looper").getMainLooper()
         for prov in providers:
             lis = Listener()
-            self._refs.append(lis)
-            lm.requestLocationUpdates(prov, 500, 0.0, lis, looper)
+            try:
+                lm.requestLocationUpdates(prov, 500, 0.0, lis, looper)
+                self._refs.append(lis)
+            except Exception as exc:  # noqa: BLE001 (sin permiso para ese proveedor: siguen los otros)
+                perf.note("gps.error", f"{prov}: {exc}")
+        if not self._refs:
+            self.error("No se pudo encender el GPS: revise el permiso de ubicación de la app.")
+            return
         # Punto de partida inmediato: última posición reciente del teléfono (si hay).
         now_ms = time.time() * 1000
         for prov in providers:
@@ -329,15 +361,31 @@ class LocationRequest:
                 pass
         self._timer = Clock.schedule_once(self.finish, timeout or self.TIMEOUT_S)
 
+    def _disabled(self, msg: str) -> None:
+        """La ubicación del teléfono está apagada."""
+        self.error(msg)
+
 
 class LocationStream(LocationRequest):
     """Seguimiento continuo (modo GPS de ensayos): entrega CADA lectura a
     on_fix(lat, lon, precisión_m, t) hasta stop(). Un receptor GNSS externo (Bluetooth,
-    con RTK) entra por aquí igual si se activa como «ubicación simulada» en Android."""
+    con RTK) entra por aquí igual si se activa como «ubicación simulada» en Android.
+
+    Mientras no hay satélites entrega también la posición por red («aproximada»: `rough`),
+    para ver dónde se está; apenas llegan los satélites, solo esos. Con la ubicación del
+    teléfono apagada avisa y sigue solo cuando se enciende."""
+
+    ROUGH_M = 15.0        # red o combinada con más error que esto: no sirve para marcar
+    GPS_HOLD_S = 5.0      # con satélites hace menos que esto, lo demás se ignora
+    RETRY_S = 2.0
 
     def __init__(self, on_fix, error, schedule=None):
         super().__init__(lambda *_: None, error, None, target=0.0001, schedule=schedule)
         self.on_fix = on_fix
+        self.rough = False           # la última lectura entregada es solo aproximada
+        self._gps_t = None
+        self._t0 = time.monotonic()
+        self._seen = set()
 
     def _offer(self, loc):
         if loc is None or self._done:
@@ -348,15 +396,32 @@ class LocationStream(LocationRequest):
             prov = str(loc.getProvider() or "")
         except Exception:  # noqa: BLE001
             return
-        if prov == "network" and acc > 15:      # la red sola no sirve para marcar
+        now = time.monotonic()
+        if prov not in self._seen:              # para el registro de tiempos
+            self._seen.add(prov)
+            perf.note("gps.primera lectura", f"{prov}: ±{acc:.0f} m a los {now - self._t0:.0f} s")
+        other = prov in ("network", "fused")
+        if not other:
+            self._gps_t = now
+        elif self._gps_t is not None and now - self._gps_t < self.GPS_HOLD_S:
             return
-        import time
+        rough = other and acc > self.ROUGH_M
         t = time.time()
         self._best = (acc, lat, lon)
-        self._schedule(lambda: self.on_fix(lat, lon, acc, t) if not self._done else None)
+
+        def deliver():
+            if not self._done:
+                self.rough = rough
+                self.on_fix(lat, lon, acc, t)
+        self._schedule(deliver)
 
     def start(self, timeout: float | None = None) -> None:
         super().start(timeout=10 ** 7)
+
+    def _disabled(self, msg: str) -> None:
+        self.error(msg)
+        from kivy.clock import Clock
+        self._timer = Clock.schedule_once(lambda *_: None if self._done else self.start(), self.RETRY_S)
 
     def stop(self):
         self.cancel()
