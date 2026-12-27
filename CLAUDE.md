@@ -21,6 +21,7 @@ Cada chat es una sesión con su propia copia: no ve lo de los otros hasta que se
 | Datos e informes | `claude/datos` | módulos `.py` de la raíz, `templates/` |
 | Web | `claude/web` | `web/`, `tools/web/`, `tools/make_web_data.py` |
 | Visual y 3D | `claude/visual` | `assets/`, `lab/`, `tools/make_*` de dibujos |
+| Investigador | `claude/investigacion` | solo `investigacion/` (fichas `.md` y tablas `.csv` con fuentes); no toca código |
 
 1. Al empezar: `git fetch origin claude/lab-1.2` y partir de ahí (o unirla a tu rama).
 2. Trabaja en tu rama y en los archivos de tu área. Si necesitas uno de otra área, avísalo en tu respuesta.
@@ -57,6 +58,11 @@ pytest -q tests/test_core.py & pytest -q tests --ignore=tests/test_core.py & wai
 
 ## Reglas del código
 
+- **El repositorio es público.** No agregar datos personales, claves, ni planes o datos privados de una
+  empresa o predio.
+- **Rumbo:** la app será universal; cada persona creará su propio predio. No borrar los predios que ya
+  vienen incluidos, pero lo nuevo no debe depender de un predio en particular.
+- Antes de agregar un cultivo, mirar si hay una ficha en `investigacion/`.
 - **App y web van a la par.** Varios módulos existen en los dos lados (`trial_stats.py` ↔ `web/stats.js`,
   `cosecha.py` ↔ `web/cosecha.js`, `timeline.py` ↔ `web/timeline.js`…). Si cambias la lógica de uno,
   cambia el otro o avisa que quedó pendiente.
