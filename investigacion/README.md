@@ -7,7 +7,7 @@ empresas, predios o personas.
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
-  Todavía no hay ninguna.
+  Hay una: [`arandano.md`](arandano.md).
 
 ## Qué tiene hoy cada cultivo en la app
 
@@ -20,7 +20,7 @@ Que un dato esté en la app no significa que esté respaldado: ver «Datos sin f
 | Cultivo | Escala BBCH | Calendario esperado | Días grado | Variedades | Mediciones propias | Rendimiento | Sanidad (fichas) | Ficha |
 |---|---|---|---|---|---|---|---|---|
 | Frambuesa | Tiene (64 estados) | Tiene | Tiene | Tiene (10) | Tiene | Tiene | Tiene (90) | Por hacer |
-| Arándano | Tiene (27); sin otoño | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (89) | Por hacer |
+| Arándano | Tiene (27); sin otoño | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (89) | [En curso](arandano.md) |
 | Cranberry | Tiene (24) | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (54) | Por hacer |
 | Cerezo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
 | Manzano | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
@@ -51,6 +51,9 @@ buscarles respaldo al hacer cada ficha.
 | Peso medio del fruto | 4,0 g · 1,8 g · 1,2 g | frambuesa · arándano · cranberry | `rendimiento.py`, `FRUIT_WEIGHT` |
 | Botones y flores que llegan a fruto | 80 % | los tres | `rendimiento.py`, `FRUIT_SET` |
 | Calendario esperado por semana | tablas | los tres | `phenology.py`, `EXPECTED_*` |
+
+Avance: la ficha de [arándano](arandano.md) respalda su peso de fruto (1,8 g, el de Brigitta) y pone en
+duda la cuaja del 80 %. La temperatura base y el calendario siguen sin respaldo suficiente.
 
 Las escalas citan sus fuentes (Meier 2001; Wichura et al. 2024; Villata y Ribera 2019), pero esas
 publicaciones aún no se han consultado para esta base.
