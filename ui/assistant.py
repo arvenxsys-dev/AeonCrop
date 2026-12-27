@@ -5,7 +5,7 @@ Personajes de AeonCrop: la mascota del cultivo (Rubi, Fragi, Blu…), Crono y Ka
   se para sobre un texto, un botón ni una foto. Si no cabe en ninguna parte, no aparece; si al
   deslizar algo queda debajo, se cambia de lugar. Tras un rato sin toques se duerme.
 * Al tocar un ícono «vivo» del inicio, el que corresponde corre hasta él, lo agarra y lo
-  abre; recién entonces entra al módulo (menos de un segundo; otro toque entra de inmediato).
+  abre; recién entonces entra al módulo (un tercio de segundo; otro toque entra de inmediato).
 * No hablan: solo reaccionan (saludan, celebran al guardar, piensan si algo falla).
 
 Nunca atrapa un toque: lo que está debajo siempre se puede usar.
@@ -450,21 +450,21 @@ class AssistantLayer(FloatLayout):
         def grab():
             m.face = side
             m.set("agarra")
-            later(pull, .1)
+            later(pull, .04)
 
         def pull():
             m.set(gesture)
             tile.frame(1)
-            Animation(sx=.95, sy=1.04, d=.08).start(m)
-            later(opened, .17)
+            Animation(sx=.95, sy=1.04, d=.05).start(m)
+            later(opened, .07)
 
         def opened():
             m.sx = m.sy = 1
             tile.frame(2)
             m.set("celebra")
             self.hop(m)
-            later(self.finish, .24)
-        self.walk(m, x, iy, .3, lambda: self._job is job and grab())
+            later(self.finish, .06)
+        self.walk(m, x, iy, .16, lambda: self._job is job and grab())
         return True
 
     def _drop(self):

@@ -347,6 +347,14 @@ class AeonHome(MDScreen):
         head = MDBoxLayout(size_hint_y=None, height=dp(96), spacing=dp(12))
         self.logo = Image(source=theme.AEON_LOGO, size_hint=(None, None), size=(dp(92), dp(92)), mipmap=True,
                           fit_mode="contain", pos_hint={"center_y": .5})
+        # «Respira» escalando el dibujo: cambiar su tamaño reacomodaba la cabecera y volvía a
+        # dibujar los textos en cada cuadro.
+        with self.logo.canvas.before:
+            PushMatrix()
+            self._logo_sc = Scale(origin=self.logo.center)
+        with self.logo.canvas.after:
+            PopMatrix()
+        self.logo.bind(center=lambda w, v: setattr(self._logo_sc, "origin", v))
         head.add_widget(self.logo)
         col = MDBoxLayout(orientation="vertical", adaptive_height=True, spacing=dp(4), pos_hint={"center_y": .5})
         self.hi = MDLabel(font_style="H6", bold=True, adaptive_height=True, theme_text_color="Custom",
@@ -481,8 +489,20 @@ class AeonHome(MDScreen):
         self.open_tiles()
         self._t0 = time.monotonic()
         from ui.idle_anim import IdleLoop
-        self._loop = getattr(self, "_loop", None) or IdleLoop(self._float)
+        self._loop = getattr(self, "_loop", None) or IdleLoop(self._float, fps=20, idle_s=8)
         self._loop.start()
+        if not getattr(self, "_warmed", False):
+            self._warmed = True
+            Clock.schedule_once(self._warm_maps, 6)
+
+    def _warm_maps(self, *_):
+        """Planos de los predios, listos en segundo plano: el mapa y el GPS abren más rápido."""
+        from ui.sector_map import warm
+        try:
+            codes = [w["code"] for w in app().workspaces.list() if w.get("profile") == "predio"]
+        except Exception:  # noqa: BLE001
+            codes = []
+        warm(codes or ["AM"])
 
     def on_leave(self, *_):
         if getattr(self, "_loop", None):
@@ -490,7 +510,7 @@ class AeonHome(MDScreen):
 
     def _float(self, *_):
         t = time.monotonic() - self._t0
-        self.logo.size = (dp(92) * (1 + .02 * math.sin(t * 2.2)),) * 2
+        self._logo_sc.x = self._logo_sc.y = 1 + .02 * math.sin(t * 2.2)
 
     def open_tiles(self):
         """Las tarjetas se abren una tras otra (de arriba hacia abajo)."""

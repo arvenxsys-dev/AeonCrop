@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import math
+import threading
+import time
 from pathlib import Path
 
 from kivy.clock import Clock
@@ -144,6 +146,58 @@ def _label_point(ring):
     return (max(spans)[1], cy) if spans else (cx, cy)
 
 
+_geometry: list = []         # [(plano, resultado)] de los últimos planos usados
+
+
+def geometry(plan: dict, pause: float = 0) -> tuple:
+    """(partes, rótulos, tamaños) de los sectores de un plano, calculado una sola vez:
+
+    * partes: [(id, anillo, [(vértices, índices)], área)]
+    * rótulos: id -> (x, y) en metros
+    * tamaños: id -> (ancho, alto) en metros de su parte más grande
+
+    Todos los mapas comparten el resultado: no modificarlo. `pause` cede el turno a la
+    pantalla entre sectores (al calcularlo en segundo plano, ver warm)."""
+    for p, res in list(_geometry):
+        if p is plan:
+            return res
+    parts, labels, bbox = [], {}, {}
+    for s in plan["sectors"]:
+        best = None
+        for ring in s["parts"]:
+            tess = Tesselator()
+            tess.add_contour(ring)
+            meshes = []
+            if tess.tesselate(WINDING_ODD, TYPE_POLYGONS):
+                meshes = [(list(v), list(i)) for v, i in tess.meshes]
+            area = _area_centroid(ring)[0]
+            parts.append((s["id"], ring, meshes, area))
+            if best is None or area > best[0]:
+                best = (area, ring)
+            if pause:
+                time.sleep(pause)
+        labels[s["id"]] = _label_point(best[1])
+        r = best[1]
+        bbox[s["id"]] = (max(r[0::2]) - min(r[0::2]), max(r[1::2]) - min(r[1::2]))
+    res = (parts, labels, bbox)
+    _geometry.append((plan, res))
+    del _geometry[:-6]
+    return res
+
+
+def warm(codes: list) -> None:
+    """Deja calculados los planos en segundo plano, para que el mapa y el GPS abran al tiro."""
+    def work():
+        for code in codes:
+            try:
+                plan = load_map(code)
+                if plan:
+                    geometry(plan, pause=.004)
+            except Exception as exc:  # noqa: BLE001 (solo adelanta trabajo)
+                print("plano:", exc)
+    threading.Thread(target=work, daemon=True).start()
+
+
 class SectorMap(StencilView):
     """Plano de sectores (recortado a su recuadro al acercar), cada uno con el tono de su
     equipo de riego; los que no tienen datos quedan desvaídos.
@@ -173,25 +227,9 @@ class SectorMap(StencilView):
         self._touches: dict = {}
         self._pinch = None
         self._multi: set = set()   # dedos que hicieron zoom (no cuentan como toque)
-        self._parts = []         # (id, anillo, [(vértices, índices)], área)
-        self._labels = {}        # id -> (x, y) en metros
-        self._bbox = {}          # id -> (ancho, alto) en metros de su parte más grande
         self._textures = {}
-        for s in plan["sectors"]:
-            best = None
-            for ring in s["parts"]:
-                tess = Tesselator()
-                tess.add_contour(ring)
-                meshes = []
-                if tess.tesselate(WINDING_ODD, TYPE_POLYGONS):
-                    meshes = [(list(v), list(i)) for v, i in tess.meshes]
-                area = _area_centroid(ring)[0]
-                self._parts.append((s["id"], ring, meshes, area))
-                if best is None or area > best[0]:
-                    best = (area, ring)
-            self._labels[s["id"]] = _label_point(best[1])
-            r = best[1]
-            self._bbox[s["id"]] = (max(r[0::2]) - min(r[0::2]), max(r[1::2]) - min(r[1::2]))
+        # Calculado una vez por plano (triangular los sectores tarda ~0,5 s en un teléfono).
+        self._parts, self._labels, self._bbox = geometry(plan)
         self._shift = None
         self._redraw = Clock.create_trigger(self._draw, -1)
         # Al mover o pellizcar no se redibuja: se desplaza y escala lo ya dibujado (una sola

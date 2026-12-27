@@ -310,7 +310,7 @@ class TrialMapScreen(PlScreen):
         return (getattr(self, "extra", {}) or {}).get(uid) or _store().get(uid)
 
     def load_trials(self):
-        mine = self.designs()
+        mine = self.mine = self.designs()      # info() usa los mismos: leerlos es lento
         trials = []
         pins = {}
         for d in mine:
@@ -362,7 +362,7 @@ class TrialMapScreen(PlScreen):
             return self.place_ui()
         box = self.panel
         box.clear_widgets()
-        mine = self.designs()
+        mine = self.mine
         if not uid:
             k = card()
             k.add_widget(section(f"Ensayos en {self.p['name']}"))

@@ -23,6 +23,7 @@ from kivymd.uix.button import MDFlatButton, MDRectangleFlatButton
 from kivymd.uix.dialog import MDDialog
 from kivymd.uix.label import MDLabel
 from kivymd.uix.list import TwoLineListItem
+from kivymd.theming import ThemableBehavior
 from kivymd.uix.toolbar import MDTopAppBar
 import phenology as ph
 from ui import theme
@@ -44,6 +45,19 @@ def dialog_bg():
 
 def app() -> "MDApp":
     return MDApp.get_running_app()
+
+
+def _remove_widget(self, widget) -> None:
+    """remove_widget de KivyMD 1.2 sin recorrer todos los observadores del tema por cada widget
+    (y sus hijos): esa lista crece con el uso y rehacer una pantalla se volvía cada vez más
+    lento. Son referencias débiles: las muertas las quita theme.purge_theme_observers."""
+    if isinstance(widget, MDLabel):
+        from kivy.core.window import Window
+        Window.unbind(on_touch_down=widget.on_window_touch)
+    super(ThemableBehavior, self).remove_widget(widget)
+
+
+ThemableBehavior.remove_widget = _remove_widget
 
 
 def fast_clear(container) -> None:

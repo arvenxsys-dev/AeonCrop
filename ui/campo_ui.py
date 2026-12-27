@@ -487,8 +487,7 @@ class CampoHome(MDScreen):
         geo.request_location_permission(go)
 
     def _gps_error(self, msg):
-        self._gps_msg = msg
-        self._stream = None
+        self._gps_msg = msg          # sigue escuchando: parte solo al encender la ubicación
 
     def stop_gps(self):
         if self._stream is not None:
@@ -497,6 +496,7 @@ class CampoHome(MDScreen):
 
     def on_fix(self, lat, lon, acc, _t=None):
         m = self.map
+        self._gps_msg = ""
         m.set_me(lat, lon, acc)
         x, y, _a = m.me
         if getattr(self, "_want_me", False):
@@ -537,7 +537,7 @@ class CampoHome(MDScreen):
         if m.me is None:
             self._want_me = True
             self.start_gps()
-            if self._stream is not None or not self._gps_msg:
+            if not self._gps_msg:
                 toast(self, "Buscando tu ubicación…", None, self.sk)
             elif self._gps_msg:
                 toast(self, self._gps_msg, None, self.sk)
