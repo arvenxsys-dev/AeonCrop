@@ -1,0 +1,53 @@
+codigo,nombre,descripcion,cambio,nombre_actual_en_la_app
+00,Latencia,Yemas vegetativas y florales bien cerradas,igual,Latencia (dormancia)
+01,Inicio de hinchazón de yemas vegetativas,Primera hinchazón visible,igual,Inicio del hinchamiento de las yemas vegetativas
+07,Inicio de la brotación,Se ven las primeras puntas verdes,igual,Inicio de la brotación vegetativa
+09,Emergen las puntas de hojas,Puntas unos 5 mm sobre las escamas,igual,Las puntas de las hojas emergen
+10,Puntas de hojas a 10 mm,Puntas unos 10 mm sobre las escamas,igual,Puntas de las hojas a 10 mm
+11,Primeras hojas desplegadas,Primeras hojas abiertas,igual,Primeras hojas desplegadas
+15,Hojas desplegándose,Siguen abriéndose; aún no llegan a su tamaño final,igual,Hojas desplegándose
+19,Primeras hojas a tamaño final,Alcanzan el tamaño propio de la variedad,igual,Hojas completamente expandidas
+21,Inicio de brotes laterales,Salen de yemas vegetativas en madera del año anterior,igual,Inicio del crecimiento de brotes laterales
+25,Laterales al 50 %,Los primeros llegan a la mitad del largo esperado,igual,Brotes laterales al 50 %
+27,Termina el primer flujo de laterales,El crecimiento sigue por flujos,ajustar texto,Crecimiento episódico de brotes laterales
+29,Fin del crecimiento de laterales,Los laterales dejan de crecer,igual,Fin del crecimiento de brotes laterales
+31,Inicio del brote principal,El brote principal empieza a crecer,agregar,
+32,Primer flujo del brote principal,Primer periodo de crecimiento,ajustar texto,Flujos de crecimiento con aborto apical
+33,Punta negra y segundo flujo,El flujo anterior termina en punta negra y parte el siguiente,ajustar texto,Aborto apical («black tip»)
+34,Punta negra y flujo tercero,"Igual que 33, con el flujo siguiente",agregar (opcional),
+35,Punta negra y flujo cuarto,"Igual que 33, con el flujo siguiente",agregar (opcional),
+36,Punta negra y flujo quinto,"Igual que 33, con el flujo siguiente",agregar (opcional),
+37,Punta negra y flujo sexto,"Igual que 33, con el flujo siguiente",agregar (opcional),
+38,Punta negra y flujo séptimo,"Igual que 33, con el flujo siguiente",agregar (opcional),
+39,Fin del crecimiento de brotes,Última punta negra; los brotes dejan de crecer,ajustar texto,Último flujo de crecimiento desarrollado
+51,Hinchazón de yemas florales,"Escamas alargadas, con bordes claros",ajustar texto,Inicio del hinchamiento de las yemas florales
+53,Apertura de yemas florales,Escamas separadas; se ven zonas claras,agregar,
+55,Botón verde (racimo apretado),"Se ven los primeros botones, juntos y cerrados",corregir,Las yemas florales se abren
+56,Botones separándose,Botones individuales cerrados; sépalos algo abiertos,agregar,
+57,Botón rosado temprano,"Botones separados, cerrados y rosados; se alargan los pedicelos",agregar,
+59,Botón rosado tardío,"Todos los botones desarrollados y cerrados; pétalos extendidos, ya blancos",corregir,Separación de racimos
+60,Primeras flores abiertas,Comienza la floración,agregar,
+61,Inicio de floración,5 a 10 % de flores abiertas (no está en la tabla; sale del texto),conservar,Inicio de la floración
+63,30 % de flores abiertas,Cerca del 30 % abiertas,agregar,
+65,Plena floración,Al menos el 50 % abiertas,igual,Plena floración
+67,Primeras flores marchitas,Cerca del 70 % abiertas; caen los primeros pétalos,agregar,
+69,Fin de la floración,Cayeron casi todos los pétalos; se ven frutos verdes,igual,Fin de la floración
+71,Fruto verde empieza a crecer,El cáliz comienza a enrojecer,ajustar texto,Cuajado
+72,Desarrollo del fruto 20 %,"20 % de los frutos creciendo, o fruto al 20 % de su tamaño",agregar,
+75,Desarrollo del fruto 50 %,"50 % de los frutos creciendo, o fruto al 50 % de su tamaño",ajustar texto,Fruto en desarrollo
+78,Desarrollo del fruto 80 %,"80 % de los frutos creciendo, o fruto al 80 % de su tamaño",agregar,
+79,Desarrollo del fruto 100 %,"Todos los frutos creciendo, o fruto a su tamaño final",ajustar texto,Fruto a tamaño final
+81,Inicio de color,Primeros frutos rosado suave,igual,Inicio del cambio de color
+85,Primeros frutos rosado oscuro,Avanza la maduración,corregir,Coloración avanzada
+89,Primeros frutos maduros,La maduración sigue de forma escalonada,corregir,Fruto completamente maduro
+891,Primera cosecha,Maduros y cosechados los primeros frutos de los racimos,agregar,
+893,30 % de la fruta madura,Madura en la planta o ya cosechada,agregar,
+895,50 % de la fruta madura,Madura en la planta o ya cosechada,agregar,
+897,70 % de la fruta madura,Madura en la planta o ya cosechada,agregar,
+899,Casi toda la fruta madura,Madura en la planta o ya cosechada,agregar,
+91,Fin del crecimiento,Yemas del año siguiente formadas; follaje verde,agregar,
+92,Hojas empiezan a decolorarse,Primer cambio de color,agregar,
+93,Inicio de caída de hojas,Caen las primeras hojas,agregar,
+95,50 % de hojas decoloradas o caídas,Mitad del follaje,agregar,
+97,Fin de caída de hojas,Legacy llega aquí aunque conserve hojas,agregar,
+99,Producto cosechado,Fruta ya cosechada,agregar (opcional),
