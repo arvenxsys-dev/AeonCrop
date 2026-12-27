@@ -1,0 +1,14 @@
+clave,cultivo,especie,estados_bbch,calendario,dias_grado,variedades,mediciones,rendimiento,fichas_sanidad,ficha,revisado
+frambuesa,Frambuesa,Rubus idaeus,64,tiene,tiene,10,tiene,tiene,90,por hacer,2026-12-27
+arandano,Arándano,Vaccinium corymbosum,27,tiene,prestado,5,prestado,parcial,89,por hacer,2026-12-27
+cranberry,Cranberry,Vaccinium macrocarpon,24,tiene,prestado,5,prestado,parcial,54,por hacer,2026-12-27
+cerezo,Cerezo,Prunus avium,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+manzano,Manzano,Malus domestica,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+vid,Vid,Vitis vinifera,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+nogal,Nogal,Juglans regia,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+avellano,Avellano europeo,Corylus avellana,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+frutilla,Frutilla,Fragaria × ananassa,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+trigo,Trigo,Triticum aestivum,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+maiz,Maíz,Zea mays,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+tomate,Tomate,Solanum lycopersicum,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
+papa,Papa,Solanum tuberosum,0,falta,falta,0,falta,falta,0,por hacer,2026-12-27
