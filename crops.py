@@ -66,7 +66,7 @@ MODULE = "Fenología y mediciones"
 # mascota (del nombre científico o en inglés: Rubus, Fragaria, Corylus…). Los que no están en CROPS aún no tienen escala ni datos: se ven «Próximamente».
 CATALOG = (
     ("frambuesa", "Frambuesa", "Frutal", "Rubi"),
-    ("arandano", "Arándano", "Frutal", "Azulín"),
+    ("arandano", "Arándano", "Frutal", "Blu"),
     ("cerezo", "Cerezo", "Frutal", "Cherr"),
     ("manzano", "Manzano", "Frutal", "Malú"),
     ("vid", "Vid", "Frutal", "Grapi"),
