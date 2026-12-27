@@ -24,6 +24,7 @@ POSES = {"moverse": ("quieta", "paso1", "paso2", "salta"),
 ESPECIE = ("planta", "flor", "fruto", "rama")
 VIDRIO = {"fenologia", "ia_mas", "datos", "vista_previa", "aeonlab"}   # lo celeste de adentro es del dibujo
 SOLOS = {("fenologia", 0), ("fenologia", 1), ("plantas", 0)}           # acostados: centrados aparte, a su tamaño
+ALTO = {"trigo": 470}                                                  # el más alto, por sus barbas (los demás, 450)
 VOLTEAR = {("tomate", "tira")}                                         # salió mirando al otro lado
 
 
@@ -127,7 +128,8 @@ def hoja(path):
         if (who, n) == ("tomate", "tira"):                  # una rayita gris que quedó entre las manos
             rgb = c[..., :3].astype(int)
             c[(rgb.min(2) > 120) & (np.ptp(rgb, 2) < 60) & (np.arange(c.shape[1]) < x0 + 110), 3] = 0
-        o = Image.fromarray(c, "RGBA").crop((cx - 250, y1 - 450, cx + 250, y1 + 8))
+        alto = ALTO.get(who, 450)
+        o = Image.fromarray(c, "RGBA").crop((cx - (alto + 8) * 6 // 11, y1 - alto, cx + (alto + 8) * 6 // 11, y1 + 8))
         if (who, n) in VOLTEAR:
             o = o.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         guarda(o.resize((300, 275), Image.LANCZOS), os.path.join(OUT, who, n + ".png"))
