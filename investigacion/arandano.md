@@ -6,7 +6,7 @@
 - **Zona a la que aplica:** Chile centro-sur, de Maule a Los Lagos.
 - **Resumen:** INIA publica en Chile datos por variedad de peso de fruto, frío, plantas por hectárea y
   yemas por planta, además de umbrales de plagas y daño por helada. No se encontró una temperatura base
-  validada para Chile ni fechas por variedad. El artículo de la escala BBCH se leyó sin su tabla de códigos.
+  validada para Chile ni fechas por variedad. La escala BBCH quedó comprobada con el artículo original.
 
 Los números F1, F2… remiten a la sección 10. Confianza: **Alta**, **Media** o **Baja** (reglas en
 [`PLANTILLA.md`](PLANTILLA.md)). «Supuesto» marca lo deducido aquí.
@@ -27,42 +27,51 @@ Las dos cifras de superficie son de años distintos y no se suman ni comparan en
 
 ## 2. Escala BBCH
 
-La app usa 27 estados y cita a Wichura et al. (2024) (F10). Se leyó el **borrador aceptado** del
-artículo: el texto está completo, pero **no trae la tabla de códigos (Tab. 1), la de equivalencias ni las
-fotos**. Lo de abajo sale del texto. La escala vale para arándano alto del norte, del sur y ojo de conejo,
-y se hizo con Duke, Liberty, Draper y Top Shelf en Alemania.
+La app usa 27 estados y cita a Wichura et al. (2024) (F10). Se comprobó con la **Tabla 1** del artículo y
+con su texto. La escala vale para arándano alto del norte, del sur y ojo de conejo, y se hizo con Duke,
+Liberty, Draper y Top Shelf en Alemania. Confianza alta, salvo donde se indica.
 
-### Qué hay que corregir en la app
+**La escala completa, con el cambio que pide cada código, está en
+[`arandano_bbch.csv`](arandano_bbch.csv).** Lo principal:
 
-| Código | En la app | Según el artículo | Cambio | Confianza |
-|---|---|---|---|---|
-| 53 | No está | Tras abrirse la yema se ve el racimo apretado (53 y 55) | Agregar | Media |
-| 55 | Las yemas florales se abren | Racimo apretado visible | Ajustar el texto | Media |
-| 56 | No está | Los racimos se separan y los pedicelos empiezan a alargarse | Agregar | Alta |
-| 57 | No está | Inflorescencia con su eje y flores aún cerradas | Agregar | Alta |
-| **59** | **Separación de racimos** | **Botón rosado tardío: tamaño final, aún cerrado; de blanco a rosado oscuro** | **Corregir** | Alta |
-| 60 | No está | Se abre la primera flor, la más distal del racimo | Agregar | Alta |
-| 61 | Cerca del 10 % abiertas | 5 a 10 % de flores abiertas | Ajustar el texto | Alta |
-| 63 | No está | Cerca del 30 % abiertas; el texto da el porcentaje, no el número 63 | Agregar | Media |
-| 67 | No está | Las primeras flores se marchitan; cerca del 80 % ya abrió | Agregar | Alta |
-| 78 | No está | Fruto cerca del 80 % de su tamaño, cuando pasa a rosado (junto a 81) | Agregar | Media |
-| **891 a 899** | **No están** | **Parte de la fruta madura, cosechada o no; el texto nombra 891, 895 y 899** | **Agregar** | Alta |
-| 91 | No está | Termina el crecimiento; ya están formadas las yemas del año siguiente | Agregar | Alta |
-| 92, 95, 97 | No están | Cambio de color y caída de hojas, en avance | Agregar | Alta |
+| Código | En la app | Según el artículo | Cambio |
+|---|---|---|---|
+| **55** | Las yemas florales se abren | Botón verde: racimo apretado, botones cerrados | **Corregir** |
+| **59** | Separación de racimos | Botón rosado tardío: desarrollado y cerrado | **Corregir** |
+| **85** | Frutos rosados a azules | Primeros frutos rosado oscuro | **Corregir** |
+| **89** | Fruto completamente maduro | **Primeros** frutos maduros; la maduración sigue | **Corregir** |
+| 53, 56, 57 | No están | Apertura de yema, botones separándose, botón rosado temprano | Agregar |
+| 60, 63, 67 | No están | Primeras flores, 30 % abiertas, primeras marchitas | Agregar |
+| 72, 78 | No están | Desarrollo del fruto al 20 y 80 % | Agregar |
+| **891 a 899** | No están | Primera cosecha; luego 30, 50, 70 % y casi toda la fruta madura | **Agregar** |
+| 91 a 97 | No están | Fin del crecimiento, cambio de color y caída de hojas | Agregar |
+| 31 | No está | Inicio del brote principal | Agregar |
+| 32, 33 | Aborto apical en ambos | 32 primer flujo; 33 punta negra del anterior e inicio del siguiente | Ajustar |
+| 34 a 38, 99 | No están | Más flujos; producto cosechado | Opcional |
 
-Coinciden con la app: 00, 11, 19, 25, 27, 29, 39, 51, 65, 69, 71 y 81. Sin definición en el texto, y por
-eso sin comprobar: 01, 07, 09, 10, 15, 21, 32, 33, 75, 79, 85 y 89.
+**61 no está en la tabla**, que parte en 60. El texto sí lo usa y describe el inicio con 5 a 10 % de flores
+abiertas. Conviene conservarlo: ya hay registros y es un hito de los informes.
 
-**Cuidado con el 59.** Los registros ya guardados como 59 quieren decir «separación de racimos», que en el
-artículo es **56**. Al corregir la escala hay que pasarlos a 56, o quedarán como botón rosado. La app ya
-sabe convertir códigos (`BBCH_RENAMED`), pero en arándano esa lista está vacía. Hay que separarlos de los
-59 nuevos, que se anotarán con el significado correcto.
+### Cuidado con los registros ya guardados
+
+Dos códigos cambian de significado. Lo anotado hasta ahora debe pasarse al código que corresponde:
+
+| Guardado como | Quería decir en la app | Pasa a | Confianza |
+|---|---|---|---|
+| 59 | Separación de racimos | 56 | Alta |
+| 55 | Las yemas florales se abren | 53 | Media |
+
+La conversión se hace una sola vez y solo sobre registros antiguos, porque 55 y 59 siguen existiendo con
+otro significado. La lista `BBCH_RENAMED` de la app sirve para códigos que desaparecen, no para este caso.
+Los guardados como 89 no se pueden convertir: pudieron anotarse con la primera fruta madura o con toda.
 
 ### Reglas de uso que da el artículo
 
 - **891 a 899** cuentan la fruta madura en total, esté en la planta o cosechada. No son números de pasada.
-  La idea viene de la escala de frambuesa (Schmid et al., 2001), igual que en la app. Que 891 sea 10 % y
-  895 sea 50 % es un **supuesto**, tomado de frambuesa.
+  La idea viene de la escala de frambuesa (Schmid et al., 2001), pero **891 no es 10 %**: es la primera
+  fruta madura y cosechada.
+- El estadio 7 se lee de dos formas: parte de los frutos de la planta que ya crece, o tamaño de un fruto.
+  Hay que elegir una; para la app se propone la planta, que es lo que se observa en terreno.
 - Los estados **6, 7 y parte del 8 ocurren a la vez**. Un fruto se pone rosado con cerca del 80 % de su
   tamaño: 81 puede llegar **antes** que 79. La app no debe tratarlo como error ni retroceso.
 - Un cuartel desparejo se anota con tres valores: 61-65-69 es principal 65, con rango de 61 a 69.
@@ -75,8 +84,7 @@ sabe convertir códigos (`BBCH_RENAMED`), pero en arándano esa lista está vac�
 ### Equivalencia con los estados que usa INIA
 
 INIA registra en Maule una secuencia adaptada de Schilder et al. (2004) (F3). Los nombres son de F3; la
-columna BBCH es un **supuesto** de esta ficha. El artículo trae una equivalencia parecida, pero en una de
-las tablas que faltan.
+columna BBCH es un **supuesto** de esta ficha, hecho comparando las descripciones.
 
 | Estado en INIA | BBCH |
 |---|---|
@@ -93,7 +101,7 @@ las tablas que faltan.
 | Caída de pétalos | 67 a 69 |
 | Fruto verde | 71 a 78 |
 | Pinta | 81 |
-| 25 % y 75 % de cobertura azul | entre 81 y 89 |
+| 25 % y 75 % de cobertura azul | cerca de 893 y 897 |
 
 ### Hitos para informes y pronóstico
 
@@ -101,8 +109,8 @@ las tablas que faltan.
 de color y **891** primera fruta madura.
 
 El 891 que ya usa la app **es correcto para arándano**. No se marca porque a la escala de la app le falta
-ese código: la solución es agregarlo, no cambiar el hito. Sí hay que cambiar el nombre de 51, que en
-arándano no es «botón floral visible».
+ese código: la solución es agregarlo, no cambiar el hito. Sí hay que cambiar dos nombres: 51 no es «botón
+floral visible» sino hinchazón de yemas, y 891 no es «fruta madura (10 %)» sino primera cosecha.
 
 ## 3. Calendario esperado
 
@@ -322,11 +330,12 @@ Sobre *Drosophila suzukii* en arándano en Chile no se encontró una fuente espe
   error de decimales. Se usa 1,7.
 - Flores por yema: 8 en simple y 12 en doble (F13); 5 a 10 (F2); 7 a 12 (F10); 6 frutos útiles (F1). No se excluyen:
   no toda flor llega a fruto.
+- Estado 67: cerca del 70 % de flores abiertas en la tabla de F10 y 80 % en su texto. Se usa la tabla.
+- Estado 59: pétalos blancos en la tabla de F10; de blanco a rosado oscuro, según variedad, en su texto.
 
 **Falta**
 
-- Tablas 1 a 3 y fotos del artículo de la escala BBCH: el borrador leído no las trae. La versión publicada
-  en la revista debería incluirlas.
+- Tablas 2 y 3 (equivalencias con otras escalas) y fotos del artículo BBCH. No impiden programar.
 - Temperatura base y días grado entre estados, medidos en Chile.
 - Fechas por variedad y por zona al aire libre, de varias temporadas.
 - Cuaja por variedad.
@@ -339,15 +348,14 @@ Sobre *Drosophila suzukii* en arándano en Chile no se encontró una fuente espe
 
 **Para programar, por orden de respaldo**
 
-1. Escala: agregar 891 a 899 y el estadio 9, y corregir el 59 pasando a 56 los registros antiguos.
+1. Escala completa de `arandano_bbch.csv`, convirtiendo los registros antiguos de 59 y 55.
 2. Peso de fruto por variedad y pronóstico desde yemas.
 3. Mediciones de yemas, ramillas y calibre en lugar de las de cañas.
 4. Alerta de helada según estado.
 5. Fichas de sanidad que faltan y umbrales.
 6. Variedades nuevas.
 
-No conviene cambiar todavía el calendario ni la temperatura base. Los textos de la escala que quedaron sin
-comprobar se revisan al conseguir la tabla.
+No conviene cambiar todavía el calendario ni la temperatura base.
 
 ## 10. Fuentes
 
@@ -364,7 +372,7 @@ Consultadas el 2026-12-27.
 | F7 | Odepa, 2026. Boletín de fruta, marzo | [Odepa](https://www.odepa.gob.cl/publicaciones/boletines/boletin-de-fruta-marzo2026) | Sí | Chile |
 | F8 | Patente USPP24606. Arándano «Ventura» | [Patente](https://patentimages.storage.googleapis.com/a3/9b/c8/5c64e930d6eeac/USPP24606.pdf) | Sí | EE. UU. |
 | F9 | Michigan State University. Critical Spring Temperatures | [MSU](https://www.canr.msu.edu/blueberries/weather/critical-spring-temperatures) | No: el sitio bloquea; solo resumen | Michigan |
-| F10 | Wichura, Koschnick, Jung, Bauer y Wichura, 2024. Escala BBCH de arándanos altos. Botany 102(11) | [doi:10.1139/cjb-2024-0036](https://cdnsciencepub.com/doi/10.1139/cjb-2024-0036) | Sí, borrador aceptado sin tablas ni fotos | Alemania; uso general |
+| F10 | Wichura, Koschnick, Jung, Bauer y Wichura, 2024. Escala BBCH de arándanos altos. Botany 102(11) | [doi:10.1139/cjb-2024-0036](https://cdnsciencepub.com/doi/10.1139/cjb-2024-0036) | Sí: borrador aceptado y Tabla 1 publicada; sin Tablas 2 y 3 ni fotos | Alemania; uso general |
 | F11 | Estudios CropCheck de INIA Carillanca, y fenología de arándano en EE. UU. y Argentina | [CropCheck](https://biblioteca.inia.cl/server/api/core/bitstreams/f3bb9a89-8ed2-4fa0-bcac-dabf3563a1af/content) · [Fenología](https://researchgate.net/publication/287279112_Predicting_Flower_Phenology_and_Viability_of_Highbush_Blueberry) | No (acceso restringido); solo resumen | Sur de Chile · EE. UU. |
 | F12 | Quintana y Morales. Manejo de la poda en arándanos | [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/723b37e0-59f5-465a-88e0-7fdf3224a388/content) | Sí | Maule |
 | F13 | Quintana y Morales. Yemas frutales en arándanos (Ficha 136) | [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/5ff30363-cc57-4af8-94a7-14592ee8097f/content) | Sí | Maule |
