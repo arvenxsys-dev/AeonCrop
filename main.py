@@ -1018,9 +1018,6 @@ class AeonCropApp(MDApp):
                     if type(w).__name__ == "SettingsTab":
                         w.refresh()
                         break
-            lay = assistant.layer()
-            if lay is not None and m != "nunca":
-                lay.say("kairo", "¡Listo! Andaré por aquí." if m == "siempre" else "Vendré cuando toques un ícono.")
 
         pick_dialog("Personajes", [(n, ("En uso · " if k == cur else "") + d, lambda k=k: put(k))
                                    for k, (n, d) in assistant.MODES.items()],
@@ -1518,6 +1515,11 @@ class AeonCropApp(MDApp):
         MDSnackbar(MDLabel(text=text, theme_text_color="Custom", text_color=(1, 1, 1, 1)),
                    md_bg_color=theme.c(theme.FILL_DARK, .94), radius=[dp(18)] * 4,
                    y=dp(108), pos_hint={"center_x": .5}, size_hint_x=.9, duration=2.5).open()
+        try:
+            from ui import assistant
+            assistant.react(text)
+        except Exception as exc:  # noqa: BLE001 - un gesto nunca detiene nada
+            __import__("crashguard").quiet(exc, "personaje: gesto")
 
     def _thumb_dest(self, path: str, size: int) -> str | None:
         try:

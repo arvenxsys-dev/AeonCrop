@@ -340,7 +340,7 @@ class AeonHome(MDScreen):
         sv.add_widget(self.body)
         self.add_widget(sv)
         b = self.body
-        bar = FloatLayout(size_hint=(1, None), height=dp(44))
+        bar = FloatLayout(size_hint=(1, None), height=dp(60))     # entre los botones cabe la mascota
         b.add_widget(bar)
         from kivy.factory import Factory
         # cabecera: logo, saludo y semana

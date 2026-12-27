@@ -102,3 +102,19 @@ def test_second_tap_enters_now_and_other_tile_cancels(monkeypatch):
 def test_never_mode_opens_at_once(monkeypatch):
     lay, tile = _layer(monkeypatch, "nunca")
     assert not lay.open_with(tile, "nb", lambda: None)      # la tarjeta entra sola, sin esperar
+
+
+def test_free_lanes_never_touch_content():
+    from ui.assistant import free_lanes
+    boxes = [(0, 0, 400, 300), (0, 380, 180, 420), (0, 520, 400, 800)]
+    lanes = free_lanes(boxes, 400, 800, 72, 6, 80)
+    assert lanes
+    for x0, x1, y in lanes:
+        assert x1 - x0 >= 80
+        assert not any(b[0] < x1 and b[2] > x0 and b[1] < y + 72 and b[3] > y for b in boxes)
+    assert not free_lanes([(0, 0, 400, 800)], 400, 800, 50, 6, 60)      # pantalla llena: no aparece
+
+
+def test_no_speech_left():
+    from ui import assistant
+    assert not hasattr(assistant, "TIPS") and not hasattr(assistant, "Bubble")
