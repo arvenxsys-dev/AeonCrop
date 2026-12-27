@@ -55,14 +55,15 @@ buscarles respaldo al hacer cada ficha.
 Avance: la ficha de [arándano](arandano.md) respalda su peso de fruto (1,8 g, el de Brigitta) y pone en
 duda la cuaja del 80 %. La temperatura base y el calendario siguen sin respaldo suficiente.
 
-Las escalas citan sus fuentes (Meier 2001; Wichura et al. 2024; Villata y Ribera 2019), pero esas
-publicaciones aún no se han consultado para esta base.
+Las escalas citan sus fuentes (Meier 2001; Wichura et al. 2024; Villata y Ribera 2019). Solo se ha
+leído la de arándano, sin su tabla de códigos: el 59 de la app no coincide con ella.
 
 ## Diferencias que verá quien programe
 
-1. **El hito «fruta madura (10 %)» usa el código 89-1, que solo existe en frambuesa.** En arándano,
-   cuya escala termina en 89, nunca se marca. En cranberry solo se alcanza con los códigos 93 o 99,
-   que significan aborto y pedúnculo vacío. Cada ficha debe traer sus propios hitos.
+1. **El hito «fruta madura (10 %)» usa el código 89-1, que en la app solo existe en frambuesa.** En
+   arándano, cuya escala termina en 89, nunca se marca. En cranberry solo se alcanza con los códigos 93 o
+   99, que significan aborto y pedúnculo vacío. La escala original de arándano **sí** tiene 891 a 899: hay
+   que agregarlos (ver [arándano](arandano.md)). En cranberry falta revisarlo.
 2. **El calendario esperado cuenta desde el 7 de septiembre, pero la semana 1 por defecto es ahora
    la del 1 de abril.** En una temporada sin fecha de inicio propia, el 9 de noviembre de 2026 da
    BBCH 95,5 en vez de 65. Afecta a la sugerencia automática del estado. Por eso las fichas nuevas
