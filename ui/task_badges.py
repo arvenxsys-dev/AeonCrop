@@ -4,14 +4,16 @@ ui/task_badges.py
 Insignias flotantes de SINCRONIZAR y RESPALDO (Google Drive), encima de todo: así se puede
 seguir trabajando mientras corren.
 
-* Por defecto, arriba a la derecha, al lado del logo (ahí hay espacio y no tapan nada).
+* Por defecto, una al lado de la otra en la franja del título, a la izquierda de los botones de
+  arriba. En los inicios (sin esa franja), a la derecha y bajo los botones.
 * Se pueden arrastrar con el dedo; cada una recuerda dónde se dejó (en el teléfono).
 
 * Aparecen solo cuando el usuario pide sincronizar o respaldar (no en lo automático).
 * Anillo con el avance y el porcentaje: rojo → amarillo → verde.
 * Al tocarla mientras corre: el porcentaje, en qué va y el tiempo estimado que falta.
 * Al terminar quedan en «Listo» (verde) o «Nada» (azul: no había nada que sincronizar o
-  respaldar), o «Error» (rojo), y NO desaparecen hasta que se tocan (muestran el detalle).
+  respaldar) unos segundos y se desvanecen solas; tocarlas antes muestra el detalle.
+* «Error» (rojo) NO desaparece hasta que se toca.
 
 Se pueden llamar desde cualquier hilo: `start`, `update` y `finish` pasan al hilo de Kivy.
 """
@@ -31,19 +33,22 @@ from kivymd.app import MDApp
 from platform_utils import global_get, global_set
 
 RED, YELLOW, GREEN, BLUE = "#D64545", "#E3A919", "#2E9E50", "#2F7FD6"
-KINDS = {   # tipo -> (ícono, nombre, fila por defecto: 0 = la de más arriba)
+KINDS = {   # tipo -> (ícono, nombre, columna por defecto: 0 = la de la derecha)
     "sync": ("sync", "Sincronización", 0),
     "backup": ("cloud-upload-outline", "Respaldo", 1),
 }
 POS_KEY = "task_badges_pos"     # {tipo: [x, y]} como fracción del ancho y alto de la pantalla
-TOP_DP = 64                     # por defecto: justo bajo la fila de botones de arriba (campana)
+BAR_TOP_DP, BAR_RIGHT_DP = 5, 94    # en la franja del título, dejando libres dos botones
+HOME_TOP_DP, HOME_RIGHT_DP = 64, 12  # en los inicios: bajo la fila de botones (campana)
+HOMES = ("crops", "launch")   # pantallas sin franja de título
+SHOW_S, FADE_S = 4, .5          # «Listo» y «Nada»: cuánto se ven y cuánto tardan en desvanecerse
 DRAG_DP = 10                    # moverse más que esto ya es arrastrar, no tocar
 
 KV = """
 #:import c ui.theme.c
 <TaskBadge>:
     size_hint: None, None
-    size: dp(66), dp(66)
+    size: dp(48), dp(48)
     canvas.before:
         Color:
             rgba: 0, 0, 0, .18
@@ -58,23 +63,23 @@ KV = """
         Color:
             rgba: c(root.ring, .18)
         Line:
-            circle: self.center_x, self.center_y, self.width / 2 - dp(4)
-            width: dp(3.2)
+            circle: self.center_x, self.center_y, self.width / 2 - dp(3)
+            width: dp(2.4)
         Color:
             rgba: c(root.ring)
         Line:
-            circle: self.center_x, self.center_y, self.width / 2 - dp(4), 0, 360 * max(.01, root.frac)
-            width: dp(3.2)
+            circle: self.center_x, self.center_y, self.width / 2 - dp(3), 0, 360 * max(.01, root.frac)
+            width: dp(2.4)
             cap: "round"
     MDIcon:
         icon: root.icon
         theme_text_color: "Custom"
         text_color: c(root.ring)
-        font_size: "22sp"
+        font_size: dp(16)
         halign: "center"
         size_hint: None, None
-        size: dp(26), dp(26)
-        pos: root.center_x - dp(13), root.center_y - dp(4)
+        size: dp(18), dp(18)
+        pos: root.center_x - dp(9), root.center_y - dp(1)
         canvas.before:
             PushMatrix
             Rotate:
@@ -85,11 +90,11 @@ KV = """
     Label:
         text: root.label
         bold: True
-        font_size: "11.5sp"
+        font_size: dp(10.5)
         color: c("#22261C")
         size_hint: None, None
-        size: root.width, dp(16)
-        pos: root.x, root.center_y - dp(20)
+        size: root.width, dp(12)
+        pos: root.x, root.center_y - dp(13)
 """
 
 
@@ -144,6 +149,8 @@ class TaskBadge(ButtonBehavior, FloatLayout):
         self._spin = Clock.schedule_interval(self._turn, 1 / 30)
         self._t0 = None
         self.dragging = False
+        self.shown = 0.0                # segundos a la vista desde que terminó
+        self._screen = _screen()
 
     # ------------------------------------------------------------ arrastrar
     def on_touch_down(self, touch):
@@ -172,9 +179,22 @@ class TaskBadge(ButtonBehavior, FloatLayout):
             return True                      # moverla no la cierra
         return super().on_touch_up(touch)
 
-    def _turn(self, *_):
-        if self.state_ == "run" and self.kind == "sync":
+    def _turn(self, dt):
+        if self._screen != _screen():        # cambió de pantalla: con o sin franja de título
+            self._screen = _screen()
+            _place()
+        if self.state_ in ("done", "empty"):
+            self._fade(dt)
+        elif self.state_ == "run" and self.kind == "sync":
             self.angle = (self.angle - 8) % 360
+
+    def _fade(self, dt):
+        """«Listo» y «Nada» se van solas. Con el dedo encima, la cuenta vuelve a empezar; el
+        tiempo con la app en segundo plano no cuenta (llega como un solo paso largo)."""
+        self.shown = 0.0 if self.state == "down" or self.dragging else self.shown + min(dt, .1)
+        self.opacity = max(0.0, min(1.0, 1 - (self.shown - SHOW_S) / FADE_S))
+        if self.opacity <= 0:
+            _remove(self.kind)
 
     def on_release(self):
         app = MDApp.get_running_app()
@@ -204,11 +224,15 @@ def _saved() -> dict:
     return dict(v) if isinstance(v, dict) else {}
 
 
+def _screen() -> str:
+    return getattr(getattr(MDApp.get_running_app(), "sm", None), "current", "") or ""
+
+
 def default_pos(kind: str, size: float) -> tuple[float, float]:
-    """Arriba a la derecha, al lado del logo, bajo la campana; una bajo la otra."""
-    row = KINDS[kind][2]
-    return (Window.width - size - dp(12),
-            Window.height - dp(TOP_DP) - size - row * (size + dp(8)))
+    """Una al lado de la otra: en la franja del título o, en los inicios, bajo los botones."""
+    top, right = (HOME_TOP_DP, HOME_RIGHT_DP) if _screen() in HOMES else (BAR_TOP_DP, BAR_RIGHT_DP)
+    return (Window.width - dp(right) - size - KINDS[kind][2] * (size + dp(6)),
+            Window.height - dp(top) - size)
 
 
 def _place(*_):
@@ -244,6 +268,7 @@ def start(kind: str, text: str = "") -> None:
         b = _badges[kind] = TaskBadge(kind)
         Window.add_widget(b)
     b.state_, b.frac, b.label, b.ring, b.text, b.angle = "run", 0, "0%", RED, text, 0
+    b.shown, b.opacity = 0.0, 1
     b.started = time.time()
     b.samples = [(b.started, 0.0)]
     b.icon = KINDS[kind][0]
