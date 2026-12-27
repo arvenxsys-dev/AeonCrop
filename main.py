@@ -135,7 +135,7 @@ class AeonCropApp(MDApp):
             if global_get("layout", None) in (None, "ilustrado"):
                 global_set("layout", "panel")
         theme.configure(crops.current().id, style, global_get("layout", None) or theme.default_layout(style),
-                        global_get("avatar", "ninguno"))
+                        global_get("iconos", "vivos"))
         self._loaded = (crops.current().id, theme.style, theme.avatar)
         theme.apply(self.theme_cls)
         theme.speed_up_theme_bindings()   # crear pantallas no se vuelve más lento con el uso
@@ -352,8 +352,8 @@ class AeonCropApp(MDApp):
         from ui.screens import pick_dialog
         opts = []
         for key, (name, desc) in theme.STYLES.items():
-            mark = "✓ " if key == theme.style else ""
-            opts.append((mark + name, desc, lambda key=key: self.set_style(key)))
+            mark = "En uso · " if key == theme.style else ""
+            opts.append((name, mark + desc, lambda key=key: self.set_style(key)))
         pick_dialog("Colores de la app", opts)
 
     def pick_layout(self):
@@ -376,17 +376,17 @@ class AeonCropApp(MDApp):
         opts = []
         for key in theme.avatars():
             name, desc = theme.AVATARS[key]
-            mark = "✓ " if key == theme.avatar else ""
-            label = name if key == "ninguno" else f"Set 2027 · {name}"
-            opts.append((mark + label, desc, lambda key=key: self.set_avatar(key)))
+            mark = "En uso · " if key == theme.avatar else ""
+            label = name if key in ("ninguno", "vivos") else f"Set 2027 · {name}"
+            opts.append((label, mark + desc, lambda key=key: self.set_avatar(key)))
         pick_dialog("Íconos de la app", opts,
-                    subtitle="El estilo de siempre queda; el Set 2027 trae los avatares nuevos")
+                    subtitle="Con «Vivos», el personaje va hasta el ícono y lo abre")
 
     def set_avatar(self, avatar: str) -> None:
         from platform_utils import global_set
         if avatar == theme.avatar:
             return
-        global_set("avatar", avatar)
+        global_set("iconos", avatar)
         theme.configure(None, None, None, avatar)
         self._redraw_style()
         self.toast(f"Avatar: {theme.AVATARS[avatar][0]}")
@@ -1020,9 +1020,9 @@ class AeonCropApp(MDApp):
                         break
             lay = assistant.layer()
             if lay is not None and m != "nunca":
-                lay.say("kairo", "¡Listo! Aquí estaremos." if m == "siempre" else "Aparecemos una vez por pantalla.")
+                lay.say("kairo", "¡Listo! Andaré por aquí." if m == "siempre" else "Vendré cuando toques un ícono.")
 
-        pick_dialog("Asistentes", [(("✓ " if k == cur else "") + n, d, lambda k=k: put(k))
+        pick_dialog("Personajes", [(n, ("En uso · " if k == cur else "") + d, lambda k=k: put(k))
                                    for k, (n, d) in assistant.MODES.items()],
                     subtitle="Crono y Kairo, y la mascota del cultivo")
 

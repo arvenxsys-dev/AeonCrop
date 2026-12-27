@@ -138,6 +138,8 @@ SPLASH_BG = "#F2F4EE"
 
 
 def nav_icon(name: str, active: bool) -> str:
+    if avatar == "vivos" and name in AVATAR_NAV:      # la pestaña elegida se ve abierta
+        return vivo(VIVOS[AVATAR_NAV[name]][0], 2 if active else 0 if name == "sampling" else 1)
     own = avatar_file(AVATAR_NAV.get(name, ""))
     return own or resource_path("assets", "ui", f"nav_{name}_{'active' if active else 'idle'}.png")
 
@@ -369,7 +371,8 @@ FRUIT_SOFT_DARK = {"noche": {"frambuesa": "#42223A", "arandano": "#252F58", "cra
 # colores a la app. Cada uno tiene su carpeta assets/avatars/<id>/ con los íconos por número
 # (tools/make_avatar_icons.py); el que falte sigue mostrando el de siempre.
 AVATARS = {
-    "ninguno": ("Clásico (actual)", "Los íconos y colores de siempre: no se pierden nunca"),
+    "vivos": ("Vivos (recomendado)", "El personaje viene y los abre"),
+    "ninguno": ("Clásico", "Los íconos y colores de siempre: no se pierden nunca"),
     "frambuesa": ("Frambuesa", "La frambuesita en todos los íconos"),
     "aeon": ("Aeon", "El guardián del tiempo de AeonCrop, dibujado en líneas"),
     "arandano": ("Arándano", "El arándano de la familia"),
@@ -397,23 +400,45 @@ AVATAR_ICONS = {
     "30": ("DV_CANE",), "31": ("DV_CLUSTER",), "32": ("DV_FLOWER",), "33": ("DV_CUT",),
     "34": ("DV_BRANCH",),
 }
+# Íconos «vivos» (assets/mascotas/iconos, tools/make_mascotas.py): número → (nombre, momento).
+# Momento: 0 en reposo, 1 a medias, 2 abierto (con la flor, el fruto… del cultivo si lo lleva).
+VIVOS = {
+    "01": ("fenologia", 2), "02": ("cuaderno", 2), "03": ("rendimiento", 2), "04": ("plantas", 2),
+    "05": ("cosecha", 2), "06": ("rapidos", 2), "07": ("scout", 2), "08": ("diseno", 2),
+    "10": ("juegos_ia", 2), "11": ("juegos_ia", 2), "13": ("mapa", 2), "14": ("tiempo", 2),
+    "15": ("muestreo", 0), "16": ("datos", 2), "17": ("vista_previa", 2), "18": ("informes", 2),
+    "19": ("variedades", 2), "20": ("contador", 2), "21": ("camara", 2), "22": ("guardar", 1),
+    "23": ("planilla", 2), "24": ("nube", 0), "25": ("nube", 1), "26": ("nube", 2),
+    "27": ("plagas", 2), "28": ("enfermedades", 2), "29": ("malezas", 1), "33": ("tijeras", 2),
+}
 AVATAR_NAV = {"sampling": "15", "data": "16", "preview": "17", "reports": "18", "varieties": "19"}
 AVATAR_SCOUT = {"aeonscout": "07", "plagas": "27", "enfermedades": "28", "malezas": "29"}
 _ICON_BASE = {n: globals()[n] for names in AVATAR_ICONS.values() for n in names}
 avatar = "ninguno"
 
 
+def vivo(name: str, frame: int = 0) -> str:
+    """Un momento de un ícono «vivo»; abierto lleva lo propio del cultivo elegido."""
+    if frame == 2:
+        own = resource_path("assets", "mascotas", crop_id, f"i_{name}.png")
+        if os.path.exists(own):
+            return own
+    return resource_path("assets", "mascotas", "iconos", f"{name}_{frame}.png")
+
+
 def avatar_file(num: str) -> str | None:
     """Ícono del avatar elegido (o None: se usa el de siempre)."""
     if avatar == "ninguno" or not num:
         return None
+    if avatar == "vivos":
+        return vivo(*VIVOS[num]) if num in VIVOS else None
     path = resource_path("assets", "avatars", avatar, f"{num}.png")
     return path if os.path.exists(path) else None
 
 
 def avatars() -> list:
     """Avatares con al menos un ícono listo (más «Clásico»)."""
-    return [k for k in AVATARS if k == "ninguno"
+    return [k for k in AVATARS if k in ("ninguno", "vivos")
             or os.path.isdir(resource_path("assets", "avatars", k))]
 
 
@@ -577,8 +602,8 @@ def crop_accent(crop: str) -> str:
 
 
 def crop_face(crop: str) -> str:
-    """El personaje del cultivo (assets/avatars/<cultivo>/cara.png); si aún no tiene, su fruto."""
-    own = resource_path("assets", "avatars", crop, "cara.png")
+    """El personaje del cultivo (assets/mascotas/<cultivo>); si aún no tiene, su fruto."""
+    own = resource_path("assets", "mascotas", crop, "saluda.png")
     return own if os.path.exists(own) else fruit_icon(crop)
 
 

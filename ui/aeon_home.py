@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import math
+import os
 import time
 
 from kivy.animation import Animation
@@ -44,7 +45,10 @@ def _fs(v):
 
 
 def _avatar(num, default):
+    """La imagen de una tarjeta: en reposo si los íconos son «vivos» (el personaje los abre)."""
     try:
+        if theme.avatar == "vivos" and num in theme.VIVOS:
+            return theme.vivo(theme.VIVOS[num][0])
         return theme.avatar_file(num) or default
     except Exception:  # noqa: BLE001
         return default
@@ -77,15 +81,17 @@ def modules():
              lambda: app().open_designs()),
             ("mapa", "Mapa de ensayos", "Satélite", _avatar("13", "mdi:map-legend"), "#2E7D5B",
              lambda: app().open_trial_map()),
-            ("gps", "Seguimiento GPS", "En terreno", "mdi:crosshairs-gps", "#2F7BEA",
+            ("gps", "Seguimiento GPS", "En terreno",
+             theme.vivo("gps") if theme.avatar == "vivos" else "mdi:crosshairs-gps", "#2F7BEA",
              lambda: app().open_gps_track()),
             ("scout", "AeonScout", "Plagas, malezas y enfermedades", _avatar("07", theme.SCOUT_ICON), "#1D5E63",
              lambda: app().open_scout()),
         ]),
         ("Inteligencia artificial", [
-            ("ia", "Juegos IA", "Enseñarle", theme.CYBER_BERRY, "#6A3DE8",
+            ("ia", "Juegos IA", "Enseñarle", _avatar("10", theme.CYBER_BERRY), "#6A3DE8",
              lambda: app().open_ai_entry("ia")),
-            ("iaplus", "IA+", "Marcar fotos", theme.AEON_IAPLUS, "#3B4A9E",
+            ("iaplus", "IA+", "Marcar fotos",
+             theme.vivo("ia_mas") if theme.avatar == "vivos" else theme.AEON_IAPLUS, "#3B4A9E",
              lambda: app().open_ai_entry("iaplus")),
         ]),
     ]
@@ -102,6 +108,8 @@ class Tile(ButtonBehavior, FloatLayout):
         super().__init__(**kw)
         self.key, self.action, self.color, self.wide = key, action, color, wide
         self.title = title
+        # ícono «vivo»: tres momentos (en reposo, a medias, abierto)
+        self.art = os.path.basename(src)[:-6] if os.sep + "mascotas" + os.sep in src else ""
         with self.canvas.before:
             PushMatrix()
             self._sc = Scale(origin=self.center)
@@ -198,7 +206,16 @@ class Tile(ButtonBehavior, FloatLayout):
     def on_release(self):
         Animation.cancel_all(self, "squeeze")
         Animation(squeeze=1, d=.18, t="out_back").start(self)
+        if self.art:
+            from ui import assistant
+            if assistant.open_with(self, self.key, self.action):
+                return
         Clock.schedule_once(lambda *_: self.action(), .12)
+
+    def frame(self, k):
+        """Muestra un momento del ícono: 0 en reposo, 1 a medias, 2 abierto."""
+        if self.art:
+            self.icon.source = theme.vivo(self.art, k)
 
 
 class CropButton(ButtonBehavior, MDBoxLayout):
@@ -430,6 +447,8 @@ class AeonHome(MDScreen):
     def on_pre_enter(self, *_):
         if not self._built:
             self.build()
+        for tl in self.tiles:
+            tl.frame(0)
         self.crop_btn.refresh()
         self.refresh_greeting()
         self.refresh_account()
@@ -536,5 +555,8 @@ class AeonHome(MDScreen):
             return
         app().choose_crop_quiet(cid)
         self._built = False
+        from ui import assistant
+        if assistant.layer() is not None:
+            assistant.layer().crop_changed()
         self.on_pre_enter()
         self.open_tiles()
