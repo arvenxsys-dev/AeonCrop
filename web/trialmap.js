@@ -198,13 +198,18 @@ export function offset(geo, u, v) {
   u *= geo.k || 1;                       // largo real / largo del diseño (lo mide el GPS)
   return [u * s + v * side * c, u * c - v * side * s];
 }
+// Ajuste propio de una hilera a sus marcas GPS (= trial_design.warp): conserva las proporciones.
+export function warp(geo, row, u, v) {
+  const a = (geo.adj || [])[row];
+  return a ? [a[0] + u * (1 + a[1]), v + a[2] + a[3] * u] : [u, v];
+}
 export function toLatLon(geo, u, v) {
   const [e, n] = offset(geo, u, v);
   return [geo.lat + n / M_LAT, geo.lon + e / (M_LAT * Math.cos(geo.lat * Math.PI / 180))];
 }
 function centered(fp, lat, lon, bearing, side) {
   const [u0, v0, u1, v1] = fp.extent;
-  const geo = { lat, lon, bearing, side, ...(fp.geo?.k ? { k: fp.geo.k } : {}) };
+  const geo = { lat, lon, bearing, side, ...(fp.geo?.k ? { k: fp.geo.k } : {}), ...(fp.geo?.adj ? { adj: fp.geo.adj } : {}) };
   const [e, n] = offset(geo, (u0 + u1) / 2, (v0 + v1) / 2);
   return { ...geo, lat: lat - n / M_LAT, lon: lon - e / (M_LAT * Math.cos(lat * Math.PI / 180)) };
 }
@@ -320,7 +325,7 @@ function draw(e) {
   const shapes = [];
   const polys = d.layout === "sectores" ? sectorPolys(d) : fp && (!mine && d.field ? fieldPolys(d, fp) : null)
     || (geo && fp ? fp.shapes.map((sh) => ({ sh, poly: [[sh.u0, sh.v0], [sh.u1, sh.v0], [sh.u1, sh.v1], [sh.u0, sh.v1]]
-      .map(([u, v]) => toLatLon(geo, u, v)) })) : null);
+      .map(([u, v]) => toLatLon(geo, ...warp(geo, sh.row, u, v))) })) : null);
   if (polys && polys.length) {
     const focus = sel === d.uid || mine;
     let head = null;

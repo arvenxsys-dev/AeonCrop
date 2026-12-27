@@ -4,9 +4,10 @@ dónde empieza y termina cada hilera, sobre la imagen satelital de Esri.
 
 Cada marca promedia muchas lecturas tomadas quieto en el punto (gps_fit.average): con el
 teléfono se logra ~1-2 m; con un receptor externo con RTK, centímetros. Las marcas se pueden
-volver a tomar, correr a mano de a 10 cm / 50 cm o quitar. Con dos o más marcas se ajusta el
-ensayo (posición, rumbo, largo real de las hileras y distancia entre ellas) y se guarda en el
-diseño: lo ven el Mapa de ensayos, la app y la web.
+volver a tomar, correr a mano de a 10 cm / 50 cm o quitar. Con las marcas se ajusta el
+ensayo (posición, rumbo y distancia entre hileras) y cada hilera se estira o acorta entera para
+empezar y terminar en sus marcas, sin perder las proporciones; se guarda en el diseño: lo ven el
+Mapa de ensayos, la app y la web.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ import trial_design as T
 from ui import theme
 from ui.plantas_ui import PlScreen, _screen, app, buttons, card, lbl, pills_row
 from ui.theme import c
-from ui.trial_map_ui import TrialMap, _store, field_rows, in_predio, predios, to_plan
+from ui.trial_map_ui import TrialMap, _store, field_rows, in_predio, predios, to_latlon, to_plan
 
 GREEN = "#1F3B2D"
 BERRY = "#A8184A"
@@ -207,7 +208,7 @@ class GpsTrackScreen(PlScreen):
             w.text = f"{txt}  ·  está a {away / 1000:.1f} km del predio".replace(".", ",")
             return
         t = self._target(self.sel)
-        p = G.predicted(self.d, self.sel) if self.sel and self.d.get("geo") else None
+        p = self._ends().get(self.sel) if self.sel else None
         if t and p:
             dist = G.distance_m(lat, lon, *p)
             br = G.bearing_deg(lat, lon, *p)
@@ -228,6 +229,21 @@ class GpsTrackScreen(PlScreen):
 
     def _target(self, key):
         return {t["key"]: t for t in G.targets(self.d)}.get(key) if key else None
+
+    def _ends(self) -> dict:
+        """Dónde están hoy los extremos de las hileras: {clave: (lat, lon)}."""
+        if self.d.get("field"):
+            import field_link as F
+            rows = F.row_ends(self.d, self.map.rows_by_key)
+            if rows:
+                return {f"{i}:{e}": to_latlon(self.p["plan"], *xy)
+                        for i, pair in enumerate(rows) for e, xy in zip(G.ENDS, pair)}
+        return G.current_ends(self.d)
+
+    def _off(self) -> dict:
+        """Metros entre cada marca y donde el ensayo tiene hoy ese extremo."""
+        ends = self._ends()
+        return {k: G.distance_m(m["lat"], m["lon"], *ends[k]) for k, m in G.marks(self.d).items() if k in ends}
 
     def save(self):
         _store().save(T.normalize(self.d))
@@ -288,7 +304,7 @@ class GpsTrackScreen(PlScreen):
         d = dict(self.d, geo=geo, row_gap=self.preview["row_gap"], field=None) if self.preview else self.d
         self.map.trials = [(T.normalize(d), T.normalize(d)["geo"])]
         self.map.chosen = self.uid
-        res = (self.preview or {}).get("res") or (G.fit(self.d) or {}).get("res") or {}
+        res = self.preview["res"] if self.preview else self._off()
         mks = []
         for k, m in G.marks(self.d).items():
             t = self._target(k)
@@ -296,7 +312,7 @@ class GpsTrackScreen(PlScreen):
                 continue
             short = f"{'I' if t['end'] == 'head' else 'F'} {t['row_name'].replace('Hilera ', '')}"
             mks.append((m["lat"], m["lon"], short, _acc_color(m.get("acc") or 9), k == self.sel))
-        goal = G.predicted(self.d, self.sel) if self.sel and self.sel not in G.marks(self.d) else None
+        goal = self._ends().get(self.sel) if self.sel and self.sel not in G.marks(self.d) else None
         self.map.set_gps(mks=mks, goal=goal)
         self.fill_panel(res)
         self.gps_state()
@@ -310,22 +326,37 @@ class GpsTrackScreen(PlScreen):
             k = card()
             k.add_widget(lbl("Ajuste con las marcas GPS (sin guardar)", 15, True, GREEN))
             g = r["geo"]
-            lines = [f"Calculado: {', '.join(r['solved'])}.",
-                     f"Diferencia media de las marcas: ±{r['rms']:.2f} m.",
-                     f"Rumbo de las hileras: {g['bearing']:.1f}°"]
+            per_row = "rows" in r
+            if per_row:
+                lines = ["Cada hilera se estira o acorta entera hasta sus marcas; las parcelas conservan sus "
+                         "proporciones. Las hileras sin marcar siguen a las marcadas."]
+                lines += [f"{x['name']}: {T.fmt_m(x['m'])} m (diseño {T.fmt_m(x['design'])} m)"
+                          + ("" if x["marked"] else " · sin marcar") for x in r["rows"][:12]]
+                if len(r["rows"]) > 12:
+                    lines.append(f"… y {len(r['rows']) - 12} hileras más")
+            else:
+                lines = [f"Calculado: {', '.join(r['solved'])}.",
+                         f"Diferencia media de las marcas: ±{r['rms']:.2f} m."]
+            lines.append(f"Rumbo de las hileras: {g['bearing']:.1f}°")
             if "largo real" in r["solved"]:
                 lines.append(f"Largo real: {g.get('k', 1) * 100:.1f} % del diseño")
             if "distancia entre hileras" in r["solved"]:
                 lines.append(f"Distancia entre hileras: {r['row_gap']:.2f} m")
             k.add_widget(lbl("\n".join(lines), 13, False, theme.MUTED))
+            if r.get("warn"):
+                k.add_widget(lbl(r["warn"], 13, True, "#C0392B"))
+            if self._ends() or len({key.split(":")[1] for key in ms}) == 2:
+                k.add_widget(pills_row([("Cada hilera a sus marcas", lambda: self.set_mode("rows"), per_row, None, GREEN),
+                                        ("Todo parejo", lambda: self.set_mode("whole"), not per_row, None, GREEN)], 34))
             k.add_widget(buttons([("Guardar ubicación", self.save_fit, "d"), ("Cancelar", self.cancel_fit, "g")], 44))
             P.add_widget(k)
         k = card()
         n = len(ms)
         k.add_widget(lbl(f"Marcas: {n} de {len(G.targets(self.d))}", 15, True, GREEN))
         k.add_widget(lbl("Párese en el punto, toque «Marcar» y quédese quieto ~30 s: se promedian las "
-                         "lecturas. Marque el inicio y el fin de la primera y la última hilera (mínimo 2 "
-                         "puntos; con 4, el ajuste es más fino).", 12.5, False, theme.MUTED))
+                         "lecturas. Con el inicio y el fin de la primera y la última hilera basta: las del "
+                         "medio las siguen. Si una hilera es más corta o más larga, márquela también.",
+                         12.5, False, theme.MUTED))
         if n:
             k.add_widget(buttons([("Ajustar el ensayo a las marcas", self.do_fit, "p")], 46))
         P.add_widget(k)
@@ -463,7 +494,10 @@ class GpsTrackScreen(PlScreen):
         self.save()
         app().toast(f"Marca guardada · ±{a['acc']:.2f} m")
         self.preview = None
-        self.refresh()
+        if self._ends() or len(G.marks(self.d)) > 1:
+            self.do_fit()                     # muestra al tiro cómo queda; se guarda o se cancela
+        else:
+            self.refresh()
 
     def cancel_mark(self):
         self._end_mark()
@@ -538,16 +572,32 @@ class GpsTrackScreen(PlScreen):
         dlg.open()
 
     # ----------------------------------------------------------- ajuste
-    def do_fit(self):
-        r = G.fit(self.d)
+    def set_mode(self, mode):
+        self.do_fit(mode)
+
+    def do_fit(self, mode=""):
+        ends = self._ends()
+        if not mode:                          # solo inicios: el ensayo entero se corre a ellos
+            mode = "rows" if any(k.endswith(":tail") for k in G.marks(self.d)) else "whole"
+        # «Todo parejo» en un ensayo sobre las hileras del plano: parte de cómo está dibujado
+        one_end = len({k.split(":")[1] for k in G.marks(self.d)}) == 1
+        r = G.fit_rows(self.d, ends=ends) if mode == "rows" else G.fit(self._placed(ends), move_only=bool(ends) and one_end)
         if not r:
             app().toast("Marque al menos un punto")
             return
-        if len(G.marks(self.d)) == 1 and not self.d.get("geo"):
+        if len(G.marks(self.d)) == 1 and not ends:
             app().toast("Con 1 marca solo se mueve: ubique antes el ensayo en el mapa o marque otro punto")
         self.preview = r
         self.refresh()
         Clock.schedule_once(lambda *_: self.show_trial(), 0)
+
+    def _placed(self, ends) -> dict:
+        """El diseño con su ubicación actual en «geo» (si sigue las hileras del plano, la de esas)."""
+        if self.d.get("field") and ends:
+            cur = G.fit(self.d, {k: {"lat": p[0], "lon": p[1], "acc": 1.0} for k, p in ends.items()})
+            if cur:
+                return dict(self.d, geo=cur["geo"], row_gap=cur["row_gap"])
+        return self.d
 
     def save_fit(self):
         G.apply(self.d, self.preview)

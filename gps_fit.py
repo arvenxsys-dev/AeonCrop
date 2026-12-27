@@ -7,6 +7,9 @@ externo con corrección RTK llegan a centímetros).
 
 Con las marcas se ajusta el ensayo: dónde empieza, hacia dónde corre (rumbo), cuánto miden
 de verdad las hileras (k = largo real / largo del diseño) y la distancia entre hileras.
+
+Dos formas: `fit` mueve el ensayo parejo (todas las hileras iguales; las marcas se promedian)
+y `fit_rows` además estira o acorta CADA hilera para que empiece y termine justo en sus marcas.
 """
 from __future__ import annotations
 
@@ -114,13 +117,15 @@ def _procrustes(P, Q, W):
     return ang, qc[0] - (c * pc[0] - s * pc[1]), qc[1] - (s * pc[0] + c * pc[1])
 
 
-def fit(d: dict, ms: dict | None = None, side: int | None = None) -> dict | None:
+def fit(d: dict, ms: dict | None = None, side: int | None = None, move_only: bool = False) -> dict | None:
     """Ajusta el ensayo a sus marcas GPS.
 
     Devuelve {"geo": {lat, lon, bearing, side, k}, "row_gap", "rms", "res": {clave: m},
     "solved": [...qué se pudo calcular]} o None sin marcas.
     Con 1 marca: solo se traslada (rumbo actual). Con 2+ en una hilera: también el rumbo
     y el largo real. Con hileras distintas: también la distancia entre hileras y el lado.
+    move_only: solo trasladar (ensayo ya ubicado con marcas de un solo extremo: si la cabecera
+    va en diagonal, calcular el rumbo con ellas giraba el ensayo entero).
     """
     d = T.normalize(d)
     ms = ms if ms is not None else marks(d)
@@ -138,6 +143,8 @@ def fit(d: dict, ms: dict | None = None, side: int | None = None) -> dict | None
     solve_rot = len(set(us)) > 1 or len(set(rows)) > 1
     solve_k = len(set(us)) > 1
     solve_gap = len(set(rows)) > 1
+    if move_only:
+        solve_rot = solve_k = solve_gap = False
     k, gap = float(cur.get("k", 1.0)), d["row_gap"]
     best = None
     for sd in ([side] if side else ([1, -1] if solve_gap else [cur.get("side", 1)])):
@@ -183,6 +190,96 @@ def fit(d: dict, ms: dict | None = None, side: int | None = None) -> dict | None
     return best
 
 
+def current_ends(d: dict) -> dict:
+    """{clave: (lat, lon)} de los extremos de las hileras como están ubicados hoy."""
+    d = T.normalize(d)
+    if not d["geo"]:
+        return {}
+    return {t["key"]: T.to_latlon(d["geo"], *T.warp(d["geo"], t["row"], t["u"], t["v"])) for t in targets(d)}
+
+
+def _uv(geo: dict, lat: float, lon: float) -> tuple[float, float]:
+    """Al revés que T.to_latlon: (u, v) del diseño de un punto en terreno."""
+    t = math.radians(geo["bearing"])
+    s, c = math.sin(t), math.cos(t)
+    e = (lon - geo["lon"]) * M_LAT * math.cos(math.radians(geo["lat"]))
+    n = (lat - geo["lat"]) * M_LAT
+    return (e * s + n * c) / geo.get("k", 1.0), (e * c - n * s) * geo.get("side", 1)
+
+
+def _between(known: dict, row: int) -> tuple[float, float]:
+    """Corrección (du, dv) de una hilera sin marcar: proporcional entre las marcadas vecinas."""
+    lo = max((r for r in known if r <= row), default=None)
+    hi = min((r for r in known if r >= row), default=None)
+    if lo is None or hi is None or lo == hi:
+        return known[lo if lo is not None else hi]
+    f = (row - lo) / (hi - lo)
+    return tuple(a + (b - a) * f for a, b in zip(known[lo], known[hi]))
+
+
+SEED_ACC = 60.0          # peso ínfimo de la ubicación anterior: solo decide lo que no se marcó
+
+
+def fit_rows(d: dict, ms: dict | None = None, ends: dict | None = None) -> dict | None:
+    """Como `fit`, pero cada hilera empieza y termina justo en sus marcas.
+
+    La hilera se estira o acorta entera (las parcelas conservan sus proporciones). Las hileras
+    sin marcar siguen a las marcadas: la corrección se reparte entre las vecinas. Si solo se
+    marcaron finales, los inicios quedan donde estaban (y al revés). `ends`: dónde están hoy
+    los extremos (current_ends; para un ensayo sobre las hileras del plano, los de esas).
+
+    Agrega a lo que da `fit`: "rows" = [{row, name, m, design}] con el largo real y el del
+    diseño. Sin poder hacerlo (sin ubicar y con un solo tipo de marca, o una hilera quedaría
+    a menos de la mitad o más del doble) da el ajuste parejo, con "warn" si hay algo raro.
+    """
+    d = T.normalize(d)
+    tg = {t["key"]: t for t in targets(d)}
+    ms = {k: m for k, m in (ms if ms is not None else marks(d)).items() if k in tg}
+    if not ms:
+        return None
+    ends = {k: p for k, p in (ends or current_ends(d)).items() if k in tg}
+    strong = dict(ms)
+    for end in ENDS:
+        if any(tg[k]["end"] == end for k in ms):
+            continue
+        fixed = {k: {"lat": p[0], "lon": p[1], "acc": 1.0} for k, p in ends.items() if tg[k]["end"] == end}
+        if not fixed:
+            return fit(d, ms)
+        strong.update(fixed)
+    weak = {k: {"lat": p[0], "lon": p[1], "acc": SEED_ACC} for k, p in ends.items() if k not in strong}
+    r = fit(d, {**weak, **strong})
+    geo = r["geo"]
+    d2 = dict(d, row_gap=r["row_gap"])
+    tg = {t["key"]: t for t in targets(d2)}
+    fix: dict = {end: {} for end in ENDS}
+    for k, m in strong.items():
+        t = tg[k]
+        u, v = _uv(geo, m["lat"], m["lon"])
+        fix[t["end"]][t["row"]] = (u - t["u"], v - t["v"])
+    adj, info = [], []
+    for i, row in enumerate(d["rows"]):
+        L = T.row_length(row, d["spacing"])
+        if L <= 0:
+            adj.append([0.0, 0.0, 0.0, 0.0])
+            continue
+        (u0, v0), (u1, v1) = _between(fix["head"], i), _between(fix["tail"], i)
+        adj.append([round(u0, 4), round((u1 - u0) / L, 7), round(v0, 4), round((v1 - v0) / L, 7)])
+        real = (L + u1 - u0) * geo.get("k", 1.0)
+        if not .5 <= real / L <= 2:
+            out = fit(d, ms)
+            out["warn"] = (f"{row['name']} quedaría de {real:.0f} m y en el diseño mide {L:.0f} m: "
+                           "revise que la marca sea de esa hilera y de ese extremo.")
+            return out
+        info.append({"row": i, "name": row["name"], "m": round(real, 1), "design": round(L, 1),
+                     "marked": any(f"{i}:{e}" in ms for e in ENDS)})
+    off = [r["res"][k] for k in ms]
+    geo["adj"] = adj
+    r.update(rows=info, res={k: 0.0 for k in ms}, rms=round(math.sqrt(sum(x * x for x in off) / len(off)), 2),
+             solved=["posición", "rumbo", "largo de cada hilera"]
+             + (["distancia entre hileras"] if len(d["rows"]) > 1 else []))
+    return r
+
+
 def apply(d: dict, result: dict) -> None:
     """Deja el ensayo ubicado según el ajuste GPS (reemplaza la ubicación anterior)."""
     d["geo"] = dict(result["geo"])
@@ -198,8 +295,7 @@ def predicted(d: dict, key: str) -> tuple[float, float] | None:
     d = T.normalize(d)
     if not d["geo"]:
         return None
-    t = {x["key"]: x for x in targets(d)}.get(key)
-    return T.to_latlon(d["geo"], t["u"], t["v"]) if t else None
+    return current_ends(d).get(key)
 
 
 def distance_m(lat1, lon1, lat2, lon2) -> float:

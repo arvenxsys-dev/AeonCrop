@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 
+from kivy.clock import Clock
 from kivy.core.text import Label as CoreLabel
 from kivy.graphics import Color, Line, Mesh, Rectangle, RoundedRectangle
 from kivy.metrics import dp, sp
@@ -257,7 +258,11 @@ class TrialMapScreen(PlScreen):
         body.add_widget(self.panel)
         self.load_trials()
         self.info()
-        self.show_all(animate=False)
+        # Con el mapa ya en su tamaño: antes, un ensayo lejos del centro del predio quedaba
+        # fuera de la vista al abrir.
+        mp = self.map
+        Clock.schedule_once(lambda *_: self.map is mp and not self.placing and not self.map.chosen
+                            and self.show_all(animate=False), 0)
 
     def set_predio(self, i):
         self.predio_i = i

@@ -130,6 +130,21 @@ def lines(d: dict, rows_by_key: dict) -> list[tuple] | None:
     return out
 
 
+def row_ends(d: dict, rows_by_key: dict) -> list[tuple] | None:
+    """Por hilera: ((x, y) del inicio, (x, y) del fin) del diseño como está dibujado sobre las
+    hileras reales, en metros del plano."""
+    ls = lines(d, rows_by_key)
+    if not ls:
+        return None
+    out = []
+    n = T.normalize(d)
+    for i, (row, (cx, cy, ux, uy, _L), k) in enumerate(zip(n["rows"], ls, row_scales(d, ls))):
+        a = row_shift(d, i)
+        b = a + T.row_length(row, n["spacing"]) * k
+        out.append(((cx + ux * a, cy + uy * a), (cx + ux * b, cy + uy * b)))
+    return out
+
+
 def half_width(ls: list[tuple]) -> float:
     """Medio ancho dibujado: una fracción de la distancia entre hileras vecinas (≈3 m)."""
     gaps = []

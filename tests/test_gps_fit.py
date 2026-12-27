@@ -149,3 +149,98 @@ def test_plan_geometry_is_shared_between_maps():
     parts, labels, bbox = geometry(plan)
     assert geometry(plan)[0] is parts
     assert set(labels) == set(bbox) == {s["id"] for s in plan["sectors"]}
+
+
+# ---------------------------------------------------------------- cada hilera a sus marcas
+def _at(p, de=0.0, dn=0.0, acc=1.5):
+    return {"lat": p[0] + dn / G.M_LAT, "lon": p[1] + de / (G.M_LAT * math.cos(math.radians(p[0]))), "acc": acc}
+
+
+def _placed(**kw):
+    return T.normalize(dict(_design(), geo=dict(_truth(_design()), **kw), field=None))
+
+
+def _fitted(d, r):
+    d = json.loads(json.dumps(dict(d)))
+    G.apply(d, r)
+    return T.normalize(d)
+
+
+def test_only_ends_marked_stretches_rows_and_keeps_starts():
+    d = _placed()
+    now = G.current_ends(d)
+    n = len(d["rows"])
+    # los finales quedaron a 6 m (primera) y 2 m (última) más allá, siguiendo la hilera
+    b = math.radians(7.5)
+    far = lambda p, m: _at(p, m * math.sin(b), m * math.cos(b))     # noqa: E731
+    ms = {"0:tail": far(now["0:tail"], 6), f"{n - 1}:tail": far(now[f"{n - 1}:tail"], -2)}
+    r = G.fit_rows(d, ms)
+    new = G.current_ends(_fitted(d, r))
+    for k, m in ms.items():
+        assert G.distance_m(*new[k], m["lat"], m["lon"]) < .02
+    for i in range(n):
+        assert G.distance_m(*new[f"{i}:head"], *now[f"{i}:head"]) < .02     # los inicios no se mueven
+    # la hilera 1 (sin marcar) sigue a sus vecinas: entre +6 y -2
+    grow = G.distance_m(*new["1:head"], *new["1:tail"]) - G.distance_m(*now["1:head"], *now["1:tail"])
+    assert abs(grow - (6 - 8 / (n - 1))) < .1
+
+
+def test_each_row_hits_its_marks_and_plots_keep_proportions():
+    d = _placed()
+    now = G.current_ends(d)
+    rnd = random.Random(5)
+    ms = {k: _at(p, rnd.uniform(-4, 4), rnd.uniform(-4, 4)) for k, p in now.items()}
+    d2 = _fitted(d, G.fit_rows(d, ms))
+    new = G.current_ends(d2)
+    assert max(G.distance_m(*new[k], m["lat"], m["lon"]) for k, m in ms.items()) < .02
+    for i in range(len(d["rows"])):
+        ratio = {round(G.distance_m(*sh["poly"][0], *sh["poly"][1]) / (sh["u1"] - sh["u0"]), 3)
+                 for sh in T.footprint_geo(d2) if sh["row"] == i and sh["u1"] - sh["u0"] > 1}
+        assert max(ratio) - min(ratio) < .012                    # la misma escala en toda la hilera
+
+
+def test_unplaced_trial_wrong_mark_and_field_rows():
+    d = T.normalize(dict(_design(), geo=None, field=None))
+    truth = G.current_ends(_placed())
+    r = G.fit_rows(d, {k: _at(truth[k]) for k in ("0:tail", "2:tail")})
+    assert "rows" not in r                                        # sin inicios conocidos: parejo
+    ms = {k: _at(truth[k]) for k in ("0:head", "0:tail", "3:head", "3:tail")}
+    assert "rows" in G.fit_rows(d, ms)
+    # la marca del final tomada en el inicio: no aplasta la hilera, avisa
+    p = _placed()
+    bad = G.fit_rows(p, {"0:tail": _at(truth["0:head"])})
+    assert "warn" in bad and "adj" not in bad["geo"]
+    # ensayo sobre las hileras del plano (sin geo): parte de donde está dibujado
+    r = G.fit_rows(d, {"1:tail": _at(truth["1:tail"], 0, 3)}, ends=truth)
+    new = G.current_ends(_fitted(d, r))
+    assert G.distance_m(*new["0:head"], *truth["0:head"]) < .02
+    assert abs((new["1:tail"][0] - truth["1:tail"][0]) * G.M_LAT - 3) < .02
+
+
+def test_row_adjust_dropped_if_rows_change_and_same_in_web(tmp_path):
+    import shutil
+    import subprocess
+    d = _placed()
+    now = G.current_ends(d)
+    d = _fitted(d, G.fit_rows(d, {"0:tail": _at(now["0:tail"], 2, 5)}))
+    assert len(d["geo"]["adj"]) == len(d["rows"])
+    assert "adj" not in T.normalize(dict(d, rows=d["rows"][:-1]))["geo"]
+    if not shutil.which("node"):
+        return
+    src = open("web/trialmap.js", encoding="utf-8").read()
+    fns = src[src.index("export function offset"):src.index("function centered")].replace("export ", "")
+    js = tmp_path / "t.mjs"
+    js.write_text("const M_LAT = 111320;\n" + fns + "const g = " + json.dumps(d["geo"])
+                  + ";\nconsole.log(JSON.stringify([[0,0,0],[0,40,1],[2,33,6]].map(([r,u,v]) => toLatLon(g, ...warp(g, r, u, v)))));")
+    out = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
+    for (r, u, v), q in zip(((0, 0, 0), (0, 40, 1), (2, 33, 6)), out):
+        assert G.distance_m(*T.to_latlon(d["geo"], *T.warp(d["geo"], r, u, v)), *q) < 1e-6
+
+
+def test_whole_trial_with_one_end_only_moves_without_turning():
+    d = _placed()
+    now = G.current_ends(d)
+    ms = {"0:tail": _at(now["0:tail"], 0, 6), "3:tail": _at(now["3:tail"], 0, -6)}      # pie en diagonal
+    r = G.fit(d, ms, move_only=True)
+    assert r["solved"] == ["posición"] and r["row_gap"] == d["row_gap"]
+    assert abs(r["geo"]["bearing"] - 7.5) < 1e-6 and r["geo"]["k"] == d["geo"]["k"]
