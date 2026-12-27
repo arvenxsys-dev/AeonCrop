@@ -285,13 +285,13 @@ cada uno, pero son varias: habría que multiplicarlos por las flores de cada yem
 
 ## 8. Plagas, enfermedades y malezas
 
-La app tiene 89 fichas aplicables. **Faltan estas siete**, todas citadas por INIA para arándano (F1):
+La app tiene 89 fichas aplicables. **Faltan estas seis**, citadas por INIA para arándano (F1). La
+verticilosis (*Verticillium dahliae*) ya tiene ficha: solo falta asociarla a arándano.
 
 | Nombre | Nombre científico | Tipo | Cómo se reconoce |
 |---|---|---|---|
 | Plateado | *Chondrostereum purpureum* | Enfermedad | Hojas de color plomizo; interior de la madera necrosado |
 | Armilariosis | *Armillaria mellea* | Enfermedad | Micelio en el cuello de la planta |
-| Verticilosis | *Verticillium dahliae* | Enfermedad | Marchitez y bordes de hoja secos en verano; anillos oscuros al cortar el tallo |
 | Polilla de la vid | *Lobesia botrana* | Plaga cuarentenaria | Trampas de feromona y daño en fruto |
 | Cuncunillas negras | falta | Plaga | Larvas en el suelo, de fines de mayo a inicios de julio |
 | Gusano de los penachos | *Orgyia antiqua* (nombre en F14) | Plaga | Masas de huevos pegadas a ramas en invierno |
