@@ -1,0 +1,72 @@
+# Base de conocimiento de cultivos
+
+Investigación agronómica para AeonCrop, con prioridad en Chile centro-sur (hemisferio sur).
+Aquí solo hay información técnica general, con sus fuentes. No va código, ni planes, ni datos de
+empresas, predios o personas.
+
+- [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
+- [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
+- `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
+  Todavía no hay ninguna.
+
+## Qué tiene hoy cada cultivo en la app
+
+Revisado en el código de `claude/lab-1.2` el 2026-12-27.
+
+**Tiene**: está en la app. **Parcial**: está, pero incompleto. **Prestado**: usa el valor de
+frambuesa o uno igual para todos. **Falta**: no hay nada.
+Que un dato esté en la app no significa que esté respaldado: ver «Datos sin fuente».
+
+| Cultivo | Escala BBCH | Calendario esperado | Días grado | Variedades | Mediciones propias | Rendimiento | Sanidad (fichas) | Ficha |
+|---|---|---|---|---|---|---|---|---|
+| Frambuesa | Tiene (64 estados) | Tiene | Tiene | Tiene (10) | Tiene | Tiene | Tiene (90) | Por hacer |
+| Arándano | Tiene (27); sin otoño | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (89) | Por hacer |
+| Cranberry | Tiene (24) | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (54) | Por hacer |
+| Cerezo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Manzano | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Vid | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Nogal | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Avellano europeo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Frutilla | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Trigo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Maíz | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Tomate | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Papa | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+
+Los diez últimos figuran «Próximamente»: solo tienen nombre, dibujo del fruto y mascota.
+Cranberry funciona en la app, pero no está en la lista `CATALOG` de `crops.py`.
+
+Sanidad cuenta las fichas de plagas, malezas y enfermedades de `scout_guide.py` que se aplican a
+cada cultivo; muchas se comparten entre los tres.
+
+## Datos sin fuente
+
+Estos valores están en el código sin una fuente anotada. No se sabe si son correctos: hay que
+buscarles respaldo al hacer cada ficha.
+
+| Dato | Valor en la app | Cultivos | Dónde |
+|---|---|---|---|
+| Temperatura base | 5 °C | los tres | `degree_days.py`, `TBASE` |
+| Inicio del conteo de días grado | 1 de septiembre | los tres | `degree_days.py`, `BIOFIX` |
+| Peso medio del fruto | 4,0 g · 1,8 g · 1,2 g | frambuesa · arándano · cranberry | `rendimiento.py`, `FRUIT_WEIGHT` |
+| Botones y flores que llegan a fruto | 80 % | los tres | `rendimiento.py`, `FRUIT_SET` |
+| Calendario esperado por semana | tablas | los tres | `phenology.py`, `EXPECTED_*` |
+
+Las escalas citan sus fuentes (Meier 2001; Wichura et al. 2024; Villata y Ribera 2019), pero esas
+publicaciones aún no se han consultado para esta base.
+
+## Diferencias que verá quien programe
+
+1. **El hito «fruta madura (10 %)» usa el código 89-1, que solo existe en frambuesa.** En arándano,
+   cuya escala termina en 89, nunca se marca. En cranberry solo se alcanza con los códigos 93 o 99,
+   que significan aborto y pedúnculo vacío. Cada ficha debe traer sus propios hitos.
+2. **El calendario esperado cuenta desde el 7 de septiembre, pero la semana 1 por defecto es ahora
+   la del 1 de abril.** En una temporada sin fecha de inicio propia, el 9 de noviembre de 2026 da
+   BBCH 95,5 en vez de 65. Afecta a la sugerencia automática del estado. Por eso las fichas nuevas
+   dan el calendario **por fecha**, no por número de semana.
+
+## Cómo se trabaja
+
+1. Se copia la plantilla a `<cultivo>.md` y se llena. Lo que no se encuentra queda como «falta».
+2. Al terminar se actualizan esta tabla y `avance.csv`.
+3. La coordinación une la rama y otro chat la programa.
