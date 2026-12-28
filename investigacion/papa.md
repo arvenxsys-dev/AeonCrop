@@ -204,7 +204,7 @@ Ejemplo de escala: a 0,8 × 0,3 m (F7) hay unas 41.700 plantas por hectárea. Co
 
 | Situación | t/ha | Fuente | Confianza |
 |---|---|---|---|
-| Promedio nacional, encuesta 2025-26 | 33,9 | F3, resumen | Media |
+| Promedio nacional, encuesta 2025-26 | 33,9 | F3 | Alta |
 | Promedio del sur, cinco temporadas hasta 2022 | Cerca de 28 | F5 | Media |
 | La Araucanía, temprana de secano | 15 a 25 | F2 | Alta |
 | La Araucanía, mediana estación, secano | 25 a 30 | F2 | Alta |
@@ -325,7 +325,7 @@ Consultadas el 2026-12-28.
 |---|---|---|---|---|
 | F1 | Meier (editor), 2001. Monografía BBCH; papa de Hack et al., 1993 | [PDF](https://www.masaf.gov.it/flex/AppData/WebLive/Agrometeo/MIEPFY800/BBCHengl2001.pdf) | Sí | General |
 | F2 | INIA e INDAP, 2017. Manual del cultivo de la papa en Chile (Boletín 375; la portada dice N.º 10) | [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/eb442e66-2a05-4006-a9ea-0864969ef3d3/content) | Sí, en parte | Coquimbo a Los Lagos |
-| F3 | Odepa, 2026. Boletín de la papa, octubre. El rendimiento viene de un resumen de la encuesta ENA | [Odepa](https://www.odepa.gob.cl/publicaciones/boletines/boletin-de-la-papa-octubre-2026) | Sí; el rendimiento, no | Chile |
+| F3 | Odepa, 2026. Boletín de la papa, octubre, y encuesta ENA de cosecha | [Odepa](https://www.odepa.gob.cl/publicaciones/boletines/boletin-de-la-papa-octubre-2026), [ENA](https://www.odepa.gob.cl/publicaciones/noticias/agro-en-la-prensa/ena-cosecha-cultivo-de-trigo-blanco-alcanzo-una-produccion-de-138-millones-de-quintales-metricos-en-el-periodo-2025-2026) | Sí | Chile |
 | F4 | Sandaña y Martínez, 2019. Morfología y fisiología de la planta (Boletín 396, cap. 2) | [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/78d50167-a37d-4f5b-913e-d14b9bada1e6/content) | Sí | Osorno y Magallanes |
 | F5 | López-Olivari y otros, 2022. Requerimientos hídricos de la papa consumo | [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/14073ff0-3b9d-4571-a35b-7da1174d4150/content) | Sí | La Araucanía |
 | F6 | Inostroza, 2023. Variedades para papa temprana, Araucanía Costera (Informativo 192) | [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/b7786b38-54aa-49c5-a761-ee67d9cba55d/content) | Sí | La Araucanía, costa |
