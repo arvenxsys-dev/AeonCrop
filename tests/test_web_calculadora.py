@@ -19,6 +19,8 @@ NUMEROS = [n for n, _ in CASOS["numeros"]] + CASOS["numeros_malos"] + ["−5", "
 FORMATOS = [f[:2] for f in CASOS["formatos"]] + [[2.5, 0], [0.05, 1], [1.005, 2], [999.95, 1], [1e21, 1], [1.5e25, 2], [-1234.5, 1]]
 ENVASES = [m["entra"] for m in CASOS["envases_malos"]] + [C.ENVASES, [{"nombre": "  Caja  roja ", "tara": "37,6"}], []]
 
+FECHAS = ["2026-12-28T16:37:05", "2026-12-28T16:37", "", None, "ayer", 5]
+
 
 def _py(f, *a):
     try:
@@ -29,7 +31,7 @@ def _py(f, *a):
 
 @pytest.fixture(scope="module")
 def web():
-    data = {"calculos": ENTRAN, "numeros": NUMEROS, "formatos": FORMATOS, "envases": ENVASES}
+    data = {"calculos": ENTRAN, "numeros": NUMEROS, "formatos": FORMATOS, "envases": ENVASES, "fechas": FECHAS}
     p = subprocess.run([NODE, os.path.join(ROOT, "tests", "web_calculadora.mjs")], input=json.dumps(data),
                        capture_output=True, check=True, cwd=ROOT, encoding="utf-8")
     return json.loads(p.stdout)
@@ -60,3 +62,12 @@ def test_numeros_formatos_envases_y_lista(web):
     assert web["envases"] == [_py(C.validar_envases, e) for e in ENVASES]
     assert web["lista"] == C.texto_lista(ENTRAN)
     assert web["marco"] == {"da": C.plantas_por_ha("3", "0,7")}
+
+
+def test_fecha_en_el_texto(web):
+    """La fecha va en una línea bajo el título; sin fecha (o si no sirve) el texto no cambia."""
+    base = CASOS["calculos"][0]["texto"]
+    con = base.replace("\n", "\n28-12-2026 16:37\n", 1)
+    assert web["fechas"] == [con, con, base, base, base, base]
+    assert web["malaConFecha"] == "Mala\n05-01-2026 09:03\nSin resultado. Elige por planta o por superficie"
+    assert web["ahora"] == "2026-01-05T09:03:07"
