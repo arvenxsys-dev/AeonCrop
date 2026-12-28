@@ -1,0 +1,49 @@
+codigo,nombre,descripcion,hito
+00,Receso,"Yemas cerradas, con escamas café oscuro",no
+01,Inicio de hinchazón de yemas de hoja,Yemas hinchadas; escamas con manchas claras,no
+03,Fin de hinchazón de yemas de hoja,"Escamas claras, en parte con pelitos",no
+07,Inicio de brotación,Apenas se ven las primeras puntas verdes,no
+09,Puntas verdes de hoja,Asoman unos 5 mm sobre las escamas,no
+10,Oreja de ratón (hoja),Puntas verdes de 10 mm; se separan las primeras hojas,no
+11,Primeras hojas desplegadas,Otras aún se están abriendo,no
+15,Más hojas desplegadas,Todavía sin su tamaño final,no
+19,Primeras hojas de tamaño final,Hojas completamente extendidas,no
+31,Inicio de crecimiento de brotes,Se ve el eje del brote,no
+32,Brotes al 20 %,Cerca del 20 % del largo final,no
+33,Brotes al 30 %,Cerca del 30 % del largo final,no
+39,Brotes al 90 %,Cerca del 90 % del largo final,no
+51,Yema floral hinchada,Escamas alargadas con manchas claras,no
+52,Fin de hinchazón de yema floral,Escamas claras con pelitos (punta plateada),no
+53,Puntas verdes,Se abre la yema; hojas verdes encierran las flores,si
+54,Oreja de ratón (flor),Puntas verdes 10 mm sobre las escamas,no
+55,Botones visibles,Botones juntos y cerrados,no
+56,Botón verde,"Los botones se separan, aún cerrados",no
+57,Botón rosado,Los sépalos se abren y asoman los pétalos,si
+59,Globo,La mayoría de las flores con pétalos en forma de globo,no
+60,Primeras flores abiertas,Flores abiertas aisladas,no
+61,Inicio de floración,Cerca del 10 % de flores abiertas,si
+62,20 % de flores abiertas,Cerca del 20 %,no
+63,30 % de flores abiertas,Cerca del 30 %,no
+64,40 % de flores abiertas,Cerca del 40 %,no
+65,Plena flor,Al menos 50 % abiertas; caen los primeros pétalos,si
+67,Caída de pétalos,Cayó la mayoría de los pétalos,no
+69,Fin de floración,Cayeron todos los pétalos,si
+71,Fruto de hasta 10 mm,Caída de frutos tras la flor,no
+72,Fruto de hasta 20 mm,Fruto creciendo,no
+73,Segunda caída de frutos,Caen frutos pequeños,no
+74,Estado T,"Fruto de hasta 40 mm, erguido; su base y el pedúnculo forman una T",si
+75,Fruto al 50 %,Cerca de la mitad del tamaño final,no
+76,Fruto al 60 %,Cerca del 60 % del tamaño final,no
+77,Fruto al 70 %,Cerca del 70 % del tamaño final,no
+78,Fruto al 80 %,Cerca del 80 % del tamaño final,no
+79,Fruto al 90 %,Cerca del 90 % del tamaño final,no
+81,Inicio de color,Primer color propio de la variedad,si
+85,Color avanzado,El color de la variedad se intensifica,no
+87,Listo para cosecha,Fruto apto para cosechar,si
+89,Madurez de consumo,Sabor y firmeza propios de la variedad,no
+91,Brotes terminados,Terminó el crecimiento; follaje aún verde,no
+92,Hojas empiezan a decolorarse,Primer cambio de color,no
+93,Inicio de caída de hojas,Caen las primeras hojas,no
+95,50 % de hojas decoloradas,Mitad del follaje,no
+97,Todas las hojas caídas,Árbol sin hojas,no
+99,Producto cosechado,Fruta ya cosechada,no
