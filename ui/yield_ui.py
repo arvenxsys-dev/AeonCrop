@@ -280,6 +280,9 @@ class YieldHome(YieldScreenBase):
         b = Factory.PrimaryButton(text="Nueva estimación")
         b.bind(on_release=lambda *_: new_set())
         body.add_widget(b)
+        b = Factory.GhostButton(icon="calculator-variant-outline", text="Calculadora")
+        b.bind(on_release=lambda *_: open_calc())
+        body.add_widget(b)
         b = Factory.GhostButton(icon="map-legend", text="Mapa de rendimiento del predio")
         b.bind(on_release=lambda *_: open_map())
         body.add_widget(b)
@@ -1006,6 +1009,11 @@ def _screen(cls, name):
 def open_map():
     _screen(YieldMap, "yield_map")
     app().go("yield_map")
+
+
+def open_calc():
+    from ui.calc_ui import open_calc as go
+    go()
 
 
 def open_home():
