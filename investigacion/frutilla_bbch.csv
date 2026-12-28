@@ -1,0 +1,37 @@
+codigo,nombre,descripcion,hito
+00,Receso,Hojas echadas y en parte secas,no
+03,Hinchazón de la yema principal,La yema de la corona se hincha,no
+10,Asoma la primera hoja,Primera hoja nueva saliendo,no
+11,Primera hoja,Una hoja desplegada,si
+12,Dos hojas,Dos hojas desplegadas,no
+13,Tres hojas,Tres hojas desplegadas; desde aquí suelen formarse las flores,no
+14,Cuatro hojas,Cuatro hojas desplegadas,no
+15,Cinco hojas,Cinco hojas desplegadas,no
+16,Seis hojas,Seis hojas desplegadas,no
+17,Siete hojas,Siete hojas desplegadas,no
+18,Ocho hojas,Ocho hojas desplegadas,no
+19,Nueve hojas o más,Nueve o más hojas desplegadas,no
+41,Inicio de estolones,"Estolones visibles, de unos 2 cm",no
+42,Primera planta hija,Se ve la primera planta hija en el estolón,no
+43,Planta hija echa raíces,Empiezan a formarse raíces en la primera planta hija,no
+45,Planta hija con raíces,La primera planta hija está lista para plantar,no
+49,Varias plantas hijas con raíces,Varias plantas listas para plantar,no
+55,Aparición de flores,Primeros botones en el centro de la roseta,si
+56,Racimo de flores se alarga,El tallo floral crece,no
+57,Botones a la vista,"Primeros botones afuera, todavía cerrados",no
+58,Primeros globos,Primeras flores con pétalos en forma de globo,no
+59,Globo,La mayoría de las flores en forma de globo,no
+60,Primeras flores abiertas,Se abre la primera flor de cada racimo,no
+61,Inicio de floración,Cerca del 10 % de flores abiertas,si
+65,Plena flor,Abiertas las flores secundarias y terciarias; caen los primeros pétalos,si
+67,Caída de pétalos,Cayó la mayoría de los pétalos,no
+71,Inicio de fruto,El fruto sobresale de los sépalos,no
+73,Semillas visibles,Se ven con claridad las semillas sobre el fruto,no
+81,Fruto blanco,La mayoría de los frutos blancos; empieza a madurar,si
+85,Primeros frutos con color,Los primeros frutos toman el color de la variedad,si
+87,Cosecha principal,Más frutos con color,si
+89,Segunda cosecha,Otra tanda de frutos con color,no
+91,Nuevas yemas laterales,Empiezan a formarse yemas en la corona,no
+92,Hojas nuevas más chicas,Hojas con lámina menor y pecíolo corto,no
+93,Hojas viejas mueren,Hojas viejas con color de otoño; las nuevas se curvan,no
+97,Hojas viejas secas,Terminan de secarse las hojas viejas,no
