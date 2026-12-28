@@ -1,0 +1,20 @@
+seguimiento,codigo,codigo_en_la_fuente,nombre,descripcion,epoca_serr_ohiggins,hito
+flor masculina,MA1,A,Receso,Amentos compactos y rígidos,fines de agosto,no
+flor masculina,MA2,B,Inicio de elongación,El amento empieza a crecer,12 a 18 sep,no
+flor masculina,MA3,C,Inicio de apertura,Amento alargado que empieza a abrirse; aún no suelta polen,16 a 26 sep,no
+flor masculina,MA4,D,Inicio de emisión de polen,Amento verde que comienza a soltar polen,22 sep a 1 oct,no
+flor masculina,MA5,E,Plena emisión de polen,"Amento verde pardo, maduro y soltando polen",27 sep a 6 oct,sí
+flor masculina,MA6,F,Término de emisión de polen,"Amento envejecido, ya sin polen",5 a 15 oct,no
+yema y flor femenina,FE1,A1,Receso,Yemas cubiertas por brácteas protectoras,fines de agosto,no
+yema y flor femenina,FE2,A2,Inicio de brotación,La yema pierde las brácteas y el brote empieza a alargarse,11 a 15 sep,sí
+yema y flor femenina,FE3,A3,Hojas en expansión,Se ven las primeras hojas abriéndose,18 a 23 sep,no
+yema y flor femenina,FE4,E1 / E,Flor antes de ser receptiva,Flor visible con la punta rojiza,26 sep a 1 oct,no
+yema y flor femenina,FE5,E2 / E1,Flor receptiva,Estigma amarillento y abierto en dos brazos,1 a 9 oct,sí
+yema y flor femenina,FE6,E1 / E2,Flor pasada,Estigma con manchas café claro y seco,10 a 16 oct,no
+yema y flor femenina,FE7,F1 / F,Fruto pequeño,El fruto empieza a crecer rápido,20 a 24 oct,sí
+fruto,FR1,,Crecimiento del fruto,La nuez aumenta de tamaño; la cáscara aún es blanda,fines de oct a fines de dic,no
+fruto,FR2,,Cáscara endurecida,La cáscara ya es dura; el calibre queda definido,fines de dic a inicios de ene (Chandler),no
+fruto,FR3,,Madurez fisiológica,El tabique interior pasa a pardo; el pelón sigue cerrado,falta,sí
+fruto,FR4,,Pelón partido,El pelón se parte y la nuez se puede cosechar,marzo a inicios de abril,sí
+fruto,FR5,,Caída de nueces,Las nueces caen solas o al remecer,falta,no
+hojas,HO1,,Caída de hojas,Hojas amarillas que caen; empieza el receso,falta,no
