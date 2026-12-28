@@ -207,7 +207,7 @@ class CalcScreen(MDScreen):
             self.num("peso_fruto", "Peso por fruto (g)", k)
             k.add_widget(buttons([("Mejor usar un peso", lambda: self.poner(contar=False), "g")], 42))
         else:
-            self.num("bruto", f"Peso con envase ({self.unidad})", k)
+            self.num("bruto", f"Peso ({self.unidad})", k)
             k.add_widget(pills_row([(u, lambda u=u: self.unidad_a(u), u == self.unidad, 64, ACCENT)
                                     for u in C.UNIDADES], 36))
             e = self.envase
@@ -223,7 +223,7 @@ class CalcScreen(MDScreen):
         k = card()
         if self.modo == "planta":
             k.add_widget(section("Plantas"))
-            self.num("plantas", "Número de plantas cosechadas", k, entero=True)
+            self.num("plantas", "Número de plantas", k, entero=True)
             if self.por_marco:
                 self.num("entre_hileras", "Metros entre hileras", k)
                 self.num("entre_plantas", "Metros entre plantas", k)
@@ -236,7 +236,7 @@ class CalcScreen(MDScreen):
             self.num("largo", "Largo recogido (m)", k)
             self.num("ancho", "Ancho entre hileras (m)", k)
         body.add_widget(k)
-        body.add_widget(buttons([("Guardar en la lista", self.guardar, "d")], 48))
+        body.add_widget(buttons([("Guardar cálculo", self.guardar, "d")], 48))
         self.lista = MDBoxLayout(orientation="vertical", adaptive_height=True)
         body.add_widget(self.lista)
         self.ver_lista()
@@ -289,6 +289,7 @@ class CalcScreen(MDScreen):
         self.lista.clear_widgets()
         cs = calculos()
         if not cs:
+            self.lista.add_widget(lbl("Sin cálculos guardados todavía.", 12.5, False, theme.MUTED, "center"))
             return
         k = card()
         k.add_widget(section(f"Cálculos guardados · {len(cs)}"))
