@@ -17,6 +17,7 @@ process.stdout.write(JSON.stringify({
   formatos: inp.formatos.map(([v, d]) => K.formato(v, d)),
   envases: inp.envases.map((l) => o(() => K.validarEnvases(l))),
   fechas: inp.fechas.map((f) => K.texto({ ...inp.calculos[0], fecha: f })),
+  conFecha: inp.conFecha.map((c) => K.texto({ ...c.entra, fecha: c.fecha })),
   malaConFecha: K.texto({ nombre: "Mala", fecha: "2026-01-05T09:03:00" }),
   ahora: K.ahora(new Date(2026, 0, 5, 9, 3, 7)),
   marco: o(() => K.plantasPorHa("3", "0,7")),
