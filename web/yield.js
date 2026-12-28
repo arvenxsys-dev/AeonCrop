@@ -3,6 +3,7 @@
 // (tablas yield_sets, yield_photos, yield_counts): aquí se leen, se ven sus resultados, fotos
 // y el mapa por sector del predio, y se corrigen conteos y parámetros (vuelven a la app).
 import * as C from "./core.js";
+import * as CA from "./calculadora.js";
 
 export const DRIVE_DIR = "Estimaciones de rendimiento", SYNC_DIR = "Sincronización";
 const VEGETATIVE = new Set(["yema", "brote", "lateral", "upright", "estolon"]);   // = rendimiento.VEGETATIVE
@@ -183,6 +184,7 @@ export function init(ctx) {
   $("yplace").onchange = (e) => { selPlace = e.target.value; selSector = null; render(); };
   $("ydclose").onclick = () => $("ydlg").close();
   $("ydsave").onclick = saveDetail;
+  CA.init();
 }
 
 async function folderOf(create) {

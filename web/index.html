@@ -243,7 +243,8 @@
 
   <main id="app" hidden>
     <section id="nodata" class="card hero nodata"><img id="nodatalogo" alt="" width="96" height="96">
-      <h2 id="nodatatitle"></h2><p id="nodatamsg" class="muted"></p></section>
+      <h2 id="nodatatitle"></h2><p id="nodatamsg" class="muted"></p>
+      <button class="ghost calcopen">Calculadora de rendimiento</button></section>
     <nav id="profiles" class="profiles" hidden></nav>
     <nav class="tabs">
       <button data-tab="sampling" class="on">Muestreo</button>
@@ -324,6 +325,7 @@
           <div class="muted small">Las que se toman en la app (Rendimiento): resultados, fotos con sus conteos y el mapa por sector.
             Toque una para ver sus fotos y corregir conteos o parámetros.</div></div>
         <select id="yplace" class="chip" aria-label="Lugar"></select>
+        <button class="ghost calcopen">Calculadora</button>
         <button id="ycsv" class="ghost">⬇ Planilla</button>
         <button id="yreload" class="ghost">↻ Actualizar</button>
       </section>
@@ -803,6 +805,58 @@
     <div class="label">FOTOS Y CONTEOS</div>
     <div id="ydphotos" class="yphotos"></div>
     <div class="actions"><span id="ydmsg" class="muted small grow"></span><button id="ydsave" class="primary">Guardar cambios</button></div>
+  </div>
+</dialog>
+
+<dialog id="cadlg" class="ydlg cadlg" aria-labelledby="catitle">
+  <div class="detail">
+    <div class="dhead"><div><h2 id="catitle">Calculadora de rendimiento</h2>
+      <div class="muted small">Cuánta fruta hay por planta o por superficie, a partir de una pesada.</div></div>
+      <button id="caclose" class="round" aria-label="Cerrar">✕</button></div>
+    <div id="caform" class="caform">
+      <div id="camodo" class="camodo">
+        <button data-modo="planta">Por planta</button><button data-modo="superficie">Por superficie</button></div>
+      <div id="capesado" class="yparams">
+        <label>Peso<span class="capeso"><input id="ca_bruto" inputmode="decimal" autocomplete="off">
+          <select id="ca_unidad" aria-label="Unidad del peso"><option>g</option><option>kg</option></select></span></label>
+        <label>Envase<select id="ca_envase"></select></label>
+        <label>Cantidad de envases<input id="ca_envases" inputmode="numeric" autocomplete="off" value="1"></label>
+      </div>
+      <div id="cacontado" class="yparams" hidden>
+        <label>Frutos contados<input id="ca_frutos" inputmode="numeric" autocomplete="off"></label>
+        <label>Peso por fruto (g)<input id="ca_peso_fruto" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="carow"><label class="cacheck"><input id="cacontar" type="checkbox"> No pesé: contar frutos</label>
+        <button id="caenvedit" class="link">Editar envases</button></div>
+      <div id="caenvbox" class="caenvbox" hidden>
+        <div id="caenvrows"></div>
+        <div id="caenvmsg" class="warn small" role="status"></div>
+        <div class="carow"><button id="caenvadd" class="ghost">＋ Agregar envase</button><span class="grow"></span>
+          <button id="caenvcancel" class="ghost">Cancelar</button><button id="caenvsave" class="primary">Guardar envases</button></div>
+      </div>
+      <div id="caplanta">
+        <div class="yparams">
+          <label>Número de plantas<input id="ca_plantas" inputmode="numeric" autocomplete="off"></label>
+          <label id="caph">Plantas por hectárea<input id="ca_plantas_ha" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <label class="cacheck"><input id="camarco" type="checkbox"> Calcular las plantas por hectárea con las distancias</label>
+        <div id="cadist" class="yparams" hidden>
+          <label>Metros entre hileras<input id="ca_entre_hileras" inputmode="decimal" autocomplete="off"></label>
+          <label>Metros entre plantas<input id="ca_entre_plantas" inputmode="decimal" autocomplete="off"></label>
+        </div>
+      </div>
+      <div id="casuperficie" class="yparams" hidden>
+        <label>Largo recogido (m)<input id="ca_largo" inputmode="decimal" autocomplete="off"></label>
+        <label>Ancho entre hileras (m)<input id="ca_ancho" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div aria-live="polite"><div id="caresult" class="yresult"></div><div id="caaviso" class="muted small"></div></div>
+      <div class="casavebar"><label>Nombre (opcional)<input id="ca_nombre" autocomplete="off" maxlength="80"></label>
+        <button id="casave" class="primary">Guardar cálculo</button></div>
+    </div>
+    <div class="row-h"><div class="label">CÁLCULOS GUARDADOS</div><button id="cacopyall" class="ghost">Copiar todos</button></div>
+    <div id="camsg" class="muted small" role="status"></div>
+    <div id="calist"></div>
+    <p class="muted small">La lista y los envases quedan solo en este navegador: no se suben a Drive.</p>
   </div>
 </dialog>
 </body>
