@@ -9,6 +9,7 @@ import pytest
 
 import calculadora as C
 import calculadora_db as D
+from tests.test_calculadora import CASOS
 from tests.test_core import FakeDrive, _device
 
 PESADA = {"nombre": "Hilera 5", "modo": "planta", "bruto": "8,63", "unidad": "kg", "envases": "2",
@@ -127,6 +128,11 @@ def test_textos_con_fecha(abrir):
     assert D.texto(vieja).startswith("Hilera 5 · Por planta\n28-12-2026 09:05\nPeso neto: 8.574 g (bruto")
     assert D.texto_historial([nueva, vieja]) == D.texto(nueva) + "\n\n" + D.texto(vieja)
     assert D.texto_historial([]) == ""
+
+
+@pytest.mark.parametrize("caso", CASOS["textos_con_fecha"])
+def test_textos_con_fecha_iguales_a_la_web(caso):
+    assert D.texto({"fecha": caso["fecha"], "datos": caso["entra"]}) == caso["texto"]
 
 
 def test_archivo_danado_se_aparta_sin_borrarlo(abrir, ruta):
