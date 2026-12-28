@@ -1,0 +1,44 @@
+codigo,nombre,descripcion,hito
+00,Receso,"Yemas de invierno cerradas, café claro u oscuro",no
+01,Inicio de yema hinchada,La yema empieza a crecer dentro de las escamas,no
+03,Yema hinchada,"Yemas hinchadas, todavía sin verde",no
+05,Yema algodonosa,Se ve claramente la lana café,si
+07,Punta verde,Apenas asoma la punta verde del brote,no
+08,Brotación,Se ve con claridad la punta verde del brote,si
+11,Primera hoja,Una hoja abierta y separada del brote,no
+12,Dos hojas,Dos hojas abiertas,no
+13,Tres hojas,Tres hojas abiertas,no
+14,Cuatro hojas,Cuatro hojas abiertas,no
+15,Cinco hojas,Cinco hojas abiertas,no
+16,Seis hojas,Seis hojas abiertas,no
+17,Siete hojas,Siete hojas abiertas,no
+18,Ocho hojas,Ocho hojas abiertas,no
+19,Nueve hojas o más,Nueve o más hojas abiertas,no
+53,Racimo visible,Los racimos de flor se ven con claridad,si
+55,Racimo creciendo,Flores muy juntas y apretadas,no
+57,Racimo desarrollado,"Flores separadas, aún cerradas",no
+60,Primeras flores,Se sueltan las primeras capuchas,no
+61,Inicio de floración,Cayó el 10 % de las capuchas,no
+62,20 % de floración,Cayó el 20 % de las capuchas,no
+63,30 % de floración,Cayó el 30 % de las capuchas,no
+64,40 % de floración,Cayó el 40 % de las capuchas,no
+65,Plena flor,Cayó el 50 % de las capuchas,si
+66,60 % de floración,Cayó el 60 % de las capuchas,no
+67,70 % de floración,Cayó el 70 % de las capuchas,no
+68,80 % de floración,Cayó el 80 % de las capuchas,no
+69,Fin de floración,Terminó la caída de capuchas,no
+71,Cuaja,Las bayas empiezan a crecer; caen los restos de flor,si
+73,Bayas chicas,Tamaño de grano; el racimo empieza a colgar,no
+75,Baya tamaño arveja,Racimos colgando,no
+77,Racimo empieza a cerrarse,Las bayas empiezan a tocarse,no
+79,Racimo cerrado,La mayoría de las bayas se tocan,no
+81,Pinta,Las bayas empiezan a tomar el color de la variedad,si
+83,Pinta avanzada,Las bayas siguen tomando color,no
+85,Bayas blandas,Las bayas se ablandan,no
+89,Listo para cosecha,Bayas maduras para cosechar,si
+91,Poscosecha,Termina de madurar la madera,no
+92,Hojas empiezan a decolorarse,Primer cambio de color,no
+93,Inicio de caída de hojas,Caen las primeras hojas,no
+95,50 % de hojas caídas,Cayó la mitad de las hojas,no
+97,Fin de caída de hojas,Planta sin hojas,no
+99,Producto cosechado,Uva ya cosechada,no
