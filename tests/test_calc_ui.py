@@ -27,23 +27,28 @@ def test_two_readings_only_when_ambiguous(ui):
         assert ui.lecturas(claro) is None, claro
 
 
-def test_saved_only_on_this_device_and_survives_reopen(ui):
-    import calculadora as C
-    import platform_utils
-    assert ui.envases() == C.ENVASES and ui.calculos() == []
-    ui.guardar_envases(ui.envases()[:2] + [{"nombre": " Caja ", "tara": "412,5"}])
-    with pytest.raises(C.DatoInvalido):
-        ui.guardar_envases(ui.envases() + [{"nombre": "caja", "tara": 1}])
-    ui.guardar_calculos([{"nombre": "A", "modo": "planta", "bruto": "8.63", "unidad": "kg",
-                          "envase": {"nombre": "Caja", "tara": 412.5}, "plantas": "51"}])
-    platform_utils.reset_global_cache()                 # como al cerrar y abrir la app
-    assert ui.envases()[-1] == {"nombre": "Caja", "tara": 412.5}
-    ui.guardar_envases([])                              # quitar todos no trae de vuelta los iniciales
-    assert ui.envases() == []
-    assert ui.calculos()[0]["envase"]["tara"] == 412.5  # el cálculo guarda su propia copia
-    path = os.path.join(platform_utils.get_base_dir(), platform_utils.GLOBAL_FILE)
-    assert "calc_lista" in open(path, encoding="utf-8").read()
-    assert not any(k.startswith("calc_") for k in platform_utils.GLOBAL_KEYS)
+def test_rows_show_what_was_saved(ui):
+    import calculadora_db as D
+    db = D.open_db()
+    assert [e["nombre"] for e in ui.envases()] == [e["nombre"] for e in db.envases()]
+    caja = db.agregar_envase("Caja [1]", "412,5")
+    db.guardar({"nombre": "Hilera [5]", "modo": "planta", "bruto": "8.63", "unidad": "kg", "envase": caja, "plantas": "51"})
+    db.cambiar_envase(caja["id"], "Caja [1]", 900)
+    x = ui.historial()[0]
+    f = ui.fila(x)
+    assert "161,1 g/planta" in f["subtitle"] and D.fecha_texto(x["fecha"]) in f["subtitle"]
+    assert f["value"] == "—" and "[" not in f["title"]          # sin plantas/ha; «[» no es formato
+
+
+def test_calculator_survives_a_broken_database(ui, monkeypatch):
+    import sqlite3
+
+    import calculadora_db as D
+
+    def falla(*_a):
+        raise sqlite3.OperationalError("disk I/O error")
+    monkeypatch.setattr(D, "open_db", falla)
+    assert ui.envases() == [{"id": None, **D.SIN_ENVASE}] and ui.historial() == []
 
 
 def test_loaded_only_when_opened():

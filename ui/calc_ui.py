@@ -4,27 +4,32 @@ ui/calc_ui.py
 Calculadora de rendimiento (Rendimiento › Calculadora): cuánta fruta hay por planta o por
 superficie a partir de una pesada, descontando el envase, o de frutos contados.
 
-Las cuentas, los mensajes y el texto para copiar salen de calculadora.py; aquí solo está la
-pantalla. La lista de cálculos, los envases y las últimas plantas/ha quedan únicamente en este
-equipo (platform_utils.global_set): no van a Drive ni a la sincronización.
+Las cuentas y los mensajes salen de calculadora.py; la «Tara de envases y bandejas» y el
+«Historial de consultas», de calculadora_db.py. Aquí solo está la pantalla. Todo queda únicamente
+en este equipo (la unidad y las últimas plantas/ha, en platform_utils.global_set): no va a Drive ni
+a la sincronización. Si no se puede guardar, la calculadora sigue funcionando.
 """
 from __future__ import annotations
+
+import sqlite3
 
 from kivy.factory import Factory
 from kivy.lang import Builder
 from kivy.metrics import dp
-from kivy.properties import StringProperty
+from kivy.properties import NumericProperty, ObjectProperty, StringProperty
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.screen import MDScreen
 
 import calculadora as C
-from platform_utils import global_get, global_set
+import calculadora_db as D
+from platform_utils import IS_ANDROID, global_get, global_set
 from ui import theme
 from ui.plantas_ui import PlRow, _screen, app, buttons, card, lbl, pills_row, section
 from ui.theme import c
 
 ACCENT = "#2F7F92"
 GREEN = "#1F3B2D"
+ULTIMAS = 3               # consultas a la vista en la calculadora; el resto, en su pantalla
 MARCO = ("entre_hileras", "entre_plantas")
 
 KV = """
@@ -64,37 +69,83 @@ KV = """
                 Line:
                     points: [self.x + dp(20), self.top, self.right - dp(20), self.top]
                     width: dp(1)
+
+<HistScreen>:
+    md_bg_color: 0, 0, 0, 0
+    MDBoxLayout:
+        orientation: "vertical"
+        TopBar:
+            title: "Historial de consultas"
+            left_action_items: [["arrow-left", lambda x: app.back()]]
+            right_action_items: [["content-copy", lambda x: root.copiar_todo(), "Copiar todos"]]
+        MDBoxLayout:
+            id: nota
+            adaptive_height: True
+            padding: dp(16), dp(10), dp(16), dp(6)
+        RecycleView:
+            id: rv
+            viewclass: "HistRow"
+            do_scroll_x: False
+            bar_width: dp(4)
+            RecycleBoxLayout:
+                orientation: "vertical"
+                default_size: None, dp(66)
+                default_size_hint: 1, None
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(14), dp(4), dp(14), dp(20)
+                spacing: dp(6)
+
+<HistRow>:
+    canvas.before:
+        Color:
+            rgba: c(theme.panel(), .9)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(14)]
 """
 
 
 # ====================================================================== lo guardado en el equipo
-def _lista(key: str) -> list[dict]:
-    v = global_get(key)
-    return [dict(x) for x in v if isinstance(x, dict)] if isinstance(v, list) else []
-
-
-def calculos() -> list[dict]:
-    return _lista("calc_lista")
-
-
-def guardar_calculos(lista: list[dict]) -> None:
-    global_set("calc_lista", lista)
+def _sql(fn, default=None, aviso: str = ""):
+    """fn() con la base; si falla (disco lleno, archivo ocupado…) avisa y la pantalla sigue."""
+    try:
+        return fn()
+    except sqlite3.Error as exc:
+        import crashguard
+        crashguard.quiet(exc, "calculadora: base interna")
+        if aviso:
+            app().toast(aviso)
+        return default
 
 
 def envases() -> list[dict]:
-    """La lista de la persona o, si nunca la ha cambiado, la inicial."""
-    if global_get("calc_envases") is None:
-        return [dict(e) for e in C.ENVASES]
-    try:
-        return C.validar_envases(_lista("calc_envases"))
-    except C.DatoInvalido:
-        return [dict(e) for e in C.ENVASES]
+    """[{id, nombre, tara}], con «Sin envase» primero."""
+    return _sql(lambda: D.open_db().envases(), None) or [{"id": None, **D.SIN_ENVASE}]
 
 
-def guardar_envases(lista: list[dict]) -> list[dict]:
-    lista = C.validar_envases(lista)
-    global_set("calc_envases", lista)
-    return lista
+def historial() -> list[dict]:
+    return _sql(lambda: D.open_db().historial(), None) or []
+
+
+def solo_aqui() -> str:
+    return f"Queda solo en este {'teléfono' if IS_ANDROID else 'equipo'} y no entra en las copias de seguridad."
+
+
+def fila(x: dict) -> dict:
+    """Una consulta como fila del historial, con los resultados de cuando se guardó."""
+    d, r = x["datos"], x["resultados"]
+    por = f"{C.formato(r.get('g_planta'))} g/planta" if d.get("modo") == "planta" else f"{C.formato(r.get('g_m2'))} g/m²"
+    return {"cid": x["id"], "title": _plano(d.get("nombre") or "Cálculo"),
+            "subtitle": f"{D.fecha_texto(x['fecha'])} · {por}", "swatch": c(ACCENT), "value_w": 116,
+            "value": f"{C.formato(r['kg_ha'])} kg/ha" if r.get("kg_ha") is not None else "—"}
+
+
+def _plano(s: str) -> str:
+    """Texto escrito por la persona, sin que «[» se lea como formato."""
+    from kivy.utils import escape_markup
+    return escape_markup(str(s))
 
 
 def lecturas(text: str) -> tuple[str, str] | None:
@@ -151,7 +202,9 @@ class CalcScreen(MDScreen):
         self.modo = "planta"
         self.unidad = global_get("calc_unidad") if global_get("calc_unidad") in C.UNIDADES else "kg"
         self.contar = False                  # frutos contados en vez de peso
-        self.envase = envases()[0] if envases() else None
+        self.envase = envases()[0]
+        self.anterior = None                 # envase de una consulta reusada que hoy tiene otra tara
+        self.nombre = ""
         ult = global_get("calc_plantas_ha")
         ult = ult if isinstance(ult, dict) else {}
         self.por_marco = bool(ult.get("marco"))
@@ -164,7 +217,7 @@ class CalcScreen(MDScreen):
     def visibles(self) -> list[str]:
         """Los campos a la vista: solo esos cuentan (lo escrito en los ocultos se conserva)."""
         out = ["frutos", "peso_fruto"] if self.contar else ["bruto"]
-        if not self.contar and self.envase and self.envase["tara"]:
+        if not self.contar and self.envase["tara"]:
             out.append("envases")
         if self.modo == "superficie":
             return out + ["largo", "ancho"]
@@ -173,7 +226,7 @@ class CalcScreen(MDScreen):
     def calculo(self) -> dict:
         d = {"modo": self.modo, **{k: self.v.get(k, "").strip() for k in self.visibles()}}
         if not self.contar:
-            d.update(unidad=self.unidad, envase=dict(self.envase) if self.envase else None)
+            d.update(unidad=self.unidad, envase={k: self.envase[k] for k in ("nombre", "tara")})
         return d
 
     # ------------------------------------------------------------ armado
@@ -198,6 +251,11 @@ class CalcScreen(MDScreen):
         body = self.ids.body
         body.clear_widgets()
         self.campos = {}
+        aviso = _sql(lambda: D.open_db().aviso, "No se pudo abrir lo guardado en la calculadora.")
+        if aviso:
+            k = card()
+            k.add_widget(lbl(aviso, 13, True, "#B4530A"))
+            body.add_widget(k)
         body.add_widget(pills_row([(t, lambda m=m: self.poner(modo=m), m == self.modo, 150, GREEN)
                                    for m, t in C.MODOS.items()], 42))
         k = card()
@@ -211,8 +269,8 @@ class CalcScreen(MDScreen):
             k.add_widget(pills_row([(u, lambda u=u: self.unidad_a(u), u == self.unidad, 64, ACCENT)
                                     for u in C.UNIDADES], 36))
             e = self.envase
-            b = Factory.GhostButton(icon="basket-outline", text="Envase: " + (
-                "(elegir)" if not e else f"{e['nombre']} · {C.formato(e['tara'], 2)} g" if e["tara"] else e["nombre"]))
+            b = Factory.GhostButton(icon="basket-outline", text=f"Envase: {e['nombre']}" + (
+                f" · {C.formato(e['tara'], 2)} g" if e["tara"] else "") + (", del historial" if e is self.anterior else ""))
             b.bind(on_release=lambda *_: self.elegir_envase())
             k.add_widget(b)
             if "envases" in self.visibles():
@@ -284,26 +342,22 @@ class CalcScreen(MDScreen):
         if d != global_get("calc_plantas_ha"):
             global_set("calc_plantas_ha", d)
 
-    # ------------------------------------------------------------ lista de cálculos
+    # ------------------------------------------------------------ historial de consultas
     def ver_lista(self):
         self.lista.clear_widgets()
-        cs = calculos()
-        if not cs:
-            self.lista.add_widget(lbl("Sin cálculos guardados todavía.", 12.5, False, theme.MUTED, "center"))
-            return
+        h = historial()
         k = card()
-        k.add_widget(section(f"Cálculos guardados · {len(cs)}"))
-        for i, x in enumerate(cs):
-            r = C.calcular(x)
-            por = (f"{C.formato(r['g_planta'])} g/planta" if x.get("modo") == "planta" else
-                   f"{C.formato(r['g_m2'])} g/m²") if r["ok"] else r["mensaje"]
-            row = PlRow(title=theme_text(x.get("nombre") or "Cálculo"), subtitle=theme_text(por), swatch=c(ACCENT),
-                        value=f"{C.formato(r['kg_ha'])} kg/ha" if r["kg_ha"] is not None else "—", value_w=116)
-            row.bind(on_release=lambda *_, i=i: self.opciones(i))
+        k.add_widget(section("Historial de consultas" + (f" · {len(h)}" if h else "")))
+        for x in h[:ULTIMAS]:
+            row = PlRow(**{a: v for a, v in fila(x).items() if a != "cid"})
+            row.bind(on_release=lambda *_, i=x["id"]: opciones(i))
             k.add_widget(row)
-        k.add_widget(buttons([("Copiar todos", lambda: _copiar(C.texto_lista(calculos()), "Cálculos copiados"), "g")], 42))
-        k.add_widget(lbl("Quedan solo en este equipo. Toque uno para copiarlo, usarlo de nuevo o borrarlo.", 12,
-                         False, theme.MUTED))
+        if h:
+            k.add_widget(buttons([("Copiar todos", copiar_todo, "g")]
+                                 + ([("Ver todas", open_hist, "g")] if len(h) > ULTIMAS else []), 42))
+        else:
+            k.add_widget(lbl("Sin consultas guardadas todavía.", 13, False, theme.MUTED))
+        k.add_widget(lbl(solo_aqui(), 12, False, theme.MUTED))
         self.lista.add_widget(k)
 
     def guardar(self):
@@ -314,94 +368,175 @@ class CalcScreen(MDScreen):
             app().toast(r["mensaje"])
             return
         box = MDBoxLayout(orientation="vertical", adaptive_height=True)
-        f = _campo(Factory.Field, "Nombre (opcional)")
+        f = _campo(Factory.Field, "Nombre (opcional)", self.nombre)
         box.add_widget(f)
 
         def ok(_):
-            guardar_calculos([{"nombre": " ".join(f.text.split()), **d}] + calculos())
-            self.ver_lista()
-            app().toast("Cálculo guardado")
+            try:
+                D.open_db().guardar({"nombre": " ".join(f.text.split()), **d})
+            except C.DatoInvalido as exc:
+                app().toast(str(exc))
+                return False
+            except sqlite3.Error as exc:
+                import crashguard
+                crashguard.quiet(exc, "calculadora: guardar")
+                app().toast("No se pudo guardar: el resultado sigue en pantalla.")
+                return None
+            self.nombre = ""
+            for key in ("bruto", "frutos", "plantas"):      # lo que cambia en cada pesada (= web)
+                self.v[key] = ""
+            self.build()
+            app().toast("Guardado en el historial")
+            return None
         form_dialog("Guardar cálculo", box, ok)
 
-    def opciones(self, i):
-        from ui.common import confirm, pick_dialog
-        x = calculos()[i]
-
-        def borrar():
-            cs = calculos()
-            if x in cs:
-                cs.remove(x)
-                guardar_calculos(cs)
-            self.ver_lista()
-        nombre = x.get("nombre") or "Cálculo"
-        pick_dialog(nombre, [
-            ("Copiar", "Con sus datos y resultados", lambda: _copiar(C.texto(x), "Cálculo copiado")),
-            ("Usar de nuevo", "Pone sus datos en la calculadora", lambda: self.cargar(x)),
-            ("Borrar", "Lo quita de la lista", lambda: confirm(
-                "Borrar cálculo", f"¿Borrar «{nombre}» de la lista?", [("ELIMINAR", borrar)]))])
-
-    def cargar(self, x):
-        self.v = {"envases": "1", **{k: str(x.get(k) or "") for k in (
-            "bruto", "envases", "frutos", "peso_fruto", "plantas", "plantas_ha", *MARCO, "largo", "ancho") if x.get(k)}}
-        self.poner(modo=x["modo"] if x.get("modo") in C.MODOS else "planta", contar=C.vacio(x.get("bruto")),
-                   unidad=x.get("unidad") if x.get("unidad") in C.UNIDADES else self.unidad,
-                   envase=x.get("envase") or self.envase,
-                   por_marco=C.vacio(x.get("plantas_ha")) and any(x.get(k) for k in MARCO))
+    def cargar(self, d):
+        """«Usar de nuevo»: los datos de una consulta en la calculadora (la guardada no cambia)."""
+        self.v.update({k: str(d.get(k) or "") for k in (
+            "bruto", "envases", "frutos", "peso_fruto", "plantas", "plantas_ha", *MARCO, "largo", "ancho") if k in d})
+        self.nombre = d.get("nombre") or ""
+        self.modo = d["modo"] if d.get("modo") in C.MODOS else "planta"
+        self.contar = C.vacio(d.get("bruto"))
+        if d.get("unidad") in C.UNIDADES:
+            self.unidad = d["unidad"]
+        if self.modo == "planta":
+            self.por_marco = C.vacio(d.get("plantas_ha")) and any(not C.vacio(d.get(k)) for k in MARCO)
+        if not self.contar:
+            e, lista = d.get("envase"), envases()
+            igual = next((x for x in lista if e and (x["nombre"], x["tara"]) == (e["nombre"], e["tara"])), None)
+            # con la tara de entonces, para que dé lo mismo; la actual se puede elegir en el botón
+            self.anterior = None if igual or not e else {"id": None, **e}
+            self.envase = igual or self.anterior or lista[0]
+        self.build()
         self.ids.scroll.scroll_y = 1
 
-    # ------------------------------------------------------------ envases
+    # ------------------------------------------------------------ tara de envases y bandejas
     def elegir_envase(self):
         from ui.common import pick_dialog
-        pick_dialog("Envase", [(e["nombre"], f"{C.formato(e['tara'], 2)} g" if e["tara"] else "Sin descuento",
-                                lambda e=e: self.poner(envase=e)) for e in envases()],
-                    footer=[("pencil-outline", "Editar envases", self.editar_envases)],
-                    empty="No hay envases en la lista.")
+        items = [(e["nombre"], f"{C.formato(e['tara'], 2)} g" if e["tara"] else "Sin descuento",
+                  lambda e=e: self.poner(envase=e)) for e in envases()]
+        if self.anterior:
+            e = self.anterior
+            items.insert(1, (e["nombre"], f"{C.formato(e['tara'], 2)} g, del historial", lambda: self.poner(envase=e)))
+        pick_dialog("Envase", items, footer=[("pencil-outline", "Tara de envases y bandejas", self.editar_envases)])
 
     def editar_envases(self):
         from ui.common import confirm, pick_dialog
 
         def quitar(e):
             def go():
-                guardar_envases([x for x in envases() if x["nombre"] != e["nombre"]])
+                _sql(lambda: D.open_db().quitar_envase(e["id"]), aviso="No se pudo quitar el envase.")
+                self.envase_al_dia(e["id"])
                 self.editar_envases()
-            confirm("Quitar envase", f"¿Quitar «{e['nombre']}»? Los cálculos guardados no cambian.", [("ELIMINAR", go)])
-        pick_dialog("Editar envases", [(e["nombre"], f"{C.formato(e['tara'], 2)} g", lambda e=e: self.envase_dialog(e),
-                                        None, lambda e=e: quitar(e)) for e in envases()],
-                    subtitle="Toque uno para cambiarlo",
+            confirm("Quitar envase", f"¿Quitar «{e['nombre']}»? El historial no cambia.", [("ELIMINAR", go)])
+        pick_dialog("Tara de envases y bandejas",
+                    [(e["nombre"], f"{C.formato(e['tara'], 2)} g", lambda e=e: self.envase_dialog(e), None,
+                      lambda e=e: quitar(e)) for e in envases() if e["id"] is not None],
+                    subtitle="Toque uno para cambiarlo. Lo ya guardado en el historial no se altera.",
                     footer=[("plus", "Agregar envase", lambda: self.envase_dialog(None))],
                     empty="No hay envases en la lista.")
+
+    def envase_al_dia(self, envase_id):
+        """El envase elegido, si es ese, con su peso de ahora (o «Sin envase» si se quitó)."""
+        if self.envase is not self.anterior and self.envase["id"] == envase_id:
+            lista = envases()
+            self.poner(envase=next((x for x in lista if x["id"] == envase_id), lista[0]))
 
     def envase_dialog(self, e):
         from ui.common import form_dialog
         box = MDBoxLayout(orientation="vertical", adaptive_height=True, spacing=dp(8))
         n = _campo(Factory.Field, "Nombre del envase", e["nombre"] if e else "")
-        t = _campo(NumField, "Peso vacío, uno (g)", f"{e['tara']:g}" if e else "", input_filter="float")
+        t = _campo(NumField, "Peso vacío, uno (g)", f"{e['tara']:.10g}".replace(".", ",") if e else "",
+                   input_filter="float")
         box.add_widget(n)
         box.add_widget(t)
 
         def ok(_):
-            nuevo = {"nombre": n.text, "tara": t.text}
-            lista = envases()
-            if e:
-                lista = [nuevo if x["nombre"] == e["nombre"] else x for x in lista]
-            else:
-                lista.append(nuevo)
             try:
-                lista = guardar_envases(lista)
+                db = D.open_db()
+                nuevo = db.cambiar_envase(e["id"], n.text, t.text) if e else db.agregar_envase(n.text, t.text)
             except C.DatoInvalido as exc:
                 app().toast(str(exc))
                 return False
-            limpio = C.validar_envase(nuevo)
-            if not e or (self.envase and self.envase["nombre"] == e["nombre"]):
-                self.poner(envase=limpio)          # el recién creado, o el que estaba en uso
+            except sqlite3.Error as exc:
+                import crashguard
+                crashguard.quiet(exc, "calculadora: envase")
+                app().toast("No se pudo guardar el envase.")
+                return False
+            if e:
+                self.envase_al_dia(e["id"])
+            else:
+                self.poner(envase=nuevo)              # el recién creado queda elegido
             return None
         form_dialog("Cambiar envase" if e else "Agregar envase", box, ok)
 
 
-def theme_text(s: str) -> str:
-    """Texto escrito por la persona, sin que «[» se lea como formato."""
-    from kivy.utils import escape_markup
-    return escape_markup(str(s))
+# ====================================================================== historial completo
+class HistRow(PlRow):
+    cid = NumericProperty(0)
+    consulta = ObjectProperty(None, allownone=True)
+
+    def on_consulta(self, _w, x):
+        for k, v in fila(x).items() if x else ():
+            setattr(self, k, v)
+
+    def on_release(self):
+        opciones(self.cid)
+
+
+class HistScreen(MDScreen):
+    """Todas las consultas, en una lista reciclable: solo existen las filas que se ven, y su
+    texto se arma recién al aparecer (un historial de miles abre igual de rápido)."""
+
+    def on_pre_enter(self, *_):
+        self.ver_lista()
+
+    def ver_lista(self):
+        self.todas = historial()
+        self.ids.rv.data = [{"cid": x["id"], "consulta": x} for x in self.todas]
+        self.ids.nota.clear_widgets()
+        n = len(self.todas)
+        self.ids.nota.add_widget(lbl((f"{C.formato(n)} consulta{'' if n == 1 else 's'}. " if n else
+                                      "Sin consultas guardadas todavía. ") + solo_aqui(), 12.5, False, theme.MUTED))
+
+    copiar_todo = staticmethod(lambda: copiar_todo())
+
+
+def copiar_todo():
+    h = historial()
+    if h:
+        _copiar(D.texto_historial(h), "Historial copiado")
+    else:
+        app().toast("Sin consultas guardadas todavía.")
+
+
+def opciones(cid: int):
+    """Tocar una consulta (en la calculadora o en el historial): copiar, usar de nuevo o borrar."""
+    from ui.common import confirm, pick_dialog
+    x = _sql(lambda: D.open_db().consulta(cid), aviso="No se pudo leer la consulta.")
+    if not x:
+        return
+    nombre = x["datos"].get("nombre") or "Cálculo"
+
+    def usar():
+        _screen(CalcScreen, "calculadora").cargar(x["datos"])
+        if app().sm.current != "calculadora":
+            app().back()
+
+    def borrar():
+        _sql(lambda: D.open_db().borrar(cid), aviso="No se pudo borrar.")
+        app().sm.current_screen.ver_lista()
+    pick_dialog(nombre, [
+        ("Copiar", "Con su fecha, datos y resultados", lambda: _copiar(D.texto(x), "Consulta copiada")),
+        ("Usar de nuevo", "Pone sus datos en la calculadora", usar),
+        ("Borrar", "La quita del historial", lambda: confirm(
+            "Borrar consulta", f"¿Borrar «{nombre}» del {D.fecha_texto(x['fecha'])}?", [("ELIMINAR", borrar)]))],
+        subtitle=D.fecha_texto(x["fecha"]))
+
+
+def open_hist():
+    _screen(HistScreen, "calculadora_historial")
+    app().go("calculadora_historial")
 
 
 def open_calc():
