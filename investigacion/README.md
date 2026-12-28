@@ -7,11 +7,12 @@ empresas, predios o personas.
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
-  Hay seis: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
-  [`manzano.md`](manzano.md), [`vid.md`](vid.md) y [`frutilla.md`](frutilla.md), con sus escalas en [`arandano_bbch.csv`](arandano_bbch.csv),
+  Hay siete: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
+  [`manzano.md`](manzano.md), [`vid.md`](vid.md), [`frutilla.md`](frutilla.md) y [`nogal.md`](nogal.md), con sus escalas en
+  [`arandano_bbch.csv`](arandano_bbch.csv),
   [`cerezo_bbch.csv`](cerezo_bbch.csv), [`avellano_estados.csv`](avellano_estados.csv),
-  [`manzano_bbch.csv`](manzano_bbch.csv), [`vid_bbch.csv`](vid_bbch.csv) y
-  [`frutilla_bbch.csv`](frutilla_bbch.csv).
+  [`manzano_bbch.csv`](manzano_bbch.csv), [`vid_bbch.csv`](vid_bbch.csv),
+  [`frutilla_bbch.csv`](frutilla_bbch.csv) y [`nogal_estados.csv`](nogal_estados.csv).
 
 ## Qué tiene hoy cada cultivo en la app
 
@@ -29,7 +30,7 @@ Que un dato esté en la app no significa que esté respaldado: ver «Datos sin f
 | Cerezo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](cerezo.md) |
 | Manzano | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](manzano.md) |
 | Vid | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](vid.md) |
-| Nogal | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Nogal | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](nogal.md) |
 | Avellano europeo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](avellano.md) |
 | Frutilla | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](frutilla.md) |
 | Trigo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
@@ -73,7 +74,8 @@ leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinc
    BBCH 95,5 en vez de 65. Afecta a la sugerencia automática del estado. Por eso las fichas nuevas
    dan el calendario **por fecha**, no por número de semana.
 3. **Un solo estado por cuartel no alcanza en todos los cultivos.** En cerezo la flor va antes que la hoja, y en
-   avellano hay que seguir por separado hojas, flor femenina y flor masculina (ver [avellano](avellano.md)). En
+   avellano y nogal hay que seguir por separado la flor femenina y la masculina (ver [avellano](avellano.md) y
+   [nogal](nogal.md)). En
    frutilla hay flores y frutos maduros a la vez durante meses (ver [frutilla](frutilla.md)).
 4. **El código de cosecha cambia según el cultivo:** 87 en cerezo y manzano, 89 en vid. Conviene definirlo por
    cultivo, junto con la temperatura base y el inicio de temporada.
@@ -82,8 +84,9 @@ leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinc
 
 La [monografía BBCH en inglés](https://www.masaf.gov.it/flex/AppData/WebLive/Agrometeo/MIEPFY800/BBCHengl2001.pdf)
 (Meier, 2001; consultada el 2026-12-27) trae las escalas de cerezo, manzano, vid y frutilla, ya usadas, y
-también las de **trigo, maíz, tomate y papa**. No se encontró en ella la de nogal ni la de avellano europeo; para avellano hay
-una publicada por Paradinas et al. (2022), aún sin leer; mientras tanto, su ficha usa la escala de INIA.
+también las de **trigo, maíz, tomate y papa**. No se encontró en ella la de nogal ni la de avellano europeo.
+Para avellano hay una de Paradinas et al. (2022) y para nogal una de Robin et al. (2024), de acceso abierto; ambas
+siguen sin leer y, mientras tanto, esas fichas usan los estados de INIA.
 
 ## Cómo se trabaja
 
