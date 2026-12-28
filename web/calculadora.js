@@ -2,7 +2,9 @@
 // por superficie a partir de una pesada, con descuento del envase, o de frutos contados.
 // Las fórmulas y los campos de un cálculo están explicados en calculadora.py; los casos de
 // prueba son comunes (tests/calculadora_casos.json).
-// La lista de cálculos, los envases y las plantas/ha quedan solo en este navegador.
+// La tara de envases y bandejas, el historial de consultas y las plantas/ha quedan solo en este
+// navegador. Una consulta guardada es el cálculo más «fecha» (hora local, «2026-12-28T16:37:05»)
+// y «resultados» (los RESULTADOS de ese momento).
 
 export const MODOS = { planta: "Por planta", superficie: "Por superficie" };
 export const UNIDADES = { g: 1, kg: 1000 };
@@ -134,9 +136,20 @@ export function calcular(c) {
 }
 
 // ------------------------------------------------------------------ texto para copiar
+// «2026-12-28T16:37:05» → «28-12-2026 16:37»; vacío si no hay fecha o no sirve.
+export function fechaTexto(f) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(typeof f === "string" ? f : "");
+  return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}` : "";
+}
+export function ahora(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 export function texto(c) {
-  const r = calcular(c);
+  const r = calcular(c), fecha = fechaTexto(c.fecha);
   const out = [limpio(c.nombre) || "Cálculo"];
+  if (fecha) out.push(fecha);
   if (!r.ok) return [...out, `Sin resultado. ${r.mensaje}`].join("\n");
   out[0] += ` · ${MODOS[c.modo]}`;
   let neto = `Peso neto: ${formato(r.neto_g)} g`;
@@ -183,6 +196,7 @@ const CAMPOS = ["nombre", "bruto", "unidad", "envases", "frutos", "peso_fruto", 
   "entre_plantas", "largo", "ancho"];
 let modo = "planta", contar = false, marco = false;
 let envases = ENVASES;
+let anterior = null;                           // envase de una consulta reusada que ya no está igual en la lista
 
 // Los nombres que escribe la persona van siempre como texto, nunca como HTML.
 function el(tag, props = {}, ...hijos) {
@@ -202,8 +216,8 @@ export function init() {
     resultado();
   };
   $("casave").onclick = agregar;
-  $("cacopyall").onclick = () => copiar(textoLista(leerLista()), "Lista copiada.");
-  $("caenvedit").onclick = editarEnvases;
+  $("cacopyall").onclick = () => copiar(textoLista(leerLista()), "Historial copiado.");
+  $("caenvedit").onclick = () => { if ($("caenvbox").hidden) editarEnvases(); else $("caenvbox").hidden = true; };
   $("caenvadd").onclick = () => filaEnvase({ nombre: "", tara: "" }).querySelector("input").focus();
   $("caenvcancel").onclick = () => { $("caenvbox").hidden = true; };
   $("caenvsave").onclick = guardarEnvases;
@@ -225,9 +239,13 @@ function abrir() {
 
 function llenarEnvases(nombre) {
   const sel = $("ca_envase");
-  sel.replaceChildren(...envases.map((e) => el("option", { value: e.nombre, textContent: e.tara ? `${e.nombre} (${formato(e.tara, 2)} g)` : e.nombre })));
-  sel.value = envases.some((e) => e.nombre === nombre) ? nombre : envases[0].nombre;
+  const opcion = (e, value, nota = "") => el("option", { value, textContent: e.tara ? `${e.nombre} (${formato(e.tara, 2)} g${nota})` : e.nombre });
+  sel.replaceChildren(...envases.map((e) => opcion(e, e.nombre)), ...(anterior ? [opcion(anterior, ANTERIOR, ", del historial")] : []));
+  sel.value = nombre;
+  if (sel.selectedIndex < 0) sel.value = envases[0].nombre;
 }
+const ANTERIOR = "\n";                         // ningún nombre de envase puede ser un salto de línea
+const envaseElegido = () => ($("ca_envase").value === ANTERIOR ? anterior : envases.find((e) => e.nombre === $("ca_envase").value));
 
 function mostrar() {
   document.querySelectorAll("#camodo button").forEach((b) => {
@@ -251,7 +269,7 @@ function formulario() {
   const c = { nombre: v.nombre, modo };
   if (contar) Object.assign(c, { frutos: v.frutos, peso_fruto: v.peso_fruto });
   else {
-    const envase = envases.find((e) => e.nombre === $("ca_envase").value);
+    const envase = envaseElegido();
     Object.assign(c, { bruto: v.bruto, unidad: v.unidad, envase: envase ? { ...envase } : null, envases: v.envases });
   }
   if (modo === "planta") {
@@ -285,31 +303,51 @@ function resultado() {
 
 function agregar() {
   const c = formulario();
-  if (!calcular(c).ok) return;
+  const r = calcular(c);
+  if (!r.ok) return;
+  Object.assign(c, { fecha: ahora(), resultados: Object.fromEntries(RESULTADOS.map((k) => [k, r[k]])) });
   const ok = guardar("lista", [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ...c }, ...leerLista()]);
   for (const k of ["nombre", "bruto", "frutos", "plantas"]) $(`ca_${k}`).value = "";       // lo que cambia en cada pesada
   resultado();
   lista();
-  $("camsg").textContent = ok ? "Cálculo guardado." : NO_GUARDA;
+  $("camsg").textContent = ok ? "Guardado en el historial." : NO_GUARDA;
 }
 
 function lista() {
   const l = leerLista();
   $("cacopyall").hidden = !l.length;
   $("calist").replaceChildren(...(l.length ? l.map((c) => {
-    const [titulo, ...datos] = texto(c).split("\n");
+    const fecha = fechaTexto(c.fecha);
+    const [titulo, ...datos] = texto({ ...c, fecha: "" }).split("\n");
     return el("div", { className: "caitem" },
-      el("div", { className: "grow" }, el("b", { textContent: titulo }), el("div", { className: "muted small", textContent: datos.join(" · ") })),
-      el("button", { className: "ghost", textContent: "Copiar", onclick: () => copiar(texto(c), "Cálculo copiado.") }),
+      el("div", { className: "grow" }, el("b", { textContent: titulo }), el("div", { className: "small", textContent: fecha }), el("div", { className: "muted small", textContent: datos.join(" · ") })),
+      el("button", { className: "ghost", textContent: "Copiar", onclick: () => copiar(texto(c), "Consulta copiada.") }),
+      el("button", { className: "ghost", textContent: "Usar de nuevo", onclick: () => usar(c) }),
       el("button", { className: "ghost", textContent: "Borrar", onclick: () => borrar(c, titulo) }));
-  }) : [el("p", { className: "muted small", textContent: "Sin cálculos guardados todavía." })]));
+  }) : [el("p", { className: "muted small", textContent: "Sin consultas guardadas todavía." })]));
+}
+
+// Pone los datos de una consulta en la calculadora; la consulta guardada no cambia.
+function usar(c) {
+  modo = Object.hasOwn(MODOS, c.modo ?? "") ? c.modo : "planta";
+  contar = $("cacontar").checked = vacio(c.bruto);
+  marco = $("camarco").checked = modo === "planta" ? vacio(c.plantas_ha) && !(vacio(c.entre_hileras) && vacio(c.entre_plantas)) : marco;
+  for (const k of CAMPOS) if (k in c) $(`ca_${k}`).value = c[k] ?? "";
+  if (!contar) {
+    const e = c.envase, igual = !e || envases.some((x) => x.nombre === e.nombre && x.tara === e.tara);
+    anterior = igual ? null : { ...e };        // con la tara de entonces, para que dé lo mismo
+    llenarEnvases(!e ? envases[0].nombre : igual ? e.nombre : ANTERIOR);
+  }
+  mostrar();
+  $("cadlg").scrollTop = 0;
+  $("camsg").textContent = "";
 }
 
 function borrar(c, titulo) {
   if (!confirm(`¿Borrar «${titulo}»?`)) return;
   const ok = guardar("lista", leerLista().filter((x) => x.id !== c.id));
   lista();
-  $("camsg").textContent = ok ? "Cálculo borrado." : NO_GUARDA;
+  $("camsg").textContent = ok ? "Consulta borrada." : NO_GUARDA;
 }
 
 async function copiar(t, listo) {
@@ -357,6 +395,6 @@ function guardarEnvases() {
   const ok = guardar("envases", envases);
   llenarEnvases($("ca_envase").value);
   $("caenvbox").hidden = true;
-  $("camsg").textContent = ok ? "Envases guardados." : NO_GUARDA;
+  $("camsg").textContent = ok ? "Tara de envases y bandejas guardada." : NO_GUARDA;
   resultado();
 }

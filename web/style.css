@@ -610,6 +610,7 @@ dialog.rcfg { width: min(720px, 96vw); background: #FBF8F1; }
 #calist { display: grid; gap: 8px; }
 .caitem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; }
 .caitem .grow { flex: 1 1 240px; overflow-wrap: anywhere; }
+.caitem button { padding: 6px 11px; font-size: 14px; }
 .cacopy { position: fixed; opacity: 0; }
 
 /* AeonScout · IA (scout_ai.js) */
