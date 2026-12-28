@@ -49,6 +49,14 @@
     {"caso": "unidad desconocida", "entra": {"modo": "planta", "bruto": "10", "unidad": "lb", "plantas": "1"}, "mensaje": "El peso va en g o kg"},
     {"caso": "sin modo", "entra": {"bruto": "10"}, "mensaje": "Elige por planta o por superficie"}
   ],
+  "textos_con_fecha": [
+    {"fecha": "2026-12-28T16:37:05", "entra": {"nombre": "Hilera 5", "modo": "planta", "bruto": "8,63", "unidad": "kg", "plantas": "51", "plantas_ha": "4666"},
+     "texto": "Hilera 5 · Por planta\n28-12-2026 16:37\nPeso neto: 8.630 g\nPlantas: 51 · 4.666 plantas/ha\n169,2 g/planta\n789,6 kg/ha\n0,79 t/ha"},
+    {"fecha": "2026-01-02T09:05:59", "entra": {"modo": "superficie", "bruto": "2400", "largo": "2", "ancho": "3"},
+     "texto": "Cálculo · Por superficie\n02-01-2026 09:05\nPeso neto: 2.400 g\nSuperficie: 6 m² (2 m × 3 m)\n400 g/m²\n4.000 kg/ha\n4 t/ha"},
+    {"fecha": "2026-12-28T16:37:05", "entra": {"nombre": "Mala", "modo": "planta", "bruto": "10", "plantas": "0"},
+     "texto": "Mala\n28-12-2026 16:37\nSin resultado. Número de plantas: debe ser mayor que 0"}
+  ],
   "numeros": [["8,63", 8.63], ["8.63", 8.63], [" 1.845,5 ", 1845.5], ["1.234.567", 1234567], ["0.700", 0.7], [",5", 0.5], ["12,", 12], ["", null], [null, null], [3.5, 3.5]],
   "numeros_malos": ["1.845", "abc", "1,2,3", "1e5", "nan", "1,234.5"],
   "formatos": [[4761.904761, 1, "4.761,9"], [4000, 1, "4.000"], [0.125, 2, "0,13"], [1234567.5, 1, "1.234.567,5"], [0, 1, "0"], [100, 0, "100"], [null, 1, "—"]],
