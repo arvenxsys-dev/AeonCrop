@@ -1,0 +1,22 @@
+seguimiento,codigo,codigo_en_la_fuente,nombre,descripcion,epoca_barcelona,hito
+flor femenina y fruto,FE1,R1,Inicio de floración,Asoman las puntas rojas de los estigmas en la yema,junio,no
+flor femenina y fruto,FE2,R2,Plena floración,Penacho rojo extendido y receptivo al polen,junio y julio,sí
+flor femenina y fruto,FE3,R3,Fin de la floración,Estigmas oscuros y secos,fines de julio,no
+flor femenina y fruto,FE4,R4,Engrosamiento del ovario,El ovario crece junto al brote con hojas; aún no hay fecundación,15 oct a 15 nov,sí
+flor femenina y fruto,FE5,R5,Inicio de fructificación,Racimo pequeño visible entre las hojas,15 nov a 15 dic,no
+flor femenina y fruto,FE6,R6,Fruto inmaduro,Avellanas verdes cubiertas por las brácteas,enero a mediados de febrero,no
+flor femenina y fruto,FE7,R7,Fruto maduro,Cáscara café que se suelta de las brácteas,desde mediados de febrero,sí
+flor femenina y fruto,FE8,R8,Caída de fruto,Avellanas en el suelo; se cosecha,15 feb a 30 abr,sí
+flor masculina,MA1,R1,Aparición de los amentos,Amentos cortos y verdes en la base de las hojas,enero,no
+flor masculina,MA2,R2,Amento desarrollado,Amentos formados y cerrados,marzo a mayo,no
+flor masculina,MA3,R3,Inicio de extensión del amento,El amento se alarga y se afloja,mayo,no
+flor masculina,MA4,R4,Plena floración,Amento colgante y amarillo que suelta polen,fin de mayo a inicio de julio; según variedad,sí
+flor masculina,MA5,R5,Senescencia,Amento café y seco,después de soltar el polen,no
+hojas,HO1,V1,Yema en receso,Yema cerrada,mayo a julio,no
+hojas,HO2,V2,Yema hinchada,Yema más grande y verdosa,fines de julio,no
+hojas,HO3,V3,Inicio de brotación,Se abren las escamas y asoman hojas,desde el 1 de agosto,sí
+hojas,HO4,V4,Primeras hojas,Primeras hojas visibles y plegadas,falta,no
+hojas,HO5,V5,Hoja extendida,Las primeras hojas se despliegan,falta,no
+hojas,HO6,V6,Hoja adulta,Hojas de tamaño final,falta,no
+hojas,HO7,V7,Hoja senescente,Hojas amarillas; empiezan a caer,desde el 15 de abril,no
+hojas,HO8,V8,Caída de hoja,Árbol sin hojas,1 a 15 may,no

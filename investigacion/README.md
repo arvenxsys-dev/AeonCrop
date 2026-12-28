@@ -7,8 +7,9 @@ empresas, predios o personas.
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
-  Hay dos: [`arandano.md`](arandano.md) y [`cerezo.md`](cerezo.md), con sus escalas en
-  [`arandano_bbch.csv`](arandano_bbch.csv) y [`cerezo_bbch.csv`](cerezo_bbch.csv).
+  Hay tres: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md) y [`avellano.md`](avellano.md), con sus
+  escalas en [`arandano_bbch.csv`](arandano_bbch.csv), [`cerezo_bbch.csv`](cerezo_bbch.csv) y
+  [`avellano_estados.csv`](avellano_estados.csv).
 
 ## Qué tiene hoy cada cultivo en la app
 
@@ -27,7 +28,7 @@ Que un dato esté en la app no significa que esté respaldado: ver «Datos sin f
 | Manzano | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
 | Vid | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
 | Nogal | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
-| Avellano europeo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Avellano europeo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](avellano.md) |
 | Frutilla | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
 | Trigo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
 | Maíz | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
@@ -69,13 +70,15 @@ leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinc
    la del 1 de abril.** En una temporada sin fecha de inicio propia, el 9 de noviembre de 2026 da
    BBCH 95,5 en vez de 65. Afecta a la sugerencia automática del estado. Por eso las fichas nuevas
    dan el calendario **por fecha**, no por número de semana.
+3. **Un solo estado por cuartel no alcanza en todos los cultivos.** En cerezo la flor va antes que la hoja, y en
+   avellano hay que seguir por separado hojas, flor femenina y flor masculina (ver [avellano](avellano.md)).
 
 ## Escalas ya ubicadas para los próximos cultivos
 
 La [monografía BBCH en inglés](https://www.masaf.gov.it/flex/AppData/WebLive/Agrometeo/MIEPFY800/BBCHengl2001.pdf)
 (Meier, 2001; consultada el 2026-12-27) trae la escala de cerezo y también la de **manzano, vid, frutilla,
 trigo, maíz, tomate y papa**. No se encontró en ella la de nogal ni la de avellano europeo; para avellano hay
-una publicada por Paradinas et al. (2022), aún sin leer.
+una publicada por Paradinas et al. (2022), aún sin leer; mientras tanto, su ficha usa la escala de INIA.
 
 ## Cómo se trabaja
 
