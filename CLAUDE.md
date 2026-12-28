@@ -22,6 +22,7 @@ Cada chat es una sesión con su propia copia: no ve lo de los otros hasta que se
 | Web | `claude/web` | `web/`, `tools/web/`, `tools/make_web_data.py` |
 | Visual y 3D | `claude/visual` | `assets/`, `lab/`, `tools/make_*` de dibujos |
 | Investigador | `claude/investigacion` | solo `investigacion/` (fichas `.md` y tablas `.csv` con fuentes); no toca código |
+| Ideas y mejoras | ninguna | no toca archivos: conversa cada idea, propone cómo integrarla y la encarga al chat que corresponde |
 
 1. Al empezar: `git fetch origin claude/lab-1.2` y partir de ahí (o unirla a tu rama).
 2. Trabaja en tu rama y en los archivos de tu área. Si necesitas uno de otra área, avísalo en tu respuesta.
@@ -30,6 +31,10 @@ Cada chat es una sesión con su propia copia: no ve lo de los otros hasta que se
 4. Solo el coordinador une a `claude/lab-1.2` y genera el APK. Si no te dijeron que eres el
    coordinador, no lo eres.
 5. Tareas cortas: termina, prueba, sube y di qué rama quedó lista para unir.
+6. Los encargos del chat «Ideas y mejoras» llegan cuando la persona usuaria ya aprobó la idea en ese
+   chat: son tareas normales del área. Confirma antes con la persona usuaria si el encargo borra o
+   convierte datos guardados, cambia la sincronización, el respaldo, los permisos o la firma, publica
+   algo o se sale de lo descrito.
 
 ## Subir cambios: cuidado con las compilaciones
 
