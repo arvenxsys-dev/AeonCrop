@@ -63,3 +63,20 @@ def test_py_zip_is_self_contained(tmp_path):
     assert res.returncode == 0, res.stderr[-2000:]
     names = json.loads(res.stdout.strip().splitlines()[-1])
     assert names[0].endswith(".pdf") and names[3].endswith(".xlsx")
+
+
+def test_py_zip_dibuja_los_disenos(tmp_path):
+    """El plano de un ensayo en el mapa de la web (trial_design.footprint_json) también corre solo
+    con lo que trae py.zip."""
+    import make_web_data
+    zpath = tmp_path / "py.zip"
+    make_web_data.py_zip(str(zpath))
+    app = tmp_path / "app"
+    zipfile.ZipFile(zpath).extractall(app)
+    with open(os.path.join(ROOT, "assets", "disenos", "NV2.json"), encoding="utf-8") as f:
+        design = f.read()
+    code = ("import json, sys; sys.path.insert(0, sys.argv[1]); import trial_design as T; "
+            "print(len(json.loads(T.footprint_json(sys.argv[2]))['shapes']))")
+    r = subprocess.run([sys.executable, "-I", "-c", code, str(app), design], capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert int(r.stdout) > 0
