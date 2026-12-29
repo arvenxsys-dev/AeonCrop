@@ -283,9 +283,10 @@ class TileCache:
         self._pending: set = set()
 
     def get(self, z, x, y, layer="sat"):
-        if layer == "sat" and z > geo.SAT_MAX_ZOOM:
-            d = z - geo.SAT_MAX_ZOOM
-            parent = self.get(geo.SAT_MAX_ZOOM, x >> d, y >> d, layer)
+        top = geo.sat_max_zoom(layer)
+        if layer in ("sat", "mbx") and z > top:
+            d = z - top
+            parent = self.get(top, x >> d, y >> d, layer)
             if parent is None:
                 return None
             k = 2 ** d

@@ -218,6 +218,7 @@ class SectorMap(StencilView):
     clean = BooleanProperty(False)      # solo el fondo (satélite): sin sectores, rótulos ni banderitas
 
     MAX_ZOOM = 14.0
+    sat_layer = "sat"        # «sat» (Esri) o «mbx» (Mapbox, para acercar más)
     SAT_EXTRA = 1            # niveles sobre el más fino de la imagen satelital a los que se deja acercar (se amplía)
 
     def __init__(self, plan: dict, on_select=None, **kw):
@@ -411,7 +412,7 @@ class SectorMap(StencilView):
         s = self._base() * self.zoom                     # px de pantalla por metro
         lat_c = (self.plan["h"] / 2 + g["y0"]) / g["ky"]
         z = int(math.ceil(math.log2(max(1.0, 156543.03 * math.cos(math.radians(lat_c)) * s))))
-        z = max(10, min(20, z))
+        z = max(10, min(22, z))
         # Con margen: al arrastrar, lo de alrededor ya está dibujado hasta soltar.
         corners = [self.to_map(self.x + a * self.width, self.y + b * self.height)
                    for a in (-.35, 1.35) for b in (-.35, 1.35)]
@@ -424,11 +425,11 @@ class SectorMap(StencilView):
         Color(1, 1, 1, 1)
         for ty in range(int(ty0), int(ty1) + 1):
             for tx in range(int(tx0), int(tx1) + 1):
-                tex = self._tiles.get(z, tx, ty, "sat")
+                tex = self._tiles.get(z, tx, ty, self.sat_layer)
                 for up in (1, 2, 3):        # mientras baja: la tesela de un nivel menos, ampliada
                     if tex is not None:
                         break
-                    parent = self._tiles.get(z - up, tx >> up, ty >> up, "sat")
+                    parent = self._tiles.get(z - up, tx >> up, ty >> up, self.sat_layer)
                     if parent is not None:
                         k = 2 ** up
                         sub = parent.width / k
@@ -728,7 +729,7 @@ class SectorMap(StencilView):
         import geo
         lat_c = (self.plan["h"] / 2 + g["y0"]) / g["ky"]
         per_z = 156543.03 * math.cos(math.radians(lat_c)) * self._base()   # 2**z a zoom 1
-        return max(1.0, min(self.MAX_ZOOM, 2 ** (geo.SAT_MAX_ZOOM + self.SAT_EXTRA) / per_z))
+        return max(1.0, min(self.MAX_ZOOM, 2 ** (geo.sat_max_zoom(self.sat_layer) + self.SAT_EXTRA) / per_z))
 
     def _zoom_at(self, factor, pos):
         old = self.zoom
