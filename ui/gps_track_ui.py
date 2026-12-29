@@ -15,9 +15,11 @@ import math
 import time
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Ellipse, Line
+from kivy.graphics import Color, Ellipse, Line, PopMatrix, PushMatrix, Rotate
+from kivy.properties import NumericProperty
 from kivy.metrics import dp
 from kivymd.uix.boxlayout import MDBoxLayout
+from kivymd.uix.label import MDIcon
 
 import gps_fit as G
 import trial_design as T
@@ -53,6 +55,24 @@ def fit_warnings(r: dict) -> list[str]:
 
 
 # ============================================================================ el mapa
+class Arrow(MDIcon):
+    """Flecha que apunta a `bearing` grados (0 = arriba, horario): Roboto no trae ↑↗→ y salen cuadros."""
+    bearing = NumericProperty(0)
+
+    def __init__(self, **kw):
+        super().__init__(icon="arrow-up", **kw)
+        with self.canvas.before:
+            PushMatrix()
+            self._rot = Rotate(angle=0, origin=self.center)
+        with self.canvas.after:
+            PopMatrix()
+        self.bind(bearing=self._turn, center=self._turn)
+
+    def _turn(self, *_):
+        self._rot.angle = -self.bearing
+        self._rot.origin = self.center
+
+
 class GpsMap(TrialMap):
     """El Mapa de ensayos con mi posición (y su círculo de precisión) y las marcas GPS."""
 
@@ -148,6 +168,7 @@ class GpsTrackScreen(PlScreen):
         self.marking = None      # clave de la marca en curso
         self.preview = None      # resultado del ajuste aún sin guardar
         self.walk_lbl = None
+        self._walk_msg = ""
         self._pending = {}       # marcas del recorrido a las que aún faltan lecturas de después
         self.walk = None         # recorrido por tratamientos en curso: {"row", "skip", "hist"}
         self.recent = []         # lecturas de los últimos segundos (para marcar en movimiento)
@@ -226,16 +247,19 @@ class GpsTrackScreen(PlScreen):
             return
         x, y = to_plan(self.p["plan"], lat, lon)
         aviso = self._zones.actualizar(x, y, acc)
+        z = self._zones
+        donde = ("Estás en: [b]" + z.nombre(z.actual) + "[/b]") if not z.sin_dato else "Buscando en qué parcela estás…"
         if self.zone_lbl is not None:
-            z = self._zones
-            self.zone_lbl.text = ("Estás en: [b]" + z.nombre(z.actual) + "[/b]") if not z.sin_dato else "Buscando en qué parcela estás…"
+            self.zone_lbl.text = donde
+        if getattr(self, "walk_zone", None) is not None and self.walk:
+            self.walk_zone.text = donde + (f"\n{self._walk_msg}" if self._walk_msg else "")
         if not aviso:
             return
         pr = Z.prefs()
         if pr["on"] and not aviso["callar"]:
             self._alerts.fire(aviso["tipo"], pr["sound"], pr["vibrate"])
         if pr["on"]:
-            app().toast(aviso["texto"])
+            self._note(aviso["texto"])
 
     def _zone_card(self):
         k = card()
@@ -364,7 +388,9 @@ class GpsTrackScreen(PlScreen):
         body.add_widget(pills_row([(d["name"], lambda u=d["uid"]: self.set_design(u), d["uid"] == self.uid, None, BERRY)
                                    for d in ds], 34))
         from kivy.core.window import Window
-        self.map = GpsMap(self.p["plan"], self.on_pick, size_hint_y=None, height=max(dp(300), Window.height * .5))
+        self._walk_box = MDBoxLayout(orientation="vertical", adaptive_height=True)
+        body.add_widget(self._walk_box)      # el recorrido en curso va primero: «Marcar aquí» sin desplazarse
+        self.map = GpsMap(self.p["plan"], self.on_pick, size_hint_y=None, height=self._map_h())
         self.map.rows_by_key = field_rows(self.p["code"])
         body.add_widget(self.map)
         self.gps_lbl = lbl("Buscando satélites…", 13.5, True, GREEN)
@@ -378,6 +404,10 @@ class GpsTrackScreen(PlScreen):
         body.add_widget(self.panel)
         self.refresh()
         Clock.schedule_once(lambda *_: self.show_trial(animate=False), 0)
+
+    def _map_h(self):
+        from kivy.core.window import Window
+        return max(dp(190), Window.height * .27) if self.walk else max(dp(300), Window.height * .5)
 
     def set_predio(self, i):
         self.predio_i = i
@@ -459,8 +489,12 @@ class GpsTrackScreen(PlScreen):
             k.add_widget(buttons([("Guardar ubicación", self.save_fit, "d"), ("Cancelar", self.cancel_fit, "g")], 44))
             P.add_widget(k)
         wc = self._walk_card()
-        if wc is not None:
+        self._walk_box.clear_widgets()
+        if wc is not None and self.walk:
+            self._walk_box.add_widget(wc)
+        elif wc is not None:
             P.add_widget(wc)
+        self.map.height = self._map_h()
         k = card()
         n = sum(1 for key in ms if self._target(key))
         k.add_widget(lbl(f"Marcas: {n} de {len(G.targets(self.d))}", 15, True, GREEN))
@@ -547,22 +581,32 @@ class GpsTrackScreen(PlScreen):
         if nxt:
             big = lbl("Sigue: " + W.label(nxt), 16, True, GREEN)
             k.add_widget(big)
-            self.walk_lbl = lbl("", 13, False, theme.MUTED)
+            guide = MDBoxLayout(size_hint_y=None, height=dp(34), spacing=dp(8))
+            self.walk_arrow = Arrow(size_hint=(None, None), size=(dp(30), dp(30)), pos_hint={"center_y": .5},
+                                    theme_text_color="Custom", text_color=c(GREEN), font_size=dp(28))
+            guide.add_widget(self.walk_arrow)
+            self.walk_lbl = lbl("", 13.5, False, theme.INK)
             self.walk_lbl.markup = True
-            k.add_widget(self.walk_lbl)
+            guide.add_widget(self.walk_lbl)
+            k.add_widget(guide)
             self._walk_fix()
             k.add_widget(buttons([("Marcar aquí", self.walk_mark, "d"), ("Saltar", self.walk_skip, "g")], 52))
         else:
             self.walk_lbl = None
+            self.walk_arrow = None
             k.add_widget(lbl("Hilera completa. Pase a la siguiente o termine para ajustar el ensayo.", 13, False, theme.MUTED))
-        k.add_widget(pills_row([("◀ Hilera", lambda: self.walk_row(-1), False, 110, GREEN),
-                                ("Hilera ▶", lambda: self.walk_row(1), False, 110, GREEN)], 34))
+        self.walk_zone = lbl("", 12.5, False, theme.MUTED)
+        self.walk_zone.markup = True
+        k.add_widget(self.walk_zone)
+        k.add_widget(pills_row([("Hilera anterior", lambda: self.walk_row(-1), False, 140, GREEN),
+                                ("Hilera siguiente", lambda: self.walk_row(1), False, 150, GREEN)], 34))
         k.add_widget(buttons([("Deshacer", self.walk_undo, "g"), ("Terminar y ajustar", self.walk_finish, "p")], 44))
         return k
 
     def walk_start(self):
         ms = G.marks(self.d)
         self.walk = {"row": W.first_row_pending(self.d, ms), "skip": set(), "hist": []}
+        self._walk_msg = ""
         self._near = ""
         self.refresh()
 
@@ -588,6 +632,9 @@ class GpsTrackScreen(PlScreen):
         if not nxt:
             return
         pt = W.predicted(self._walk_geo(), nxt)
+        arrow = getattr(self, "walk_arrow", None)
+        if arrow is not None:
+            arrow.opacity = 0
         if not self.me or getattr(self._stream, "rough", False):
             lbl_w.text = "Esperando una lectura buena del GPS…"
             return
@@ -595,7 +642,10 @@ class GpsTrackScreen(PlScreen):
             lbl_w.text = "Marque cuando pase por ahí (ubique antes el ensayo en el mapa para que le indique hacia dónde)."
             return
         m, br = W.guide(self.me, pt)
-        lbl_w.text = (f"{W.arrow(br)} a {_fmt_m(m)} · ±{self.me[2]:.0f} m de precisión" if m > W.NEAR_M
+        if arrow is not None and m > W.NEAR_M:
+            arrow.bearing = br                 # el mapa tiene el norte arriba
+            arrow.opacity = 1
+        lbl_w.text = (f"a {_fmt_m(m)} · ±{self.me[2]:.0f} m de precisión" if m > W.NEAR_M
                       else f"[b]Ya casi: está a {_fmt_m(m)}[/b] · marque al pasar el punto")
         if m <= W.NEAR_M and self._near != nxt["key"]:
             self._near = nxt["key"]
@@ -610,7 +660,7 @@ class GpsTrackScreen(PlScreen):
             return
         tap = time.time()
         if not W.mark_from(self.d, nxt["key"], self.recent, tap):
-            app().toast("Aún no hay lecturas del GPS: espere un momento y vuelva a tocar")
+            self._note("Aún no hay lecturas del GPS: espere un momento y vuelva a tocar")
             return
         w["hist"].append(nxt)
         w["row"] = W.advance_row(self.d, w["row"], G.marks(self.d), w["skip"])
@@ -624,6 +674,16 @@ class GpsTrackScreen(PlScreen):
             self._alerts.fire("marca", pr["sound"], pr["vibrate"])
         self.refresh()
 
+    def _note(self, text):
+        """Un aviso: en el recorrido va en la propia tarjeta (el aviso flotante taparía los botones); fuera, flotante."""
+        if self.walk and getattr(self, "walk_zone", None) is not None:
+            self._walk_msg = text
+            z = self._zones
+            donde = ("Estás en: [b]" + z.nombre(z.actual) + "[/b]") if z and not z.sin_dato else ""
+            self.walk_zone.text = (donde + "\n" if donde else "") + text
+        else:
+            app().toast(text)
+
     def _walk_after(self, key):
         """Ubica la marca en el instante del toque con las lecturas de antes y de después."""
         ev = self._pending.pop(key, None)
@@ -633,7 +693,7 @@ class GpsTrackScreen(PlScreen):
         if res:
             self.save()
         if res == "quieta":
-            app().toast("Pocas lecturas para ubicar la marca en movimiento: quedó el promedio. Si necesita precisión, marque quieto.")
+            self._note("Pocas lecturas para ubicar la marca en movimiento: quedó el promedio. Si necesita precisión, marque quieto.")
 
     def _walk_flush(self):
         """Al terminar o salir: las marcas que esperaban lecturas se calculan con lo que haya."""
@@ -650,7 +710,7 @@ class GpsTrackScreen(PlScreen):
     def walk_undo(self):
         w = self.walk
         if not w or not w["hist"]:
-            app().toast("No hay nada que deshacer")
+            self._note("No hay nada que deshacer")
             return
         t = w["hist"].pop()
         W.remove_mark(self.d, t)

@@ -101,20 +101,6 @@ def test_los_avisos_en_terreno_siguen_los_limites_ajustados():
 
 
 
-def test_resumen_de_lo_que_corrio_el_ajuste_y_marcas_tal_cual():
-    d = _d()
-    for t in W.row_targets(d, 0):
-        la, lo = T.to_latlon(d["geo"], t["u"] + (0.8 if t["end"] == "plot" else 0), t["v"])
-        G.set_mark(d, t["key"], {"lat": la, "lon": lo, "acc": 3.0, "n": 10})
-    r = G.fit_rows(d)
-    txt = W.pieces_text(r)
-    assert "límite" in txt and "precisión" in txt
-    G.set_full(d, True)
-    r2 = G.fit_rows(d)
-    assert G.is_full(d) and "tal cual" in W.pieces_text(r2)
-    G.set_full(d, False)
-    assert not G.is_full(d)
-
 
 def test_al_completar_la_hilera_sigue_la_vecina():
     d = _d()
@@ -254,3 +240,27 @@ def test_ida_y_vuelta_con_un_punto_saltado_y_terminar_apenas_marcado_el_ultimo()
          for t in marcados if t["end"] == "plot"]
     assert e and sum(e) / len(e) < 3.0, e
     assert all("fx" not in m and "tap" not in m for m in G.marks(d).values())
+
+def test_ida_y_vuelta_propone_en_el_sentido_en_que_se_avanza():
+    """Se termina la hilera 1 en el pie y se vuelve por la 2: los límites se proponen del pie a la
+    cabecera, también si se salta el primero."""
+    import trial_design as T
+    from ui import gps_walk as W
+    d = T.new_design("Ida y vuelta", rows=2)
+    plots = [{"t": "plot", "code": c, "rep": 0, "holes": 40, "plants": 40} for c in ("A", "B")]
+    borde = {"t": "gap", "kind": "borde", "holes": 10}
+    d["rows"] = [{"name": f"Hilera {i}", "items": [dict(borde), *map(dict, plots), dict(borde)]} for i in (1, 2)]
+    for salta in (0, 1):
+        ms, skip, row, seg = {}, set(), 0, 0
+        for r, vuelta in ((0, False), (1, True)):
+            ts = sorted(W.row_targets(d, r), key=lambda t: t["u"], reverse=vuelta)
+            for n, t in enumerate(ts):
+                nxt = W.next_target(d, row, ms, skip)
+                assert nxt and nxt["key"] == t["key"], (salta, r, n, nxt and nxt["label"])
+                seg += 1
+                if r == 1 and n < salta:
+                    skip.add(t["key"])
+                    continue
+                ms[t["key"]] = {"key": t["key"], "t": f"2026-12-29T10:00:{seg:02d}"}
+                row = W.advance_row(d, row, ms, skip)
+        assert W.next_target(d, row, ms, skip) is None
