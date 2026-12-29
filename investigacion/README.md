@@ -71,8 +71,9 @@ para todas las variedades. En arándano la base y el calendario siguen sin respa
 En [trigo](trigo.md), INIA sí validó la base de 5 °C, pero contada desde la siembra.
 En [maíz](maiz.md) la base es 10 °C.
 
-Las escalas citan sus fuentes (Meier 2001, que no incluye frambuesa: la original es Schmid et al. 2001; Wichura et al. 2024; Villata y Ribera 2019). Solo se ha
-leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinciden con ella.
+Las escalas citan sus fuentes (Meier 2001, que no incluye frambuesa: la original es Schmid
+et al. 2001; Wichura et al. 2024; Villata y Ribera 2019). Se leyeron las de arándano y frambuesa para comprobar la app.
+En arándano no coinciden 55, 59, 85 y 89; en frambuesa, 08, 09, 65, 82, 83 y 87. La de cranberry no se encontró.
 
 ## Diferencias que verá quien programe
 

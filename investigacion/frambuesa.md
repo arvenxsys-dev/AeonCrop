@@ -1,7 +1,7 @@
 # Ficha: frambuesa (*Rubus idaeus*)
 
-- **Estado:** en curso. Es una **revisión de lo que la app ya hace**. Base térmica, inicio del conteo, calendario hasta
-  la floración, umbrales y variedades tienen respaldo. Falta leer la escala original y un dato medido de cuaja.
+- **Estado:** en curso. Es una **revisión de lo que la app ya hace**. Escala, base térmica, inicio del conteo, calendario
+  hasta la floración, umbrales y variedades tienen respaldo. Falta un dato medido de cuaja.
 - **Última revisión:** 2026-12-29
 - **Zona a la que aplica:** centro-sur de Chile; lo más medido es Vilcún, La Araucanía.
 - **Resumen:** la app está bien encaminada. Tres cosas por corregir: la **maduración esperada está dos a tres semanas
@@ -40,30 +40,49 @@ El catastro solo cuenta huertos de media hectárea o más, y en frambuesa muchos
 
 ## 2. Escala BBCH
 
-La escala original es de **Schmid, Höhn, Graf y Höpli (2001)**, de Suiza. **No se pudo abrir:** su sitio pide comprobar que
-uno es persona (F8). Del resumen se confirma algo importante: usa **dos escalas paralelas**, una para la caña del año y otra
-para los laterales de la caña de dos años. La tabla de la app está armada igual.
+La escala original es de **Schmid, Höhn, Graf y Höpli (2001)**, de Suiza (F8). **Ya se leyó completa** y la app se comparó
+código por código. Resultado: de los 64 estados de la app, **42 son de la escala original** y 22 son agregados.
 
 **Una corrección:** el código dice que la escala viene de «Meier (2001)». Esa monografía **no incluye frambuesa** (F9). Hay
 que citar a Schmid et al. (2001).
 
-La comparación está en **[`frambuesa_bbch.csv`](frambuesa_bbch.csv)** (64 estados), con las dos columnas y el cambio de cada
-uno. «Igual» quiere decir que no se vio problema, **no** que esté comprobado con el original.
+La comparación está en **[`frambuesa_bbch.csv`](frambuesa_bbch.csv)**: dice si cada estado está en el original y qué cambio
+necesita. Los códigos 14 y 15 no salen en la tabla del artículo, pero sí en su texto.
 
-| Código | Hoy en la app | Problema | Propuesta | Confianza |
+### Lo que no coincide
+
+| Código | Hoy en la app | En la escala original | Propuesta | Confianza |
 |---|---|---|---|---|
-| **65** | «**Final** de la floración: 50 %» | Contradice al 69, que es el fin. En la escala general 65 es **plena** floración (F9) | «Plena floración: 50 %…» | Alta |
-| **87** | «Mayoría de frutos con color; cosecha principal» | No está en la tabla de base. Va antes del 89, que es apenas «primeros frutos maduros» | No ofrecerlo más; dejarlo visible en lo ya guardado | Media |
-| 31 a 38 | «10 % (25 cm)», «20 % (50 cm)»… | Los centímetros suponen cañas de 2,5 m. Las remontantes llegan a 1,5 a 2 m (F2, F5) | Mostrar solo el porcentaje | Alta |
-| 01, 03 y 19 | Agregados por la app | No están en la tabla de base | Conservarlos; revisar con el original | Media |
-| 99 | «Cosecha» | En la escala general es «producto ya cosechado» | No usarlo para el avance: para eso están 891 a 899 | Alta |
+| **65** | «**Final** de la floración: 50 %» | **Plena** floración: 50 % de las flores abiertas o ya sin pétalos | Corregir el texto | Alta |
+| **09**, laterales | «Orejas de ratón» | **Puntas verdes** | Corregir el texto | Alta |
+| **08** | «Puntas verdes» | No existe: ese estado es el 09 | No ofrecerlo más | Alta |
+| **87** | «Mayoría de frutos con color; cosecha principal» | No existe. Del 85 pasa al 89 y de ahí al 891 | No ofrecerlo más | Alta |
+| **82 y 83** | Fruto verde claro, fruto blanquecino | No existen. El 81 ya es el primer cambio de color | Van **después** del 81, pero describen fruta **menos** madura: no ofrecerlos | Alta en el orden |
+| 69 | «La mayoría de las flores… fructifican» | Más del **90 %** muestra fruto cuajado | Agregar el 90 % | Alta |
+| 31 a 38 | «10 % (25 cm)»… | Trae los centímetros en 31, 33 y 36, pero mide en **porcentaje**, porque la altura cambia con la variedad y el lugar | Dejar el porcentaje como criterio y los cm solo como ejemplo | Alta |
+| 99 | «Cosecha» | Es la **fruta ya cosechada**, no una etapa de la planta | No usarlo para el avance | Alta |
 
-- **891 a 899** cuentan fruta **cosechada** (10, 30, 50, 70 % y casi toda). El hito «fruta madura (10 %)» debería llamarse
-  «10 % cosechado».
-- **No hay que cambiar ningún código.** Solo textos y qué se ofrece al anotar.
+**Agregados que no molestan:** 01, 03, 19, 30, 32, 34, 35, 37, 38, 67, 70, 72, 74, 76, 78, 80, 84 y 86. Son pasos intermedios.
+Se pueden conservar, pero al comparar con otros estudios hay que usar el estado original más cercano.
 
-**Hitos para informes:** 07 brotación, 51 botón visible, 61 inicio de flor, 65 plena flor, 71 cuaja, 81 inicio de color, 891
-10 % cosechado, 895 mitad cosechada y 899 fin.
+### Lo que el artículo confirma
+
+- **891 a 899** cuentan fruta **cosechada**, y la cosecha empieza en el **89**. El hito «fruta madura (10 %)» debería
+  llamarse «10 % cosechado».
+- **Los porcentajes** pueden ser de una planta o de todo el cuartel. La app debe decir cuál usa.
+- **Si hay varias etapas a la vez, se anota la más avanzada**, o la que importa para la labor del día. En una planta
+  puede haber cuatro, y en las remontantes hasta cinco.
+- **Los dos tipos de caña se pueden anotar en paralelo.** Es lo que se propone más abajo.
+- La escala no usa el 2 ni el 4.
+- **Arañitas:** recomienda la primera revisión entre el 14 y el 16.
+
+El artículo también nombra dos plagas europeas, la mosquita de la caña (*Resseliella theobaldi*) y el escarabajo del
+frambueso (*Byturus tomentosus*). Ningún documento chileno leído las menciona: no cargarlas.
+
+**Ningún cambio obliga a convertir códigos guardados**: ver la sección 10.
+
+**Hitos para informes:** 07 brotación, 51 botón visible, 61 inicio de flor, 65 plena flor, 71 cuaja, 81 inicio de color, 89
+empieza la cosecha, 891 10 % cosechado, 895 mitad cosechada y 899 fin.
 
 ### Caña de dos años y caña del año
 
@@ -296,7 +315,6 @@ m², así que 10 larvas/m² equivalen a **8 larvas en total**. La app puede hace
 
 ### Falta
 
-- **La escala original** (F8). Se puede bajar gratis abriendo el enlace en un navegador.
 - Cuaja medida, en cualquier variedad.
 - Algún dato público de Regina.
 - Días grado publicados por estado.
@@ -313,8 +331,10 @@ m², así que 10 larvas/m² equivalen a **8 larvas en total**. La app puede hace
 | Cambio | ¿Afecta lo guardado? | Qué hacer |
 |---|---|---|
 | Texto del 65 | No cambia el código. Pero quien leyó «final» pudo usarlo tarde | Avisar una vez; no convertir |
+| Dejar de ofrecer el 08 y corregir el 09 | Sí. Un 08 guardado equivale al 09 original. Un 09 guardado en laterales pudo ser «orejas de ratón», algo más avanzado | **No convertir solos.** La diferencia es de un paso; al comparar con otros estudios, leer 08 como 09 |
+| Dejar de ofrecer 82 y 83 | Sí, los que ya existen | Conservarlos; en gráficos, tratarlos como fruta previa al 81 |
 | Dejar de ofrecer el 87 | Sí, los que ya existen | Conservarlos y mostrarlos. **No convertir solos:** pudo ser cualquier punto de la cosecha |
-| Quitar los centímetros de 31 a 38 | No cambia el código. Lo guardado pudo medirse en cm | Dejar una nota en el informe |
+| Aclarar los centímetros de 31 a 38 | No cambia el código. Lo guardado pudo medirse en cm | Dejar una nota en el informe |
 | Campo «tipo de caña» | Los antiguos no lo tienen | Dejarlos «sin indicar»; no adivinar |
 | Peso por variedad | **Sí: las estimaciones viejas darían otro resultado** | Aplicar solo a las nuevas, o guardar el peso usado |
 | Calendario de maduración | No cambia registros, pero sí la sugerencia automática | Comparar antes con fotos ya anotadas |
@@ -322,7 +342,7 @@ m², así que 10 larvas/m² equivalen a **8 larvas en total**. La app puede hace
 
 ### Para programar, por orden
 
-1. Texto del 65 y la cita de la escala.
+1. Textos de 65, 09 y 69; dejar de ofrecer 08, 82, 83 y 87; citar la escala correcta.
 2. Peso por variedad, y por cosecha en remontantes.
 3. Calendario de maduración adelantado.
 4. Tipo de variedad (una o dos cosechas) y tipo de caña en cada observación.
@@ -344,7 +364,7 @@ Consultadas el 2026-12-29.
 | F5 | Morales (ed.), 2017. Manual de manejo agronómico del frambueso. INIA, Boletín 372 | [PDF](https://biblioteca.inia.cl/server/api/core/bitstreams/1237ffdb-2623-4b6f-ae8b-beccafc46e1d/content) | Sí | Centro-sur de Chile |
 | F6 | Ciren y Odepa, 2024. Catastro frutícola de O'Higgins, resumen nacional | [PDF](https://bibliotecadigital.ciren.cl/server/api/core/bitstreams/40c69762-201b-4eb5-8732-f663d12b45c1/content) | Sí | Chile |
 | F7 | Universidades de Oregón, Washington y Idaho, 2007. Commercial red raspberry production, PNW 598 | [PDF](https://s3.wp.wsu.edu/uploads/sites/2056/2023/05/Commerical-Red-Raspberry-Production.pdf) | Sí | Noroeste de Estados Unidos |
-| F8 | Schmid, Höhn, Graf y Höpli, 2001. Phenological growth stages of raspberry. Agrarforschung | [Página](https://www.agrarforschungschweiz.ch/en/2001/05/phenological-growth-stages-of-raspberry-rubus-idaeus-l) | Solo resumen | Suiza |
+| F8 | Schmid, Höhn, Graf y Höpli, 2001. Phenological growth stages of raspberry. Agrarforschung | [Página](https://www.agrarforschungschweiz.ch/en/2001/05/phenological-growth-stages-of-raspberry-rubus-idaeus-l) | Sí (el PDF lo entregó la persona usuaria) | Suiza |
 | F9 | Meier (ed.), 2001. Monografía BBCH: escala general | [PDF](https://www.masaf.gov.it/flex/AppData/WebLive/Agrometeo/MIEPFY800/BBCHengl2001.pdf) | Sí | General |
 | F10 | González y otros, 2025. Poda de brotes en primavera en frambuesa tipo Santas. INIA Carillanca, Informativo 254 | [PDF](https://biblioteca.inia.cl/server/api/core/bitstreams/ce81d813-c2c7-4659-a059-215c5d6ad9b8/content) | Sí | Vilcún |
 | F11 | Black y otros, 2008. A heat unit model for predicting bloom dates in *Rubus* | [Resumen](https://digitalcommons.usu.edu/psc_facpub/477) | Solo resumen | Estados Unidos |
