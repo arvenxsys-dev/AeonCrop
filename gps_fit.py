@@ -60,6 +60,80 @@ def average(fixes: list[tuple]) -> dict | None:
             "dropped": len(loc) - len(keep), "spread": round(spread, 2), "secs": round(dur, 1)}
 
 
+def average_moving(fixes: list[tuple], t_mark: float, window: float = 8.0) -> dict | None:
+    """Marca tomada SIN detenerse (caminando o en vehículo): la posición en el instante del toque.
+
+    average() promedia y, en movimiento, queda atrás (a 1,4 m/s, un promedio de 3 s queda ~2 m
+    detrás). Aquí se ajusta una recta en el tiempo a las lecturas de `window` segundos alrededor de
+    t_mark (este y norte, ponderadas por 1/precisión²; sin las que saltan) y se toma su valor en
+    t_mark. La precisión es honesta: incluye la incertidumbre de la recta en ese instante (mayor si
+    el toque queda en un borde de las lecturas), cuenta ~1 lectura útil cada 3 s y nunca es mejor
+    que la de una marca quieta con las mismas lecturas. Con menos de 3 lecturas o menos de 1 s
+    de lecturas, None (se pide marcar quieto).
+    fixes: [(lat, lon, precisión_m, t_segundos)]. Agrega "speed" (m/s) y "lag" (s): cuánto antes o
+    después del toque están las lecturas en promedio."""
+    fx = [f for f in fixes if f and len(f) > 3 and f[2] and f[2] > 0 and abs(f[3] - t_mark) <= window]
+    if len(fx) < 3 or max(f[3] for f in fx) - min(f[3] for f in fx) < 1.0:
+        return None
+    lat0, lon0 = fx[len(fx) // 2][0], fx[len(fx) // 2][1]
+    kx = M_LAT * math.cos(math.radians(lat0))
+    pts = [((f[1] - lon0) * kx, (f[0] - lat0) * M_LAT, f[2], f[3] - t_mark) for f in fx]
+    med_acc = sorted(p[2] for p in pts)[len(pts) // 2]
+    keep = pts
+    for _ in range(2):                         # recta, fuera las lecturas que saltan, otra recta
+        fit_ = _line(keep)
+        if fit_ is None:
+            return None
+        (e0, ve), (n0, vn) = fit_
+        good = [p for p in pts if math.hypot(p[0] - e0 - ve * p[3], p[1] - n0 - vn * p[3]) <= max(3.0, 2.5 * med_acc)
+                and p[2] <= max(3 * med_acc, 5)]
+        if len(good) < 3 or good == keep:
+            break
+        keep = good
+    (e0, ve), (n0, vn) = _line(keep)
+    w = [1 / max(p[2], .3) ** 2 for p in keep]
+    sw = sum(w)
+    tb = sum(p[3] * wi for p, wi in zip(keep, w)) / sw
+    sxx = sum(wi * (p[3] - tb) ** 2 for p, wi in zip(keep, w))
+    # la recta se come 2 grados de libertad por eje: sin corregirlo, la dispersión sale más chica
+    dof = len(keep) / max(1, len(keep) - 2)
+    res2 = dof * sum(wi * ((p[0] - e0 - ve * p[3]) ** 2 + (p[1] - n0 - vn * p[3]) ** 2) for p, wi in zip(keep, w)) / sw
+    dur = max(p[3] for p in keep) - min(p[3] for p in keep)
+    n_eff = max(1.0, min(len(keep), 1 + dur / 3.0))
+    # varianza de la recta en t_mark (t = 0), con las lecturas correlacionadas (n_eff)
+    lever = 1 / sw + (tb ** 2 / sxx if sxx > 0 else 1e9)
+    # el desvío lento del GPS se confunde con el movimiento y no se ve en la dispersión: piso
+    # supuesto de 0,65 × la precisión que informa el teléfono
+    sigma = max(math.sqrt(res2), .65 * med_acc)
+    line_acc = sigma * math.sqrt(lever * sw / n_eff)
+    # y nunca mejor que quieto: la precisión de cada lectura con las lecturas útiles que hay
+    floor = math.sqrt(1 / sw) * math.sqrt(len(keep) / n_eff)
+    # lo mismo quieto: las lecturas puestas sobre el punto, con sus desvíos
+    f = math.sqrt(dof)
+    quiet = average([(lat0 + (n0 + f * (p[1] - n0 - vn * p[3])) / M_LAT, lon0 + (e0 + f * (p[0] - e0 - ve * p[3])) / kx,
+                      p[2], p[3]) for p in keep])
+    acc = max(line_acc, floor, quiet["acc"] if quiet else 0.0)
+    return {"lat": lat0 + n0 / M_LAT, "lon": lon0 + e0 / kx, "acc": round(acc, 2), "n": len(keep),
+            "dropped": len(pts) - len(keep), "spread": round(math.sqrt(res2), 2), "secs": round(dur, 1),
+            "speed": round(math.hypot(ve, vn), 2), "lag": round(tb, 1), "moving": True}
+
+
+def _line(pts):
+    """Recta ponderada en el tiempo de este y norte: ((e0, ve), (n0, vn)), valores en t = 0."""
+    w = [1 / max(p[2], .3) ** 2 for p in pts]
+    sw = sum(w)
+    tb = sum(p[3] * wi for p, wi in zip(pts, w)) / sw
+    sxx = sum(wi * (p[3] - tb) ** 2 for p, wi in zip(pts, w))
+    if sxx <= 0:
+        return None
+    out = []
+    for j in (0, 1):
+        yb = sum(p[j] * wi for p, wi in zip(pts, w)) / sw
+        slope = sum(wi * (p[3] - tb) * (p[j] - yb) for p, wi in zip(pts, w)) / sxx
+        out.append((yb - slope * tb, slope))
+    return tuple(out)
+
+
 # ------------------------------------------------------------------ marcas del diseño
 def plot_key(row: int, code: str, rep: int, occ: int, end: str) -> str:
     """Clave de la marca de inicio («a») o fin («b») de una parcela: «3:p:T2|1#0:a» (hilera 3,
@@ -253,12 +327,55 @@ def fit(d: dict, ms: dict | None = None, side: int | None = None, move_only: boo
     return best
 
 
-def current_ends(d: dict) -> dict:
-    """{clave: (lat, lon)} de los extremos de las hileras como están ubicados hoy."""
+def current_ends(d: dict, plots: bool = False) -> dict:
+    """{clave: (lat, lon)} de los extremos de las hileras como están ubicados hoy; con plots,
+    también los límites de las parcelas (con sus claves «also»)."""
     d = T.normalize(d)
     if not d["geo"]:
         return {}
-    return {t["key"]: T.to_latlon(d["geo"], *T.warp(d["geo"], t["row"], t["u"], t["v"])) for t in targets(d)}
+    refresh(d)
+    return {k: T.to_latlon(d["geo"], *T.warp(d["geo"], t["row"], t["u"], t["v"]))
+            for k, t in _target_map(d, plots).items()}
+
+
+def next_target(d: dict, ms: dict | None = None, row: int | None = None) -> dict | None:
+    """El punto que conviene proponer ahora, recorriendo la hilera en el sentido en que se va
+    marcando (de la cabecera al pie o al revés): el siguiente sin marca en ese sentido; si en ese
+    sentido no queda, el más cercano hacia atrás; con la hilera completa, la vecina siguiente,
+    empezando por el extremo donde se terminó (recorrido de ida y vuelta). row: la hilera en que
+    se está (por defecto, la de la última marca). None si ya está todo marcado."""
+    d = T.normalize(d)
+    ms = ms if ms is not None else marks(d)
+    tg = targets(d, plots=True)
+    tmap = _target_map(d, plots=True)
+    done = {tmap[k]["key"] for k in ms if k in tmap}
+    seq = sorted((m for m in ms.values() if m.get("key") in tmap), key=lambda m: m.get("t") or "")
+    last = tmap[seq[-1]["key"]] if seq else None
+    prev = next((tmap[m["key"]] for m in reversed(seq[:-1]) if tmap[m["key"]]["row"] == (last or {}).get("row")
+                 and tmap[m["key"]]["key"] != last["key"]), None) if last else None
+    rows = sorted({t["row"] for t in tg})
+    if not rows:
+        return None
+    if row is None:
+        row = last["row"] if last else rows[0]
+    if last and last["row"] == row:
+        here = last["u"]
+        sense = (1 if last["u"] > prev["u"] else -1) if prev else (-1 if last["end"] == "tail" else 1)
+    else:
+        here, sense = None, 1
+    mine = [t for t in tg if t["row"] == row and t["key"] not in done]
+    if mine:
+        if here is None:
+            return min(mine, key=lambda t: t["u"])
+        ahead = [t for t in mine if (t["u"] - here) * sense > 0]
+        return min(ahead or mine, key=lambda t: abs(t["u"] - here))
+    # hilera completa: la vecina en el orden de las hileras, desde el extremo donde se terminó
+    order = [r for r in rows if r > row] + [r for r in reversed(rows) if r < row]
+    for r in order:
+        left = [t for t in tg if t["row"] == r and t["key"] not in done]
+        if left:
+            return (max if sense > 0 else min)(left, key=lambda t: t["u"])
+    return None
 
 
 def _uv(geo: dict, lat: float, lon: float) -> tuple[float, float]:
@@ -434,12 +551,21 @@ def _bad_piece(lin: dict, row: int, L: float, knots: list) -> str:
 
 
 def _with_pieces(d: dict, r: dict, ms: dict) -> dict:
-    pw, warns = pieces(dict(d, row_gap=r["row_gap"]), r["geo"], ms)
+    d2 = dict(d, row_gap=r["row_gap"])
+    pw, warns = pieces(d2, r["geo"], ms)
     if pw:
         r["geo"]["pw"] = pw
         r["solved"] = r["solved"] + ["largo de cada tramo"]
     if warns:
         r["marks_warn"] = warns
+    # distancia (m) de cada marca de parcela a donde quedó su punto (también de las no usadas)
+    pm = _plot_marks(d2, ms)
+    if pm:
+        geo, res = r["geo"], dict(r.get("res") or {})
+        for t, m in pm.values():
+            p = T.to_latlon(geo, *T.warp(geo, t["row"], t["u"], t["v"]))
+            res[m.get("key") or t["key"]] = round(distance_m(*p, m["lat"], m["lon"]), 2)
+        r["res"] = res
     return r
 
 
@@ -472,7 +598,7 @@ def predicted(d: dict, key: str) -> tuple[float, float] | None:
     d = T.normalize(d)
     if not d["geo"]:
         return None
-    return current_ends(d).get(key)
+    return current_ends(d, plots=True).get(key)
 
 
 def distance_m(lat1, lon1, lat2, lon2) -> float:
