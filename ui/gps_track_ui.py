@@ -24,6 +24,7 @@ import trial_design as T
 from ui import theme
 from ui.plantas_ui import PlScreen, _screen, app, buttons, card, lbl, pills_row
 from ui.theme import c
+from ui import gps_walk as W
 from ui import zone_alerts as Z
 from ui.trial_map_ui import TrialMap, _store, field_rows, in_predio, predios, to_latlon, to_plan
 
@@ -146,6 +147,10 @@ class GpsTrackScreen(PlScreen):
         self.fixes = []          # lecturas de la marca en curso: (lat, lon, precisión, t)
         self.marking = None      # clave de la marca en curso
         self.preview = None      # resultado del ajuste aún sin guardar
+        self.walk_lbl = None
+        self._pending = {}       # marcas del recorrido a las que aún faltan lecturas de después
+        self.walk = None         # recorrido por tratamientos en curso: {"row", "skip", "hist"}
+        self.recent = []         # lecturas de los últimos segundos (para marcar en movimiento)
         self.sel = ""
         self._centered = False
         self.build()
@@ -156,6 +161,7 @@ class GpsTrackScreen(PlScreen):
             Z.keep_awake(True)               # con la pantalla apagada no hay avisos
 
     def on_leave(self, *_):
+        self._walk_flush()
         self.stop_gps()
         Z.keep_awake(False)
 
@@ -192,7 +198,11 @@ class GpsTrackScreen(PlScreen):
         if not getattr(self, "map", None):
             return                            # sin predios o sin diseños: no hay mapa
         self.me = (lat, lon, acc)
+        if not getattr(self._stream, "rough", False):
+            now = t or time.time()
+            self.recent = [f for f in self.recent if now - f[3] <= W.KEEP_S + W.DESPUES_S][-60:] + [(lat, lon, acc, now)]
         self._zone_fix(lat, lon, acc)
+        self._walk_fix()
         if self.marking and not getattr(self._stream, "rough", False):
             self.fixes.append((lat, lon, acc, t or time.time()))
             self._mark_tick()
@@ -388,8 +398,14 @@ class GpsTrackScreen(PlScreen):
         self.map.chosen = self.uid
         res = self.preview["res"] if self.preview else self._off()
         mks = []
+        pl = {key: t for t in G.targets(self.d, plots=True) if t["end"] == "plot" for key in W.keys_of(t)}
         for k, m in G.marks(self.d).items():
             t = self._target(k)
+            if not t and k in pl:                # límite de parcela: «I T2» (inicio) o «F T2» (fin)
+                code = k.split(":p:")[1].split("|")[0]
+                mks.append((m["lat"], m["lon"], ("I " if k.endswith(":a") else "F ") + code,
+                            _acc_color(m.get("acc") or 9), k == self.sel))
+                continue
             if not t:
                 continue
             short = f"{'I' if t['end'] == 'head' else 'F'} {t['row_name'].replace('Hilera ', '')}"
@@ -428,19 +444,31 @@ class GpsTrackScreen(PlScreen):
             k.add_widget(lbl("\n".join(lines), 13, False, theme.MUTED))
             for text in fit_warnings(r):
                 k.add_widget(lbl(text, 13, True, "#C0392B"))
+            for text in self._plot_lines(r):
+                k.add_widget(lbl(text, 12.5, False, theme.MUTED))
+            for w in r.get("marks_warn") or []:
+                k.add_widget(lbl(w["text"], 12.5, True, "#C0392B"))
+            if any(":p:" in key for key in ms):
+                full = G.is_full(self.d)
+                k.add_widget(lbl("Marcas de parcela:", 12.5, True, theme.INK))
+                k.add_widget(pills_row([("Según su precisión", lambda: self.set_full(False), not full, None, GREEN),
+                                        ("Tal cual", lambda: self.set_full(True), full, None, GREEN)], 34))
             if self._ends() or len({key.split(":")[1] for key in ms}) == 2:
                 k.add_widget(pills_row([("Cada hilera a sus marcas", lambda: self.set_mode("rows"), per_row, None, GREEN),
                                         ("Todo parejo", lambda: self.set_mode("whole"), not per_row, None, GREEN)], 34))
             k.add_widget(buttons([("Guardar ubicación", self.save_fit, "d"), ("Cancelar", self.cancel_fit, "g")], 44))
             P.add_widget(k)
+        wc = self._walk_card()
+        if wc is not None:
+            P.add_widget(wc)
         k = card()
-        n = len(ms)
+        n = sum(1 for key in ms if self._target(key))
         k.add_widget(lbl(f"Marcas: {n} de {len(G.targets(self.d))}", 15, True, GREEN))
         k.add_widget(lbl("Párese en el punto, toque «Marcar» y quédese quieto ~30 s: se promedian las "
                          "lecturas. Con el inicio y el fin de la primera y la última hilera basta: las del "
                          "medio las siguen. Si una hilera es más corta o más larga, márquela también.",
                          12.5, False, theme.MUTED))
-        if n:
+        if ms:
             k.add_widget(buttons([("Ajustar el ensayo a las marcas", self.do_fit, "p")], 46))
         P.add_widget(k)
         for t in G.targets(self.d):
@@ -472,6 +500,175 @@ class GpsTrackScreen(PlScreen):
             k.add_widget(buttons([("Marcar aquí", lambda: self.start_mark(t["key"]), "d"),
                                   ("Guiarme", lambda: self.select(t["key"]), "g")], 40))
         return k
+
+    # ----------------------------------------------------------- recorrido por tratamientos
+    def _plot_lines(self, r) -> list[str]:
+        """Cuánto corrigió el ajuste a los límites de parcela marcados (nada si no hay)."""
+        try:
+            txt = W.pieces_text(r)
+        except Exception as exc:  # noqa: BLE001 (es información: nunca debe romper la pantalla)
+            import crashguard
+            crashguard.quiet(exc, "recorrido: cuánto se corrió")
+            return []
+        return [txt] if txt else []
+
+    def set_full(self, full):
+        """«Usar mis marcas tal cual» (sin ponderar por precisión): se guarda en el diseño y se recalcula el ajuste."""
+        if G.is_full(self.d) == full:
+            return
+        G.set_full(self.d, full)
+        self.do_fit("rows")
+
+    def _has_plots(self) -> bool:
+        return len(G.targets(self.d, plots=True)) > len(G.targets(self.d))
+
+    def _walk_card(self):
+        if not self._has_plots():
+            return None
+        ms = G.marks(self.d)
+        k = card()
+        k.add_widget(lbl("Recorrido por tratamientos", 15, True, GREEN))
+        w = self.walk
+        if not w:
+            done = sum(W.progress(self.d, i, ms)[0] for i in range(len(self.d.get("rows") or [])))
+            k.add_widget(lbl("Camine (o vaya en la máquina) por una hilera y toque «Marcar aquí» al pasar el inicio y el "
+                             "fin de cada parcela. El teléfono le va diciendo cuál sigue y vibra cuando está cerca. "
+                             "Después el ensayo se ajusta a esas marcas, parcela por parcela."
+                             + (f"\nLímites de parcela marcados: {sum(1 for key in ms if ':p:' in key)}." if done else ""),
+                             12.5, False, theme.MUTED))
+            k.add_widget(buttons([("Empezar recorrido", self.walk_start, "d")], 44))
+            return k
+        row = w["row"]
+        ts = W.row_targets(self.d, row)
+        nm = ts[0]["row_name"] if ts else f"Hilera {row + 1}"
+        a, b = W.progress(self.d, row, ms)
+        k.add_widget(lbl(f"{nm} · {a} de {b} marcados", 14, True, theme.INK))
+        nxt = W.next_target(self.d, row, ms, w["skip"])
+        if nxt:
+            big = lbl("Sigue: " + W.label(nxt), 16, True, GREEN)
+            k.add_widget(big)
+            self.walk_lbl = lbl("", 13, False, theme.MUTED)
+            self.walk_lbl.markup = True
+            k.add_widget(self.walk_lbl)
+            self._walk_fix()
+            k.add_widget(buttons([("Marcar aquí", self.walk_mark, "d"), ("Saltar", self.walk_skip, "g")], 52))
+        else:
+            self.walk_lbl = None
+            k.add_widget(lbl("Hilera completa. Pase a la siguiente o termine para ajustar el ensayo.", 13, False, theme.MUTED))
+        k.add_widget(pills_row([("◀ Hilera", lambda: self.walk_row(-1), False, 110, GREEN),
+                                ("Hilera ▶", lambda: self.walk_row(1), False, 110, GREEN)], 34))
+        k.add_widget(buttons([("Deshacer", self.walk_undo, "g"), ("Terminar y ajustar", self.walk_finish, "p")], 44))
+        return k
+
+    def walk_start(self):
+        ms = G.marks(self.d)
+        self.walk = {"row": W.first_row_pending(self.d, ms), "skip": set(), "hist": []}
+        self._near = ""
+        self.refresh()
+
+    def walk_row(self, step):
+        n = len(self.d.get("rows") or [])
+        if not self.walk or not n:
+            return
+        self.walk["row"] = (self.walk["row"] + step) % n
+        self.walk["skip"] = set()
+        self._near = ""
+        self.refresh()
+
+    def _walk_geo(self):
+        return self.map.trials[0][1] if getattr(self.map, "trials", None) else None
+
+    def _walk_fix(self):
+        """Con cada lectura: a cuántos metros y hacia dónde queda el límite que sigue; vibra una vez al acercarse."""
+        w = getattr(self, "walk", None)
+        lbl_w = getattr(self, "walk_lbl", None)
+        if not w or lbl_w is None or not getattr(self, "map", None):
+            return
+        nxt = W.next_target(self.d, w["row"], G.marks(self.d), w["skip"])
+        if not nxt:
+            return
+        pt = W.predicted(self._walk_geo(), nxt)
+        if not self.me or getattr(self._stream, "rough", False):
+            lbl_w.text = "Esperando una lectura buena del GPS…"
+            return
+        if not pt:
+            lbl_w.text = "Marque cuando pase por ahí (ubique antes el ensayo en el mapa para que le indique hacia dónde)."
+            return
+        m, br = W.guide(self.me, pt)
+        lbl_w.text = (f"{W.arrow(br)} a {_fmt_m(m)} · ±{self.me[2]:.0f} m de precisión" if m > W.NEAR_M
+                      else f"[b]Ya casi: está a {_fmt_m(m)}[/b] · marque al pasar el punto")
+        if m <= W.NEAR_M and self._near != nxt["key"]:
+            self._near = nxt["key"]
+            pr = Z.prefs()
+            if pr["on"]:
+                self._alerts.fire("cerca", pr["sound"], pr["vibrate"])
+
+    def walk_mark(self):
+        w = self.walk
+        nxt = W.next_target(self.d, w["row"], G.marks(self.d), w["skip"]) if w else None
+        if not nxt:
+            return
+        tap = time.time()
+        if not W.mark_from(self.d, nxt["key"], self.recent, tap):
+            app().toast("Aún no hay lecturas del GPS: espere un momento y vuelva a tocar")
+            return
+        w["hist"].append(nxt)
+        w["row"] = W.advance_row(self.d, w["row"], G.marks(self.d), w["skip"])
+        self.preview = None
+        self.save()
+        key = nxt["key"]
+        # las lecturas que llegan en los segundos siguientes completan la marca (ubicarla en el instante del toque)
+        self._pending[key] = Clock.schedule_once(lambda *_: self._walk_after(key), W.DESPUES_S + .6)
+        pr = Z.prefs()
+        if pr["on"]:
+            self._alerts.fire("marca", pr["sound"], pr["vibrate"])
+        self.refresh()
+
+    def _walk_after(self, key):
+        """Ubica la marca en el instante del toque con las lecturas de antes y de después."""
+        ev = self._pending.pop(key, None)
+        if ev:
+            ev.cancel()
+        res = W.finish_mark(self.d, key, self.recent)
+        if res:
+            self.save()
+        if res == "quieta":
+            app().toast("Pocas lecturas para ubicar la marca en movimiento: quedó el promedio. Si necesita precisión, marque quieto.")
+
+    def _walk_flush(self):
+        """Al terminar o salir: las marcas que esperaban lecturas se calculan con lo que haya."""
+        for key in list(self._pending):
+            self._walk_after(key)
+
+    def walk_skip(self):
+        w = self.walk
+        nxt = W.next_target(self.d, w["row"], G.marks(self.d), w["skip"]) if w else None
+        if nxt:
+            w["skip"].add(nxt["key"])
+            self.refresh()
+
+    def walk_undo(self):
+        w = self.walk
+        if not w or not w["hist"]:
+            app().toast("No hay nada que deshacer")
+            return
+        t = w["hist"].pop()
+        W.remove_mark(self.d, t)
+        w["row"] = t["row"]
+        w["skip"].discard(t["key"])
+        self._near = ""
+        self.preview = None
+        self.save()
+        self.refresh()
+
+    def walk_finish(self):
+        self._walk_flush()
+        self.walk = None
+        self.walk_lbl = None
+        if G.marks(self.d):
+            self.do_fit("rows")
+        else:
+            self.refresh()
 
     # ----------------------------------------------------------- mapa
     def on_pick(self, uid, sh):

@@ -157,6 +157,8 @@ PATRONES = {
     "entra": ([("TONE_PROP_BEEP", 180)], [0, 140]),
     "cambia": ([("TONE_PROP_BEEP2", 150), ("TONE_PROP_BEEP2", 150)], [0, 120, 100, 120]),
     "borde": ([("TONE_PROP_NACK", 450)], [0, 450]),
+    "cerca": ([("TONE_PROP_PROMPT", 160)], [0, 70]),                  # recorrido: ya casi en el límite que sigue
+    "marca": ([("TONE_PROP_ACK", 220)], [0, 200]),                    # recorrido: marca tomada
     "fuera": ([("TONE_PROP_BEEP", 120), ("TONE_PROP_BEEP", 120), ("TONE_PROP_BEEP", 120)], [0, 90, 80, 90, 80, 90]),
 }
 
