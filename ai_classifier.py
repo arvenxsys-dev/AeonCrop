@@ -364,6 +364,10 @@ class PhenologyClassifier:
         return rows or [{"code": c, "label": n, "description": d, "keywords": k}
                         for c, n, d, k in ph.BBCH_SCALE]
 
+    def candidates(self) -> list[dict]:
+        """Los estados que se pueden sugerir (los de ph.NO_SUGGEST solo se eligen a mano)."""
+        return [r for r in self.catalog() if r["code"] not in ph.NO_SUGGEST]
+
     def label(self, code: int) -> str:
         return ph.bbch_label(code, self.db.bbch_names())
 
@@ -417,8 +421,12 @@ class PhenologyClassifier:
         return done
 
     # ---------------------------------------------------------- componentes
-    def _knn(self, q: np.ndarray, codes: np.ndarray, exclude: int | None = None):
+    def _knn(self, q: np.ndarray, codes: np.ndarray, exclude: int | None = None, skip=frozenset()):
+        """skip: códigos cuyas referencias no votan (ph.NO_SUGGEST al sugerir)."""
         X, y = self._references()
+        if skip and len(y):
+            keep = ~np.isin(y, list(skip))
+            X, y = X[keep], y[keep]
         if exclude is not None and len(y):
             mask = np.ones(len(y), dtype=bool)
             mask[exclude] = False
@@ -548,7 +556,7 @@ class PhenologyClassifier:
         prof = color_profile(img)
         logp = np.zeros(len(codes))
         comps: dict = {}
-        p_knn, knn_info = self._knn(q, codes)
+        p_knn, knn_info = self._knn(q, codes, skip=ph.NO_SUGGEST)
         n_refs = knn_info.get("n_refs", 0)
         if p_knn is not None:
             w_knn = 1.2 if n_refs >= 10 else (0.8 if n_refs >= 4 else 0.4)
@@ -568,7 +576,9 @@ class PhenologyClassifier:
         """
         t0 = time.time()
         paths = [image_path] if isinstance(image_path, str) else list(image_path)
-        catalog = self.catalog()
+        catalog = self.candidates()
+        if previous and previous[0] in ph.NO_SUGGEST:
+            previous = None               # no dice en qué estado estaba: se usa el calendario
         # ids = códigos reales (891); codes = su posición en la escala (89,1) para los cálculos.
         ids = np.array([r["code"] for r in catalog], dtype=np.int64)
         codes = np.array([ph.bbch_value(c) for c in ids], dtype=np.float64)
@@ -602,7 +612,7 @@ class PhenologyClassifier:
 
     def probabilities(self, image_path: str) -> dict[int, float]:
         """Distribución visual (sin priors) para una foto: usada en el desafío diario."""
-        ids = [r["code"] for r in self.catalog()]
+        ids = [r["code"] for r in self.candidates()]
         codes = np.array([ph.bbch_value(c) for c in ids], dtype=np.float64)
         logp, _c, _p = self._image_evidence(image_path, codes)
         p = np.exp(logp - logp.max())

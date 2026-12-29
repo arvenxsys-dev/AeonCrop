@@ -33,9 +33,6 @@ import phenology as ph
 TBASE = 5.0
 BIOFIX = (9, 1)                      # 1 de septiembre
 SETTING_PREDIO = "trial_predio"      # código del predio del ensayo (viaja con la sync)
-# Hitos del informe: (código BBCH, nombre). 891 = 89-1 «10 % de los frutos cosechados».
-MILESTONES = [(51, "Botón floral visible"), (61, "Inicio de floración"), (65, "Plena flor"),
-              (71, "Cuaja"), (81, "Inicio de coloración"), (891, "Fruta madura (10 %)")]
 RATE_DAYS = 7
 
 
@@ -674,8 +671,10 @@ def groups_for(db) -> tuple[dict, str, str]:
 
 def analyze(db, season: int, weather_rows: list[dict], prev_weather_rows: list[dict] | None = None,
             groups: dict[int, str] | None = None, tbase: float = TBASE,
-            milestones=MILESTONES) -> dict:
-    """Todo el informe en datos (para HTML, PDF y la vista previa del teléfono)."""
+            milestones=None) -> dict:
+    """Todo el informe en datos (para HTML, PDF y la vista previa del teléfono). milestones:
+    [(código, nombre)]; por defecto, los del cultivo activo (phenology.MILESTONES)."""
+    milestones = milestones or ph.milestones()
     series = Series(weather_rows, season, tbase)
     if groups is None:
         groups = groups_for(db)[0]
@@ -738,9 +737,9 @@ def analyze(db, season: int, weather_rows: list[dict], prev_weather_rows: list[d
             "no_gdd": sum(1 for u in units for p in u["points"] if p["gdd"] is None)}
 
 
-def next_milestone(unit: dict, milestones=MILESTONES) -> tuple[int, str, dict] | None:
+def next_milestone(unit: dict, milestones=None) -> tuple[int, str, dict] | None:
     """El primer hito aún no alcanzado de la unidad, con su pronóstico (si hay)."""
-    for (code, label), cell in zip(milestones, unit["cells"]):
+    for (code, label), cell in zip(milestones or ph.milestones(), unit["cells"]):
         if not cell["hit"]:
             return code, label, cell.get("pred") or {}
     return None

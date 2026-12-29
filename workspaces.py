@@ -118,15 +118,15 @@ class Workspaces:
         import crops
         self.data_dir = data_dir
         self.crop_id = crop_id or crops.current().id      # cultivo de ESTE registro
-        self.shared = Database(os.path.join(data_dir, COMMON_DB), seed=False)
+        self.shared = Database(os.path.join(data_dir, COMMON_DB), seed=False, seed_crop=self.crop_id)
         # En la base común, photo_id de la IA apunta a fotos de OTRA base (la del ensayo):
         # sin claves foráneas aquí.
         self.shared.conn.execute("PRAGMA foreign_keys = OFF")
         self.shared.conn.executescript(SCHEMA)
         if not self.shared.query_one("SELECT 1 FROM bbch_stages LIMIT 1"):
-            for code, label, desc, kw in ph.BBCH_SCALE:
+            for code, label, desc, kw in ph.base_scale(self.crop_id)[0]:
                 self.shared.upsert_bbch(code, label, desc, kw, source="base")
-        self.shared.refresh_bbch_scale()   # escala BBCH del frambueso al día (cañas y laterales)
+        self.shared.refresh_bbch_scale()   # escala BBCH de este cultivo al día
         self.migrate_db_name()
         self.ensure_initial()
         import catalog

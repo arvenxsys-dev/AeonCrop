@@ -38,8 +38,6 @@ import crops
 from platform_utils import resource_path, slugify
 
 PHOTO_KINDS = (("canopy", "Canopia / planta completa"), ("detail", "Detalle / macro"))
-MILESTONES = [(51, "Botón floral"), (61, "Inicio floración"), (65, "50 % de flores"),
-              (71, "Cuajado"), (81, "Inicio coloración"), (891, "Inicio cosecha")]   # 891 = 89-1
 
 
 # ===========================================================================
@@ -1092,7 +1090,7 @@ class ReportGenerator:
         chart = svg_progress(pts, min(p[0] for p in pts), max(max(p[0] for p in pts),
                              min(p[0] for p in pts) + 1), wlabel=self._wlabel(season)) if pts else ""
         milestones = []
-        for code, name in MILESTONES:
+        for code, name in ph.milestones(short=True):
             hit = next((p for p in sorted(pts) if ph.bbch_value(p[1]) >= ph.bbch_value(code)), None)
             milestones.append({"code": code, "name": name,
                                "week": self._wlabel(season)(hit[0]) if hit else None})
@@ -1159,7 +1157,7 @@ class ReportGenerator:
             deltas = [ph.bbch_value(code) - week_means[wk] for wk, code in pts if wk in week_means]
             delta = round(sum(deltas) / len(deltas), 1) + 0.0 if deltas else None  # evita «-0.0»
             hits = []
-            for code, name in MILESTONES:
+            for code, name in ph.milestones(short=True):
                 hit = next((p for p in sorted(pts) if ph.bbch_value(p[1]) >= ph.bbch_value(code)), None)
                 hits.append(self._wlabel(season)(hit[0]) if hit else None)
             gal = []
@@ -1176,7 +1174,7 @@ class ReportGenerator:
         max_abs = max([abs(r["delta"]) for r in rows if r["delta"] is not None] or [1.0]) or 1.0
         ranking = sorted([r for r in rows if r["delta"] is not None], key=lambda r: -r["delta"])
         return dict(weeks=weeks, heat=heat, rows=rows, compare=self._compare(heat, weeks), ranking=ranking,
-                    max_abs=max_abs, milestones=MILESTONES,
+                    max_abs=max_abs, milestones=ph.milestones(short=True),
                     gallery_label="fotos generales" if gk == "canopy" else "fotos de detalle")
 
 
@@ -1376,7 +1374,7 @@ class ReportGenerator:
 
         # Hitos: semana del año en que cada parcela llega al estado; promedio por tratamiento.
         milestones = []
-        for code, name in MILESTONES:
+        for code, name in ph.milestones(short=True):
             target = ph.bbch_value(code)
             hit = {}
             for p in pparcels:
