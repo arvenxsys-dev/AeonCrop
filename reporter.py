@@ -1212,7 +1212,7 @@ class ReportGenerator:
             has_prev_weather=bool(res["prev_series"].days),
             svg_temp=gd.svg_temperature(s, res["prev_series"]) if s.days else "",
             svg_stages=gd.svg_stages(res["units"], gmax) if s.days else "",
-            tbase_txt=gd.fmt(res["tbase"]), start_txt=ph.format_date_es(res["start"]),
+            tbase_txt=gd.tbase_txt(res["tbase"]), start_txt=ph.format_date_es(res["start"]),
             prev_start_txt=ph.format_date_es(gd.biofix(season - 1)),
             unit_title=unit_title,
             unit_others={"tratamiento": "los otros tratamientos", "sector": "los otros sectores"
@@ -1220,7 +1220,7 @@ class ReportGenerator:
             subtitle=f"{ph.season_title(season)} · temperaturas "
                      f"{'Open-Meteo (estimación) de la zona de' if res['ref_days'] else 'propias de'} "
                      f"{predio or 'el predio'} · "
-                     f"T base {gd.fmt(res['tbase'])} °C desde el {gd.start_txt()}")
+                     f"T base {gd.tbase_txt(res['tbase'])} desde el {gd.start_txt()}")
 
     # ------------------------------------- 7. comparación entre temporadas
     def season_compare(self, season: int, weather: dict, refs: list[int], predio: str = "",
@@ -1244,9 +1244,9 @@ class ReportGenerator:
         return self._render(
             "season_compare.html", f"comparacion_{season}", "comparacion", title, images, package,
             d=d, res=res, predio=predio or "el predio", unit_title=unit_title, pairs=pairs,
-            svg_thermal=sc.svg_thermal(res), source=src, tbase_txt=gd.fmt(res["tbase"]),
+            svg_thermal=sc.svg_thermal(res), source=src, tbase_txt=gd.tbase_txt(res["tbase"]),
             days_t=sc.DAYS_T, gdd_t=sc.GDD_T, gdd_start=gd.start_txt(),
-            subtitle=f"{d['cur_name']} vs {d['base_name']} · T base {gd.fmt(res['tbase'])} °C desde el "
+            subtitle=f"{d['cur_name']} vs {d['base_name']} · T base {gd.tbase_txt(res['tbase'])} desde el "
                      f"{gd.start_txt()} · temperaturas: {src} · {predio or 'el predio'}")
 
     def _compare_photos(self, res: dict, images, per_unit: int = 3) -> list[dict]:

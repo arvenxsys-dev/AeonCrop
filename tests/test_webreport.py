@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 def test_webreport_builds_pdfs_from_bundles(tmp_path, monkeypatch):
     phone = Database(str(tmp_path / "phone" / "AM.sqlite3"), code="AM")
-    week = phone.ensure_week(2026, 3)
+    week = phone.ensure_week(2026, 13)          # junio: ya es la temporada 2026
     vid = phone.add_variety("Variedad Web", code="VW")
     obs = phone.get_or_create_observation(vid, week["id"])
     phone.update_observation(obs["id"], bbch_code=61)

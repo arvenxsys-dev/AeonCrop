@@ -5,7 +5,7 @@ frambuesa,temp_base,5,°C,,frambuesa.md F1,media,No cambiar
 frambuesa,temp_tope,ninguno,,,frambuesa.md F1,media,El estudio citado no usó tope
 frambuesa,metodo_dias_grado,media_menos_base,,,app,supuesto,El de hoy; no cambiar
 frambuesa,inicio_dias_grado,09-01,MM-DD,,frambuesa.md F2,alta,Coincide con la brotación en Vilcún
-frambuesa,inicio_temporada,06-01,MM-DD,,frambuesa.md F2 F4,supuesto,"El 1 de abril parte en dos la segunda cosecha, que llega a mediados de abril o mayo"
+frambuesa,inicio_temporada,06-01,MM-DD,,frambuesa.md F2 F4,supuesto,"Uso aprobado el 2026-12-29 como sugerencia editable. El 1 de abril parte en dos la segunda cosecha, que llega a mediados de abril o mayo"
 frambuesa,cosecha_inicio_min,12-01,MM-DD,caña de dos años,frambuesa.md F2 F3,alta,Primera a tercera semana de diciembre
 frambuesa,cosecha_inicio_max,12-21,MM-DD,caña de dos años,frambuesa.md F2 F3,alta,Primera a tercera semana de diciembre
 frambuesa,cosecha_inicio_min,02-01,MM-DD,"caña del año, remontantes",frambuesa.md F2 F3 F4,alta,Según la zona
@@ -86,11 +86,11 @@ frambuesa,hallazgo_rapido,Maleza,,,app,supuesto,"Selección propuesta; la ficha 
 frambuesa,hallazgo_rapido,Falla de riego,,,app,supuesto,"Selección propuesta; la ficha respalda el problema, no el orden"
 frambuesa,hallazgo_rapido,Otro,,,app,supuesto,"Selección propuesta; la ficha respalda el problema, no el orden"
 arandano,seguimientos,unico,,,arandano.md F10,media,Flor y fruto se ven a la vez: conviene anotar porcentajes
-arandano,temp_base,7,°C,,arandano.md F11,baja,"Provisional, sin confirmar. Tres trabajos en otras zonas dan 7 a 8 °C, leídos solo en resumen; INIA usó 10 °C en el sur"
+arandano,temp_base,7,°C,,arandano.md F11,baja,"Provisional; uso aprobado el 2026-12-29. Tres trabajos en otras zonas dan 7 a 8 °C, leídos solo en resumen; INIA usó 10 °C en el sur"
 arandano,temp_tope,,°C,,,falta,
 arandano,metodo_dias_grado,media_menos_base,,,app,supuesto,El de hoy
 arandano,inicio_dias_grado,09-01,MM-DD,,app,supuesto,No se encontró respaldo; mantener
-arandano,inicio_temporada,06-01,MM-DD,,arandano.md F2,supuesto,"La cosecha termina en marzo: el 1 de abril no la parte, pero sí deja el otoño (91 a 97) en la temporada siguiente"
+arandano,inicio_temporada,06-01,MM-DD,,arandano.md F2,supuesto,"Uso aprobado el 2026-12-29 como sugerencia editable. La cosecha termina en marzo: el 1 de abril no la parte, pero sí deja el otoño (91 a 97) en la temporada siguiente"
 arandano,cosecha_inicio,11-01,MM-DD,"Chile, zonas tempranas",arandano.md F2,alta,
 arandano,cosecha_inicio_min,12-25,MM-DD,"zona sur, tempranas",arandano.md F2,media,
 arandano,cosecha_inicio_max,01-05,MM-DD,"zona sur, tempranas",arandano.md F2,media,
@@ -148,7 +148,7 @@ cranberry,temp_base,5,°C,,cranberry.md F10,media,"Massachusetts usa 4,4 y 6,7; 
 cranberry,temp_tope,29.4,°C,,cranberry.md F11 F19,media,"Se aplica a la MÁXIMA del día, no a la media"
 cranberry,metodo_dias_grado,recortar_extremos,,,cranberry.md F19,alta,"Confirmar antes de usar. Si la máxima pasa el tope, se usa el tope; si la mínima baja de la base, se usa la base; luego promedio menos base"
 cranberry,inicio_dias_grado,09-01,MM-DD,,cranberry.md F11,media,"1 de marzo en Wisconsin, corrido seis meses"
-cranberry,inicio_temporada,07-01,MM-DD,,dato de la persona usuaria,supuesto,La cosecha termina los últimos días de junio
+cranberry,inicio_temporada,07-01,MM-DD,,dato de la persona usuaria,supuesto,Uso aprobado el 2026-12-29 como sugerencia editable. La cosecha termina los últimos días de junio
 cranberry,cosecha_inicio,03-15,MM-DD,,cranberry.md F3; dato de la persona usuaria,alta,Desde marzo; en años secos se atrasa a abril
 cranberry,cosecha_fin,06-30,MM-DD,,dato de la persona usuaria,alta,Últimos días de junio
 cranberry,codigo_cosecha,89,código,,cranberry.md F13,media,No existe 891 en este cultivo
@@ -213,7 +213,7 @@ cerezo,temp_tope,,°C,,,falta,
 cerezo,metodo_dias_grado,media_menos_base,,,cerezo.md F7,alta,
 cerezo,inicio_dias_grado,yema_hinchada,labor,,cerezo.md F7,alta,Yema hinchada de cada cuartel
 cerezo,inicio_dias_grado_codigo,51,código,,cerezo.md F7,alta,Código de la escala para esa labor
-cerezo,inicio_temporada,06-01,MM-DD,,cerezo.md F4,supuesto,Después de la caída de hojas (abril y mayo)
+cerezo,inicio_temporada,06-01,MM-DD,,cerezo.md F4,supuesto,Uso aprobado el 2026-12-29 como sugerencia editable. Después de la caída de hojas (abril y mayo)
 cerezo,cosecha_inicio_min,12-03,MM-DD,Ñuble y Maule,cerezo.md F1 F4,media,
 cerezo,cosecha_inicio_max,12-18,MM-DD,Ñuble y Maule,cerezo.md F1 F4,media,
 cerezo,cosecha_fin,,MM-DD,,,falta,"Las fuentes dan una fecha por variedad, no el término"
@@ -312,7 +312,7 @@ manzano,temp_tope,,°C,,,falta,
 manzano,metodo_dias_grado,media_menos_base,,,manzano.md F8,supuesto,
 manzano,inicio_dias_grado,yema_hinchada,labor,,manzano.md F8,alta,Yema hinchada
 manzano,inicio_dias_grado_codigo,51,código,,manzano.md F8,alta,Código de la escala para esa labor
-manzano,inicio_temporada,06-01,MM-DD,,manzano.md F7,supuesto,"Fuji, Braeburn y Pink Lady se cosechan en abril"
+manzano,inicio_temporada,06-01,MM-DD,,manzano.md F7,supuesto,"Uso aprobado el 2026-12-29 como sugerencia editable. Fuji, Braeburn y Pink Lady se cosechan en abril"
 manzano,cosecha_inicio,02-01,MM-DD,"Gala, llano central",manzano.md F7 F13,media,
 manzano,cosecha_fin,04-30,MM-DD,Pink Lady y Braeburn,manzano.md F7,media,Braeburn a veces en mayo
 manzano,codigo_cosecha,87,código,,manzano.md F1,alta,89 es listo para comer
@@ -380,7 +380,7 @@ vid,temp_tope,,°C,,,falta,
 vid,metodo_dias_grado,media_menos_base,,,vid.md F8,supuesto,
 vid,inicio_dias_grado,yema_hinchada,labor,,vid.md F8,alta,Yema hinchada
 vid,inicio_dias_grado_codigo,01,código,,vid.md F8,alta,Código de la escala para esa labor
-vid,inicio_temporada,06-01,MM-DD,,vid.md F5 F8,supuesto,"País, Moscatel y Cabernet se cosechan cerca del 1 de abril"
+vid,inicio_temporada,06-01,MM-DD,,vid.md F5 F8,supuesto,"Uso aprobado el 2026-12-29 como sugerencia editable. País, Moscatel y Cabernet se cosechan cerca del 1 de abril"
 vid,cosecha_inicio,01-23,MM-DD,"Flame Seedless, Santiago",vid.md F8,media,
 vid,cosecha_fin,04-15,MM-DD,"País y Moscatel, Cauquenes",vid.md F5,alta,
 vid,codigo_cosecha,89,código,,vid.md F1,alta,
@@ -499,7 +499,7 @@ avellano,seguimientos,flor_femenina_y_fruto,,,avellano.md F1,alta,Los tres a la 
 avellano,seguimientos,flor_masculina,,,avellano.md F1,alta,Los tres a la vez
 avellano,temp_base,,°C,,,falta,El resumen de la escala usa 2 °C desde el 1 de enero en el hemisferio norte. No mostrar días grado
 avellano,inicio_dias_grado,,,,,falta,
-avellano,inicio_temporada,05-01,MM-DD,,avellano.md F6,supuesto,Florece en junio y julio; la cosecha termina en abril
+avellano,inicio_temporada,05-01,MM-DD,,avellano.md F6,supuesto,Uso aprobado el 2026-12-29 como sugerencia editable. Florece en junio y julio; la cosecha termina en abril
 avellano,cosecha_inicio,03-15,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,
 avellano,cosecha_inicio,02-03,MM-DD,"Barcelona, Chillán",avellano.md F7,media,
 avellano,cosecha_fin,04-30,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,
@@ -565,7 +565,7 @@ nogal,temp_base,10,°C,,nogal.md F12,media,"Confirmar antes de usar. Sirve para 
 nogal,temp_tope,,°C,,,falta,
 nogal,metodo_dias_grado,,,,,falta,
 nogal,inicio_dias_grado,yema_hinchada,labor,,nogal.md F12,media,
-nogal,inicio_temporada,06-01,MM-DD,,nogal.md F6 F11,supuesto,La cosecha va de marzo a fines de abril
+nogal,inicio_temporada,06-01,MM-DD,,nogal.md F6 F11,supuesto,Uso aprobado el 2026-12-29 como sugerencia editable. La cosecha va de marzo a fines de abril
 nogal,cosecha_inicio,03-08,MM-DD,"Serr, O’Higgins, 2007",nogal.md F6,alta,
 nogal,cosecha_inicio,04-01,MM-DD,"Serr, La Araucanía",nogal.md F9,media,
 nogal,cosecha_fin,04-10,MM-DD,"Serr, O’Higgins, 2007",nogal.md F6,alta,
@@ -628,7 +628,7 @@ nogal,hallazgo_rapido,Otro,,,app,supuesto,"Selección propuesta; la ficha respal
 frutilla,seguimientos,conteo_por_planta,,,frutilla.md F1,alta,"Botones, flores, frutos verdes y maduros a la vez durante meses"
 frutilla,temp_base,,°C,,,falta,"Las fuentes usan 0, 3, 5 o 7 °C según el proceso. No mostrar días grado"
 frutilla,inicio_dias_grado,,,,,falta,
-frutilla,inicio_temporada,05-01,MM-DD,,frutilla.md F7 F8,supuesto,Además cada cuartel necesita su fecha de plantación
+frutilla,inicio_temporada,05-01,MM-DD,,frutilla.md F7 F8,supuesto,Uso aprobado el 2026-12-29 como sugerencia editable. Además cada cuartel necesita su fecha de plantación
 frutilla,cosecha_inicio,10-01,MM-DD,"Maule, Albión",frutilla.md F7,alta,
 frutilla,cosecha_inicio,11-04,MM-DD,"La Araucanía, aire libre",frutilla.md F8,media,
 frutilla,cosecha_fin,04-30,MM-DD,"Maule, Albión",frutilla.md F7,alta,

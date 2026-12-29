@@ -147,7 +147,7 @@ class DailyChallenge:
         return photos
 
     def _identify_payload(self, photo: dict, rnd: random.Random):
-        codes = [r["code"] for r in self.db.list_bbch() if r["code"] not in ph.NO_SUGGEST]
+        codes = [r["code"] for r in self.db.list_bbch() if r["code"] not in ph.NO_SUGGEST | ph.NOT_OFFERED]
         truth = photo["bbch_code"]
         try:
             probs = self.classifier.probabilities(photo["path"])
@@ -175,7 +175,7 @@ class DailyChallenge:
         weights = []
         for r in self.db.list_bbch():
             c = r["code"]
-            if c in ph.NO_SUGGEST:
+            if c in ph.NO_SUGGEST | ph.NOT_OFFERED:
                 continue
             w = math.exp(-((ph.bbch_value(c) - expected) / 18.0) ** 2) / (1 + counts.get(c, 0)) + 0.02
             weights.append((c, w))

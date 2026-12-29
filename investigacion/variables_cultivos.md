@@ -33,6 +33,7 @@ Revisado el 2026-12-29. Las fuentes completas están al final de cada ficha.
 
 `inicio_temporada` solo sirve para agrupar informes y proponer un inicio.
 
+- Los inicios de la tabla se aprobaron el 2026-12-29 como sugerencia. Siguen siendo supuestos, no datos medidos.
 - La persona puede cambiarlo por cuartel.
 - Ningún registro se rechaza, esconde ni borra por quedar fuera.
 - Una cosecha no se debe partir en dos porque cambió la fecha.
@@ -63,10 +64,10 @@ hay que recalcularlos todos.
 
 **Arándano: ¿qué base usar?** Lo encontrado no alcanza para decidir con seguridad. Los 5 °C de la app no tienen respaldo.
 Tres trabajos en otras zonas dan de 7 a 8 °C, pero solo se leyeron en resumen, e INIA usó 10 °C en estudios del sur.
-Propuesta: 7 °C marcado como provisional, y compararlo con las fechas de floración propias.
+**Decidido el 2026-12-29:** usar 7 °C, marcado como provisional, y compararlo con las fechas de floración propias.
 
 **Cranberry: color y tope.** El tope se aplica a la máxima del día. No hay fecha de color para Chile; corrida desde
 Massachusetts, sería desde marzo. No conviene pronosticar el color con días grado.
 
 **Frambuesa: ¿sirve el 1 de abril?** No para las remontantes: su segunda cosecha llega a mediados de abril al aire libre
-y hasta mayo con cubierta, y quedaría partida entre dos temporadas. Propuesta: 1 de junio (supuesto).
+y hasta mayo con cubierta, y quedaría partida entre dos temporadas. **Decidido el 2026-12-29:** 1 de junio, como sugerencia.

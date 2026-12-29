@@ -372,6 +372,9 @@ EXPECTED_CRAN: list[tuple[int, int]] = [
 # Estados que se eligen a mano pero la app no sugiere: en cranberry, 93 (aborto) y 99 (pedúnculo
 # vacío) son conteos de frutos, no el estado de la cama (investigacion/cranberry.md).
 NO_SUGGEST_CRAN = frozenset({93, 99})
+# Estados que ya no se ofrecen al anotar ni se sugieren, por cultivo. Siguen en la escala: los
+# registros que los tienen conservan su código y su nombre, y sus referencias de la IA cuentan.
+NOT_OFFERED_BY_CROP: dict[str, frozenset] = {"frambuesa": frozenset({82, 83, 87})}
 
 # Hitos de los informes por cultivo: (código BBCH, nombre, nombre corto). Un cultivo sin lista
 # propia usa la de frambuesa. 891 = 89-1 «10 % de los frutos cosechados».
@@ -392,6 +395,7 @@ BBCH_SCALE = BBCH_RUBUS
 MACRO_STAGES = MACRO_STAGES_RUBUS
 MACRO_COLORS = MACRO_COLORS_RUBUS
 NO_SUGGEST: frozenset = frozenset()
+NOT_OFFERED: frozenset = NOT_OFFERED_BY_CROP["frambuesa"]
 
 
 def milestones(short: bool = False) -> list[tuple[int, str]]:
@@ -784,9 +788,11 @@ _RUBUS_FIXES = (set(BBCH_REMOVED), dict(BBCH_RENAMED))
 
 def set_crop(crop_id: str) -> None:
     """Escala, estadios, colores y calendario esperado del cultivo (crops.activate)."""
-    global BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected, BBCH_REMOVED, BBCH_RENAMED, NO_SUGGEST, _crop_id
+    global BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected, BBCH_REMOVED, BBCH_RENAMED, NO_SUGGEST, \
+        NOT_OFFERED, _crop_id
     _crop_id = crop_id
     NO_SUGGEST = NO_SUGGEST_CRAN if crop_id == "cranberry" else frozenset()
+    NOT_OFFERED = NOT_OFFERED_BY_CROP.get(crop_id, frozenset())
     if crop_id == "arandano":
         BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected = (
             BBCH_BLUE, MACRO_STAGES_BLUE, MACRO_COLORS_BLUE, EXPECTED_BLUE)

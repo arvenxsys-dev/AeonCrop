@@ -30,7 +30,8 @@ class Growth:
     tbase: float             # °C: bajo esta temperatura no suma días grado
     gdd_start: tuple         # (mes, día) desde el que se suman los días grado
     season_start: tuple      # (mes, día) sugerido de inicio: después de la última cosecha. Es una
-    #                          guía para agrupar por fecha en los informes; no limita lo que se anota
+    #                          guía para agrupar por fecha (temporada.py); no limita lo que se anota
+    tbase_provisional: bool = False      # base sin respaldo firme: se avisa donde se muestra
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,7 @@ CROPS: dict[str, Crop] = {
         "cultivos/arandano",
         (("Duke", "DUK"), ("Legacy", "LEG"), ("Brigitta", "BRI"), ("Emerald", "EME"),
          ("Ventura", "VEN")),
-        Growth(5.0, (9, 1), (4, 1)),          # la base aún no tiene respaldo en este cultivo
+        Growth(7.0, (9, 1), (6, 1), tbase_provisional=True),
         "PhenoBlue"),
     "cranberry": Crop(
         "cranberry", "Cranberry", "Cranberry", "Vaccinium macrocarpon", "cranberry",
@@ -70,7 +71,8 @@ CROPS: dict[str, Crop] = {
         (("Código 11", "C11"), ("Código 31", "C31"), ("Código 24", "C24"),
          ("Código 55", "C55"), ("Código 81", "C81"), ("Cascade Harvest", "CH"),
          ("Lagorai", "LAG"), ("Meeker", "MEE"), ("Regina", "REG"), ("Wakefield", "WAK")),
-        Growth(5.0, (9, 1), (4, 1)), "PhenoRubus"),
+        Growth(5.0, (9, 1), (6, 1)),          # la segunda cosecha llega a abril o mayo
+        "PhenoRubus"),
 }
 DEFAULT = "frambuesa"
 

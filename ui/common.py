@@ -474,7 +474,7 @@ def pick_dialog(title: str, items: list[tuple], dark: bool = False, subtitle: st
 
 def bbch_pick_items(db, callback, extra: list | None = None) -> list[tuple]:
     items = list(extra or [])
-    for r in db.list_bbch():
+    for r in db.offered_bbch():
         bg, _fg = theme.stage_colors(r["code"])
         items.append((f"BBCH {ph.code_str(r['code'])} · {r['label']}",
                       ph.MACRO_STAGES.get(ph.macro_of(r["code"]), ""),
@@ -511,7 +511,7 @@ def bbch_dialog(title: str, db, callback, extra: list | None = None, current: in
     from kivy.uix.scrollview import ScrollView
     from kivy.utils import escape_markup
     dialog = None
-    stages = db.list_bbch()
+    stages = db.offered_bbch(current)
     if min_code is not None:                   # primocaña: la escala parte en 30
         stages = [r for r in stages if r["code"] >= min_code]
     groups: dict[int, list] = {}

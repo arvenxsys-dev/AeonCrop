@@ -2817,6 +2817,11 @@ class Database:
         """Escala ordenada por su posición (los subestadios 89-1… van entre 89 y 91)."""
         return ph.bbch_sorted(self.ai_db.query("SELECT * FROM bbch_stages"))
 
+    def offered_bbch(self, current: int | None = None) -> list[dict]:
+        """Los estados que se ofrecen al anotar (sin ph.NOT_OFFERED). `current`: el que ya tiene el
+        registro, que se muestra siempre."""
+        return [r for r in self.list_bbch() if r["code"] not in ph.NOT_OFFERED or r["code"] == current]
+
     def bbch_names(self) -> dict[int, str]:
         return {r["code"]: r["label"] for r in self.list_bbch()}
 
