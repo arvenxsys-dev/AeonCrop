@@ -213,10 +213,23 @@ export function offset(geo, u, v) {
   u *= geo.k || 1;                       // largo real / largo del diseño (lo mide el GPS)
   return [u * s + v * side * c, u * c - v * side * s];
 }
-// Ajuste propio de una hilera a sus marcas GPS (= trial_design.warp): conserva las proporciones.
+// Ajuste propio de una hilera a sus marcas GPS (= trial_design.warp). 1) adj: marcas de inicio y
+// fin de la hilera, lineal (conserva las proporciones). 2) pw: marcas de inicio y fin de parcelas,
+// nodos [u, du, dv] por la u del diseño; entre nodos se interpola en línea recta, fuera de ellos 0.
 export function warp(geo, row, u, v) {
-  const a = (geo.adj || [])[row];
-  return a ? [a[0] + u * (1 + a[1]), v + a[2] + a[3] * u] : [u, v];
+  const u0 = u, a = (geo.adj || [])[row];
+  if (a) [u, v] = [a[0] + u * (1 + a[1]), v + a[2] + a[3] * u];
+  const k = (geo.pw || [])[row];
+  if (k && k.length) { const [du, dv] = pwAt(k, u0); u += du; v += dv; }
+  return [u, v];
+}
+function pwAt(knots, u) {                 // = trial_design._pw_at
+  if (!knots.length || u <= knots[0][0] || u >= knots[knots.length - 1][0]) return [0, 0];
+  for (let i = 0; i + 1 < knots.length; i++) {
+    const [u0, a0, b0] = knots[i], [u1, a1, b1] = knots[i + 1];
+    if (u0 <= u && u <= u1) { const f = u1 > u0 ? (u - u0) / (u1 - u0) : 0; return [a0 + (a1 - a0) * f, b0 + (b1 - b0) * f]; }
+  }
+  return [0, 0];
 }
 export function toLatLon(geo, u, v) {
   const [e, n] = offset(geo, u, v);
@@ -224,7 +237,8 @@ export function toLatLon(geo, u, v) {
 }
 function centered(fp, lat, lon, bearing, side) {
   const [u0, v0, u1, v1] = fp.extent;
-  const geo = { lat, lon, bearing, side, ...(fp.geo?.k ? { k: fp.geo.k } : {}), ...(fp.geo?.adj ? { adj: fp.geo.adj } : {}) };
+  const geo = { lat, lon, bearing, side, ...(fp.geo?.k ? { k: fp.geo.k } : {}), ...(fp.geo?.adj ? { adj: fp.geo.adj } : {}),
+    ...(fp.geo?.pw?.length ? { pw: fp.geo.pw } : {}) };       // los ajustes medidos con el GPS siguen al mover o girar
   const [e, n] = offset(geo, (u0 + u1) / 2, (v0 + v1) / 2);
   return { ...geo, lat: lat - n / M_LAT, lon: lon - e / (M_LAT * Math.cos(lat * Math.PI / 180)) };
 }
