@@ -1921,6 +1921,12 @@ class Database:
         cal = temporada.Calendar(self)
         return cal.start(season), cal.start(season + 1) - _dt.timedelta(days=1)
 
+    def first_week_of(self, season: int) -> dict:
+        """Semana con que se abre una temporada visible sin registros."""
+        if not temporada.Calendar(self).free:
+            return self.ensure_week(season, 1)
+        return self.week_for_date(self.season_window(season)[0])
+
     def set_season_mark(self, season: int, day: _dt.date | None) -> None:
         temporada.set_start(self, season, day)
 
