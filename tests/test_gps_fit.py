@@ -601,3 +601,13 @@ def test_marcas_tal_cual_con_los_mismos_resguardos():
     assert web["geo"]["pw"] == vieja["geo"]["pw"]
     G.set_full(d, False)
     assert G.FULL_KEY not in d["gps"] and not G.is_full(d)
+
+
+def test_avisos_con_coma_decimal():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    far = T.to_latlon(TRUTH, 44, 0)
+    lado = T.to_latlon(TRUTH, 26.6, 2 * d["row_gap"])
+    for k, p in (("0:p:B|0#0:b", far), ("0:p:C|0#0:a", lado)):
+        w = G.fit_rows(d, {k: {"key": k, "lat": p[0], "lon": p[1], "acc": .2}})["marks_warn"][0]["text"]
+        import re
+        assert re.search(r"\d,\d m", w) and not re.search(r"\d\.\d", w), w

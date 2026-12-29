@@ -541,7 +541,7 @@ def pieces(d: dict, geo: dict, ms: dict | None = None, info: list | None = None)
                 info.append(row_info)
             if abs(off) > gap / 2 + 2 * acc:
                 warns.append({"key": t["key"], "label": t["label"],
-                              "text": f"quedó a {abs(off):.1f} m de su hilera: ¿es de otra hilera? No se usó."})
+                              "text": f"quedó a {_m(abs(off))} m de su hilera: ¿es de otra hilera? No se usó."})
                 continue
             cand = sorted(knots + [[t["u"], (U - Ul) * f, (V - Vl) * f, acc]])
             bad = _bad_piece(lin, i, L, cand)
@@ -556,6 +556,11 @@ def pieces(d: dict, geo: dict, ms: dict | None = None, info: list | None = None)
     return (pw if any(pw) else []), warns
 
 
+def _m(v: float) -> str:
+    """Metros con un decimal y coma, como en el resto de la app: «9,1»."""
+    return f"{v:.1f}".replace(".", ",")
+
+
 def _bad_piece(lin: dict, row: int, L: float, knots: list) -> str:
     """Texto del problema si los nodos dejan un tramo dado vuelta o con un largo increíble."""
     k = lin.get("k", 1.0)
@@ -568,10 +573,10 @@ def _bad_piece(lin: dict, row: int, L: float, knots: list) -> str:
         noise = 2 * math.hypot(a0, a1)
         if real <= PIECE_MIN:
             return (f"queda {'antes' if real < 0 else 'encima'} de la marca anterior en la hilera "
-                    f"(el tramo de {design:.1f} m se daría vuelta).")
+                    f"(el tramo de {_m(design)} m se daría vuelta).")
         if not PIECE_RATIO[0] <= real / design <= PIECE_RATIO[1] and abs(real - design) > noise:
-            return (f"dejaría un tramo de {design:.1f} m en {real:.1f} m, más de lo que explica la "
-                    f"precisión del GPS (±{noise / 2:.1f} m).")
+            return (f"dejaría un tramo de {_m(design)} m en {_m(real)} m, más de lo que explica la "
+                    f"precisión del GPS (±{_m(noise / 2)} m).")
     return ""
 
 
