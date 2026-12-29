@@ -129,6 +129,51 @@ def test_hitos_de_cranberry(cran, tmp_path):
                 assert "Más de la mitad roja" in html and "89-1" not in html
 
 
+# ---------------------------------------------------------------- fechas propias del cultivo
+def _registro(db, day, code):
+    v = db.list_varieties()[0]["id"]
+    o = db.get_or_create_observation(v, db.week_for_date(day)["id"])
+    db.update_observation(o["id"], bbch_code=code)
+
+
+def test_la_cosecha_de_abril_a_junio_cuenta_en_su_temporada(cran, tmp_path):
+    db = Database(str(tmp_path / "c.sqlite3"))
+    for day, code in ((dt.date(2026, 5, 11), 89), (dt.date(2026, 12, 28), 65), (dt.date(2027, 3, 15), 85),
+                      (dt.date(2027, 6, 21), 89), (dt.date(2027, 12, 27), 65)):
+        _registro(db, day, code)
+    semanas = db.query("SELECT season, week_number, start_date FROM sampling_weeks ORDER BY id")
+    clima = [{"day": (dt.date(2026, 9, 1) + dt.timedelta(days=i)).isoformat(), "tmean": 12} for i in range(330)]
+    res = gd.analyze(db, 2026, clima)
+    cosecha = res["units"][0]["cells"][-1]
+    assert cosecha["code"] == 89 and cosecha["hit"]["day"] == dt.date(2027, 6, 21)
+    assert res["series"].last == dt.date(2027, 6, 30) and res["tbase"] == 5
+    assert cosecha["hit"]["gdd"] == pytest.approx(7 * 294)         # 1-sep a 21-jun, ambos incluidos
+    assert [p["day"] for p in gd.analyze(db, 2027, [])["units"][0]["points"]] == [dt.date(2027, 12, 27)]
+    assert sc.available_seasons(db, 2027) == [2026, 2025]
+    # solo lee: las semanas guardadas quedan como estaban
+    assert db.query("SELECT season, week_number, start_date FROM sampling_weeks ORDER BY id") == semanas
+
+
+@pytest.mark.parametrize("crop", ["frambuesa", "arandano"])
+def test_temporada_de_los_otros_no_cambia(crop):
+    crops.activate(crop)
+    d = dt.date(2024, 1, 1)
+    while d < dt.date(2029, 1, 1):
+        assert gd.season_for(d) == ph.season_of(d)
+        d += dt.timedelta(days=1)
+    assert gd.season_end(2026) == dt.date(2027, 3, 31) and gd.biofix(2026) == dt.date(2026, 9, 1)
+
+
+def test_cada_cultivo_usa_su_base_y_su_inicio(monkeypatch):
+    """Con valores de prueba: nada queda fijo en los de frambuesa."""
+    import dataclasses
+    otro = dataclasses.replace(crops.CROPS["arandano"], growth=crops.Growth(10.0, (10, 15), (6, 1)))
+    monkeypatch.setitem(crops.CROPS, "arandano", otro)
+    crops.activate("arandano")
+    s = gd.Series([{"day": "2026-10-14", "tmean": 30}, {"day": "2026-10-15", "tmean": 12}], 2026)
+    assert (s.total, s.tbase, gd.start_txt(), gd.season_end(2026)) == (2, 10, "15 de octubre", dt.date(2027, 5, 31))
+
+
 # ---------------------------------------------------------------- escala
 def test_escala_de_cranberry():
     por = {c: (n, d) for c, n, d, _k in ph.BBCH_CRAN}

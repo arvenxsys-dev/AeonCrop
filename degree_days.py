@@ -28,21 +28,40 @@ import unicodedata
 import zipfile
 from xml.etree import ElementTree as ET
 
+import crops
 import phenology as ph
 
-TBASE = 5.0
-BIOFIX = (9, 1)                      # 1 de septiembre
 SETTING_PREDIO = "trial_predio"      # código del predio del ensayo (viaja con la sync)
 RATE_DAYS = 7
 
 
 # ====================================================================== fechas y números
 def biofix(season: int) -> _dt.date:
-    return _dt.date(season, *BIOFIX)
+    """Desde cuándo se suman los días grado, según el cultivo activo (crops.Growth)."""
+    return _dt.date(season, *crops.current().growth.gdd_start)
 
 
 def season_end(season: int) -> _dt.date:
-    return ph.season_bounds(season)[1]
+    """Último día de la temporada del cultivo activo: la víspera del inicio sugerido siguiente."""
+    return _dt.date(season + 1, *crops.current().growth.season_start) - _dt.timedelta(days=1)
+
+
+def _season_monday(season: int) -> _dt.date:
+    d = _dt.date(season, *crops.current().growth.season_start)
+    return d - _dt.timedelta(days=d.weekday())
+
+
+def season_for(day: _dt.date) -> int:
+    """Temporada del cultivo activo a la que pertenece una fecha. Se decide por el lunes de su
+    semana, igual que phenology.season_of, pero con el inicio de cada cultivo."""
+    monday = day - _dt.timedelta(days=day.weekday())
+    return monday.year if monday >= _season_monday(monday.year) else monday.year - 1
+
+
+def start_txt() -> str:
+    """«1 de septiembre»."""
+    month, day = crops.current().growth.gdd_start
+    return f"{day} de {ph.MESES[month - 1]}"
 
 
 def _norm(text) -> str:
@@ -524,11 +543,11 @@ def tmean_of(row: dict) -> float | None:
 
 # ====================================================================== serie de días grado
 class Series:
-    """Días grado de una temporada: día a día desde el 1 de septiembre hasta el último día
+    """Días grado de una temporada: día a día desde el inicio del conteo hasta el último día
     con temperatura."""
 
-    def __init__(self, rows: list[dict], season: int, tbase: float = TBASE):
-        self.season, self.tbase = season, tbase
+    def __init__(self, rows: list[dict], season: int, tbase: float | None = None):
+        self.season, self.tbase = season, crops.current().growth.tbase if tbase is None else tbase
         self.start = biofix(season)
         end = season_end(season)
         known = {}
@@ -556,7 +575,7 @@ class Series:
                 else:
                     t = known[nxt] if nxt else known[prev]
                 filled = True
-            g = max(0.0, t - tbase)
+            g = max(0.0, t - self.tbase)
             acc += g
             self.days.append({"day": d, "tmean": t, "gdd": g, "acc": acc, "filled": filled})
         self._idx = {r["day"]: r for r in self.days}
@@ -599,12 +618,14 @@ def _obs_date(o: dict) -> _dt.date:
 
 
 def observations(db, season: int) -> list[dict]:
-    """Estados BBCH de la temporada con su fecha (fecha del registro o inicio de la semana)."""
+    """Estados BBCH de la temporada del cultivo, elegidos por FECHA (no por la temporada con que se
+    guardó la semana), con su fecha: la del registro o el inicio de la semana."""
     return db.query(
         "SELECT o.id AS obs_id, o.variety_id, o.bbch_code, o.observed_at, w.start_date FROM observations o "
         "JOIN sampling_weeks w ON w.id = o.week_id "
-        "WHERE w.season = ? AND o.bbch_code IS NOT NULL AND COALESCE(w.skipped, 0) = 0 "
-        "ORDER BY w.start_date", (season,))
+        "WHERE substr(w.start_date, 1, 10) >= ? AND substr(w.start_date, 1, 10) < ? "
+        "AND o.bbch_code IS NOT NULL AND COALESCE(w.skipped, 0) = 0 "
+        "ORDER BY w.start_date", (_season_monday(season).isoformat(), _season_monday(season + 1).isoformat()))
 
 
 def unit_points(obs: list[dict], series: Series, groups: dict[int, str]) -> dict[str, list[dict]]:
@@ -670,7 +691,7 @@ def groups_for(db) -> tuple[dict, str, str]:
 
 
 def analyze(db, season: int, weather_rows: list[dict], prev_weather_rows: list[dict] | None = None,
-            groups: dict[int, str] | None = None, tbase: float = TBASE,
+            groups: dict[int, str] | None = None, tbase: float | None = None,
             milestones=None) -> dict:
     """Todo el informe en datos (para HTML, PDF y la vista previa del teléfono). milestones:
     [(código, nombre)]; por defecto, los del cultivo activo (phenology.MILESTONES)."""
@@ -730,7 +751,7 @@ def analyze(db, season: int, weather_rows: list[dict], prev_weather_rows: list[d
             vs_prev = {"prev": prev_at, "delta": series.total - prev_at, "day": same}
     ref = sum(1 for r in weather_rows if r.get("source") == OPEN_METEO_SOURCE
               and series.start.isoformat() <= str(r["day"])[:10])
-    return {"ref_days": ref, "season": season, "tbase": tbase, "start": series.start, "series": series,
+    return {"ref_days": ref, "season": season, "tbase": series.tbase, "start": series.start, "series": series,
             "prev_series": prev_series, "units": units, "milestones": milestones,
             "rate": rate, "vs_prev": vs_prev, "has_prev": bool(prev_pts),
             "n_obs": sum(len(u["points"]) for u in units),
@@ -824,7 +845,7 @@ def svg_stages(units: list[dict], gmax: float, w: int = 860, h: int = 300) -> st
                    f'<title>{u["name"]} · BBCH {ph.code_str(p["code"])} · {fmt(p["gdd"], 0)} °C·día · '
                    f'{short_date(p["day"])}</title></circle>' for p in pts)
     out.append(f'<text x="{w / 2}" y="{h - 6}" class="lbl" text-anchor="middle">Días grado acumulados '
-               f'desde el 1 de septiembre (°C·día)</text>')
+               f'desde el {start_txt()} (°C·día)</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -838,7 +859,7 @@ def display(res: dict) -> dict:
     if s.days:
         kpis = [(fmt(s.total, 0), "°C·día", f"acumulados al {short_date(s.last)}"),
                 (fmt(res["rate"]), "°C·día/día", f"ritmo de los últimos {RATE_DAYS} días"),
-                (fmt(s.mean_temp()), "°C", "temperatura media desde el 1/9"),
+                (fmt(s.mean_temp()), "°C", f"temperatura media desde el {short_date(s.start)}"),
                 (str(s.zero_days()), "días", f"sin acumular (T media ≤ {fmt(res['tbase'])} °C)")]
         if res["vs_prev"]:
             d = res["vs_prev"]["delta"]

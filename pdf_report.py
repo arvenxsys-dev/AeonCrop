@@ -14,6 +14,7 @@ import json
 import math
 
 import crops
+import degree_days as gd
 import phenology as ph
 from pdfdoc import PAGE_H, PAGE_W, PDFDoc
 
@@ -1229,7 +1230,7 @@ def _gdd_stage_chart(r: Report, ctx: dict, h: float = 210):
     step = 100 if gmax <= 1000 else 200
     for g in range(0, gmax + 1, step):
         r.text(X(g), y0 + hh + 10, str(g), 6.5, False, MUTED, "center")
-    r.text(x0 + w / 2, y0 + hh + 21, "Días grado acumulados desde el 1 de septiembre (°C·día)", 7, False, INK2, "center")
+    r.text(x0 + w / 2, y0 + hh + 21, f"Días grado acumulados desde el {gd.start_txt()} (°C·día)", 7, False, INK2, "center")
     for i, u in enumerate(units):
         col = gd.PALETTE[i % len(gd.PALETTE)]
         pts = [(X(p["gdd"]), Y(p["value"])) for p in u["points"] if p["gdd"] is not None]
@@ -1414,7 +1415,7 @@ def season_compare(ctx: dict, names: dict, num=None) -> Report:
     if d["ahead_txt"]:
         r.para(d["ahead_txt"], 9.5, BERRY, True)
     r.h2(f"1 · Calor acumulado: {d['cur_name']} vs {d['base_name']}",
-         "°C·día acumulados desde el 1 de septiembre de cada temporada. El punto es hoy.")
+         f"°C·día acumulados desde el {gd.start_txt()} de cada temporada. El punto es hoy.")
     r.keep(lambda: _cmp_thermal_chart(r, ctx))
     if d["months"]:
         r.table(["Mes", f"T media {d['cur_name']}", f"T media {d['base_name']}", f"°C·día {d['cur_name']}",

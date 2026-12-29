@@ -24,6 +24,16 @@ DRIVE_TOP_OLD = "App Fenología"  # nombre anterior (se renombra la primera vez)
 
 
 @dataclass(frozen=True)
+class Growth:
+    """Variables propias de cada cultivo (fuentes en investigacion/<cultivo>.md). Sin valores por
+    defecto a propósito: un cultivo nuevo trae las suyas, no hereda las de frambuesa."""
+    tbase: float             # °C: bajo esta temperatura no suma días grado
+    gdd_start: tuple         # (mes, día) desde el que se suman los días grado
+    season_start: tuple      # (mes, día) sugerido de inicio: después de la última cosecha. Es una
+    #                          guía para agrupar por fecha en los informes; no limita lo que se anota
+
+
+@dataclass(frozen=True)
 class Crop:
     id: str                  # clave interna (carpeta de datos, ajustes)
     name: str                # «Arándano»
@@ -32,6 +42,7 @@ class Crop:
     fruit: str               # «arándano» (en textos)
     subdir: str | None       # carpeta de datos dentro de la raíz (None = la raíz misma)
     varieties: tuple         # variedades iniciales (nombre, código)
+    growth: Growth           # temperatura base, inicio de los días grado y de la temporada
     old_app: str = ""        # nombre anterior (su carpeta de Drive se renombra la primera vez)
 
     @property
@@ -44,17 +55,22 @@ CROPS: dict[str, Crop] = {
         "arandano", "Arándano", "Arándano", "Vaccinium corymbosum", "arándano",
         "cultivos/arandano",
         (("Duke", "DUK"), ("Legacy", "LEG"), ("Brigitta", "BRI"), ("Emerald", "EME"),
-         ("Ventura", "VEN")), "PhenoBlue"),
+         ("Ventura", "VEN")),
+        Growth(5.0, (9, 1), (4, 1)),          # la base aún no tiene respaldo en este cultivo
+        "PhenoBlue"),
     "cranberry": Crop(
         "cranberry", "Cranberry", "Cranberry", "Vaccinium macrocarpon", "cranberry",
         "cultivos/cranberry",
         (("Stevens", "STE"), ("Ben Lear", "BL"), ("Pilgrim", "PIL"), ("HyRed", "HYR"),
-         ("Mullica Queen", "MQ")), "PhenoCran"),
+         ("Mullica Queen", "MQ")),
+        Growth(5.0, (9, 1), (7, 1)),          # cosecha de marzo a fines de junio
+        "PhenoCran"),
     "frambuesa": Crop(
         "frambuesa", "Frambuesa", "Frambuesa", "Rubus idaeus", "frambuesa", None,
         (("Código 11", "C11"), ("Código 31", "C31"), ("Código 24", "C24"),
          ("Código 55", "C55"), ("Código 81", "C81"), ("Cascade Harvest", "CH"),
-         ("Lagorai", "LAG"), ("Meeker", "MEE"), ("Regina", "REG"), ("Wakefield", "WAK")), "PhenoRubus"),
+         ("Lagorai", "LAG"), ("Meeker", "MEE"), ("Regina", "REG"), ("Wakefield", "WAK")),
+        Growth(5.0, (9, 1), (4, 1)), "PhenoRubus"),
 }
 DEFAULT = "frambuesa"
 

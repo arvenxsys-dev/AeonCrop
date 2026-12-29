@@ -1205,7 +1205,7 @@ class ReportGenerator:
             subtitle=f"{ph.season_title(season)} · temperaturas "
                      f"{'Open-Meteo (estimación) de la zona de' if res['ref_days'] else 'propias de'} "
                      f"{predio or 'el predio'} · "
-                     f"T base {gd.fmt(res['tbase'])} °C desde el 1 de septiembre")
+                     f"T base {gd.fmt(res['tbase'])} °C desde el {gd.start_txt()}")
 
     # ------------------------------------- 7. comparación entre temporadas
     def season_compare(self, season: int, weather: dict, refs: list[int], predio: str = "",
@@ -1230,9 +1230,9 @@ class ReportGenerator:
             "season_compare.html", f"comparacion_{season}", "comparacion", title, images, package,
             d=d, res=res, predio=predio or "el predio", unit_title=unit_title, pairs=pairs,
             svg_thermal=sc.svg_thermal(res), source=src, tbase_txt=gd.fmt(res["tbase"]),
-            days_t=sc.DAYS_T, gdd_t=sc.GDD_T,
+            days_t=sc.DAYS_T, gdd_t=sc.GDD_T, gdd_start=gd.start_txt(),
             subtitle=f"{d['cur_name']} vs {d['base_name']} · T base {gd.fmt(res['tbase'])} °C desde el "
-                     f"1 de septiembre · temperaturas: {src} · {predio or 'el predio'}")
+                     f"{gd.start_txt()} · temperaturas: {src} · {predio or 'el predio'}")
 
     def _compare_photos(self, res: dict, images, per_unit: int = 3) -> list[dict]:
         """Fotos del mismo estado en las dos temporadas (detalle; si no hay, general)."""

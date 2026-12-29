@@ -33,9 +33,10 @@ def season_label(season: int) -> str:
 
 def available_seasons(db, season: int, limit: int = 5) -> list[int]:
     """Temporadas anteriores con estados BBCH en este ensayo (la más reciente primero)."""
-    rows = db.query("SELECT DISTINCT w.season FROM observations o JOIN sampling_weeks w ON w.id = o.week_id "
-                    "WHERE o.bbch_code IS NOT NULL AND w.season < ? ORDER BY w.season DESC", (season,))
-    return [r["season"] for r in rows][:limit]
+    rows = db.query("SELECT DISTINCT w.start_date FROM observations o JOIN sampling_weeks w ON w.id = o.week_id "
+                    "WHERE o.bbch_code IS NOT NULL")
+    found = {gd.season_for(_dt.date.fromisoformat(r["start_date"][:10])) for r in rows}
+    return sorted((s for s in found if s < season), reverse=True)[:limit]
 
 
 def _offset(day: _dt.date, season: int) -> int:
@@ -113,7 +114,7 @@ def monthly(cur: gd.Series, refs: dict[int, gd.Series]) -> list[dict]:
 
 # ====================================================================== hitos por variedad
 def compare(db, season: int, weather: dict[int, list[dict]], refs: list[int], groups: dict[int, str] | None = None,
-            tbase: float = gd.TBASE, milestones=None) -> dict:
+            tbase: float | None = None, milestones=None) -> dict:
     """weather: {temporada: filas de temperatura}; refs: temporadas de referencia. milestones:
     por defecto, los del cultivo activo (phenology.MILESTONES)."""
     milestones = milestones or ph.milestones()
@@ -168,7 +169,7 @@ def compare(db, season: int, weather: dict[int, list[dict]], refs: list[int], gr
                       "points": {s: pts[s].get(name, []) for s in series}})
     return {"season": season, "refs": list(refs), "series": series, "thermal": thermal(cur, {r: series[r] for r in refs}),
             "monthly": monthly(cur, {r: series[r] for r in refs}), "units": units, "milestones": milestones,
-            "tbase": tbase, "rate": rate,
+            "tbase": cur.tbase, "rate": rate,
             "ref_days": sum(1 for s in series for r in (weather.get(s) or [])
                             if r.get("source") == gd.OPEN_METEO_SOURCE)}
 
