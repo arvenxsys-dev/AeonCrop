@@ -18,7 +18,6 @@ from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.label import MDLabel
 
 import degree_days as gd
-import phenology as ph
 from ui import theme
 from ui.theme import c
 from ui.common import app, confirm, form_dialog, pick_dialog
@@ -116,9 +115,11 @@ def rows_for(p: dict, start: _dt.date | None, end: _dt.date | None) -> list[dict
 
 
 def season_rows(p: dict, season: int) -> tuple[list[dict], list[dict]]:
-    """(esta temporada, la anterior) desde el 1 de septiembre."""
-    return (rows_for(p, gd.biofix(season), gd.season_end(season)),
-            rows_for(p, gd.biofix(season - 1), gd.season_end(season - 1)))
+    """(esta temporada, la anterior) desde que se suman los días grado, hasta el término de cada
+    una en el ensayo o predio abierto (su marcador se puede mover)."""
+    db = app().db
+    return (rows_for(p, gd.biofix(season), gd.season_end(season, db)),
+            rows_for(p, gd.biofix(season - 1), gd.season_end(season - 1, db)))
 
 
 _om_back = {"n": 1}            # temporadas hacia atrás que necesita Open-Meteo (comparación)
@@ -220,7 +221,7 @@ def open_weather(on_change=None):
     db = _db_of(p)
     season = a.season
     mode = mode_of(p)
-    start, end = gd.biofix(season), gd.season_end(season)
+    start, end = gd.biofix(season), gd.season_end(season, a.db)
     rows = rows_for(p, gd.biofix(season - 1), end)
     cur = [r for r in rows if r["day"] >= start.isoformat()]
     series = gd.Series(cur, season)
@@ -247,14 +248,14 @@ def open_weather(on_change=None):
             items.append((title, sub, lambda r=r: edit_day(db, r, changed), None, lambda r=r: delete(r)))
     prev_n = len(rows) - len(cur)
     name = gd.MODES[mode][0]
-    info = (f"Fuente: {name} · {p['name']}\nDesde el 1/9: {len(cur)} días"
+    info = (f"Fuente: {name} · {p['name']}\nDesde el {gd.start_txt()}: {len(cur)} días"
             + (f", {gd.fmt(series.total, 0)} °C·día al {gd.short_date(series.last)}" if series.days else "")
             + (f" · temporada anterior: {prev_n} días" if prev_n else ""))
     if mode == gd.MODE_OM:
         ll = predio_coords(p, db)
         info += (f"\nEstimación de la zona ({ll[0]:.3f}, {ll[1]:.3f}); se actualiza sola." if ll else
                  "\nEl predio no tiene plano ni GPS: no se puede descargar.")
-    elif series.days and series.last < _dt.date.today() - _dt.timedelta(days=1) and season == ph.season_of(_dt.date.today()):
+    elif series.days and series.last < _dt.date.today() - _dt.timedelta(days=1) and season == a.db.season_for(_dt.date.today()):
         info += f"\nFaltan días desde el {gd.short_date(series.last + _dt.timedelta(days=1))}."
     switch = ("swap-horizontal", f"Cambiar fuente (ahora: {name})", lambda: pick_mode(p, on_done=changed))
     if mode == gd.MODE_OM:
@@ -390,7 +391,7 @@ def generate(package: str = "pdf", on_done=None):
     om = mode_of(p) == gd.MODE_OM
     if not om and not season_rows(p, season)[0]:
         confirm("Faltan temperaturas",
-                f"No hay datos propios de {p['name']} desde el 1 de septiembre. Cárguelos o use Open-Meteo.",
+                f"No hay datos propios de {p['name']} desde el {gd.start_txt()}. Cárguelos o use Open-Meteo.",
                 [("Temperaturas", lambda: open_weather())])
         return
     r = a.configured_reports()
@@ -403,7 +404,7 @@ def generate(package: str = "pdf", on_done=None):
                 print("open-meteo:", exc)
         weather, prev = season_rows(p, season)
         if not weather:
-            raise ValueError("Sin temperaturas desde el 1 de septiembre (Open-Meteo necesita internet "
+            raise ValueError(f"Sin temperaturas desde el {gd.start_txt()} (Open-Meteo necesita internet "
                              "la primera vez).")
         return r.degree_days(season, weather, prev, predio=p["name"], package=package)
     if package == "preview":
@@ -495,9 +496,9 @@ def generate_compare(package: str = "pdf", on_done=None):
                 om_update_sync(p)
             except Exception as exc:  # noqa: BLE001
                 print("open-meteo:", exc)
-        weather = {s: rows_for(p, gd.biofix(s), gd.season_end(s)) for s in [season] + refs}
+        weather = {s: rows_for(p, gd.biofix(s), gd.season_end(s, a.db)) for s in [season] + refs}
         if not weather[season]:
-            raise ValueError("Sin temperaturas desde el 1 de septiembre (Open-Meteo necesita internet "
+            raise ValueError(f"Sin temperaturas desde el {gd.start_txt()} (Open-Meteo necesita internet "
                              "la primera vez).")
         return r.season_compare(season, weather, refs, predio=p["name"], package=package)
     if package == "preview":
