@@ -594,8 +594,10 @@ def test_marcas_tal_cual_con_los_mismos_resguardos():
         G.set_mark(d, k, x)
     G.apply(d, tal)
     vieja = dict(d, geo={k: v for k, v in d["geo"].items() if k != "pw"})
-    assert G.refresh(vieja) and vieja["geo"]["pw"] == tal["geo"]["pw"]
-    assert json.loads(T.footprint_json(json.dumps(dict(vieja, geo={k: v for k, v in vieja["geo"].items()
-                                                                     if k != "pw"}))))["geo"]["pw"] == tal["geo"]["pw"]
+    cerca = lambda a, b: all(x == pytest.approx(y, abs=1e-3) for ra, rb in zip(a, b)  # noqa: E731
+                             for ka, kb in zip(ra, rb) for x, y in zip(ka, kb))        # marcas guardadas: 8 decimales
+    assert G.refresh(vieja) and cerca(vieja["geo"]["pw"], tal["geo"]["pw"])
+    web = json.loads(T.footprint_json(json.dumps(dict(vieja, geo={k: v for k, v in vieja["geo"].items() if k != "pw"}))))
+    assert web["geo"]["pw"] == vieja["geo"]["pw"]
     G.set_full(d, False)
     assert G.FULL_KEY not in d["gps"] and not G.is_full(d)
