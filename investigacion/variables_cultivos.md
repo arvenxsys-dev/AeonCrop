@@ -1,27 +1,32 @@
-# Parámetros por cultivo
+# Variables por cultivo
 
-[`parametros.csv`](parametros.csv) junta los valores de las trece fichas para programarlos sin interpretar textos.
+[`variables_cultivos.csv`](variables_cultivos.csv) junta los valores de las trece fichas para programarlos sin interpretar textos.
 Revisado el 2026-12-29. Las fuentes completas están al final de cada ficha.
 
 ## Cómo leer la tabla
 
 | Columna | Qué trae |
 |---|---|
-| `cultivo` | Clave de la app |
-| `variable` | Nombre del dato |
-| `valor`, `valor_max` | El valor. Si es un rango, `valor` es el mínimo y `valor_max` el máximo |
+| `cultivo` | Clave de la app, igual que en `crops.py` |
+| `variable` | Nombre del dato. Un rango va en dos filas: `…_min` y `…_max` |
+| `valor` | Un solo valor, con punto decimal |
 | `unidad` | Las fechas van como `MM-DD` (mes y día), sin año |
 | `condicion` | Variedad, zona, destino o seguimiento al que se aplica. Vacía: vale para todo el cultivo |
 | `fuente` | Ficha y número de fuente. «app» es un valor que ya tenía la app |
-| `confianza` | alta, media, baja o supuesto |
-| `usar` | **si**: se puede programar. **confirmar**: valor provisional, mostrarlo como tal. **no**: no usar |
+| `confianza` | alta, media, baja, supuesto o falta |
 | `nota` | Lo que hay que saber antes de usarlo |
 
-- **`falta`** significa que no hay respaldo. No reemplazarlo por el valor de frambuesa: se oculta el cálculo o se pide el
+- Con confianza **baja** o **supuesto**, el valor es provisional: mostrarlo como sugerencia que se puede cambiar.
+- Si la nota dice «Confirmar antes de usar» o «No usar en cálculos», vale aunque la confianza sea alta.
+- Un valor vacío con confianza **falta** no tiene respaldo. No reemplazarlo por el valor de frambuesa: se oculta el cálculo o se pide el
   dato a la persona.
 - **`no_aplica`** significa que ese dato no tiene sentido en el cultivo.
 - Puede haber varias filas de una misma variable. Elegir la de la variedad o zona del cuartel.
 - `calendario_65`, `dias_grado_a_65` y `dias_a_65` son la fecha, los días grado y los días hasta el código 65.
+- `hito_01`, `hito_02`… son los hitos de los informes, en orden: el código va en `valor` y el nombre en `nota`.
+- `medicion` es lo que se mide en cada cultivo: el nombre va en `valor` y el momento en `condicion`.
+- `hallazgo_rapido` es una lista propuesta para los botones de hallazgos; el orden y la selección son supuestos.
+- `intervalo_cosecha` y los umbrales de cambio entre temporadas faltan en todos: no hay base para variarlos.
 - En trigo, `dias_grado_etapa_50` se refiere a la etapa 50 a 59 completa, no a un código exacto.
 
 ## Temporada: una sugerencia, no un límite
@@ -38,10 +43,12 @@ Revisado el 2026-12-29. Las fuentes completas están al final de cada ficha.
 
 `inicio_dias_grado` puede ser:
 
-- `fecha:09-01`: se cuenta desde ese día.
-- `evento:51`: desde que el cuartel llega a ese código. Si no está registrado, no se calcula.
-- `evento:siembra`, `evento:plantacion`, `evento:trasplante`: desde esa fecha del cuartel.
-- `evento:yema_hinchada` (nogal): su escala no tiene un código para ese estado; se pide la fecha.
+- Una fecha, como `09-01`: se cuenta desde ese día.
+- `yema_hinchada`: desde que el cuartel llega a ese estado. Su código está en `inicio_dias_grado_codigo`; la escala del
+  nogal no lo tiene y hay que pedir la fecha.
+- `siembra`, `plantacion`, `trasplante`: desde esa fecha del cuartel.
+
+Si la fecha no está registrada, no se calcula.
 
 `metodo_dias_grado` puede ser:
 
