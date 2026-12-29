@@ -1,0 +1,601 @@
+cultivo,variable,valor,valor_max,unidad,condicion,fuente,confianza,usar,nota
+frambuesa,seguimientos,cana_dos_anios,,,todas,frambuesa.md F8,alta,si,Una cosecha: basta este seguimiento para flor y fruto
+frambuesa,seguimientos,cana_del_anio,,,remontantes,frambuesa.md F2 F8,alta,si,"En remontantes tiene su propia flor, cosecha y días grado"
+frambuesa,temp_base,5,,°C,,frambuesa.md F1,media,si,No cambiar
+frambuesa,temp_tope,ninguno,,,,frambuesa.md F1,media,si,El estudio citado no usó tope
+frambuesa,metodo_dias_grado,media_menos_base,,,,app,supuesto,si,El de hoy; no cambiar
+frambuesa,inicio_dias_grado,fecha:09-01,,,,frambuesa.md F2,alta,si,Coincide con la brotación en Vilcún
+frambuesa,inicio_temporada,06-01,,MM-DD,,frambuesa.md F2 F4,supuesto,confirmar,"El 1 de abril parte en dos la segunda cosecha, que llega a mediados de abril o mayo"
+frambuesa,cosecha_inicio,12-01,12-21,MM-DD,caña de dos años,frambuesa.md F2 F3,alta,si,Primera a tercera semana de diciembre
+frambuesa,cosecha_fin,01-25,01-31,MM-DD,caña de dos años,frambuesa.md F2 F4,alta,si,Última semana de enero
+frambuesa,cosecha_inicio,02-01,03-07,MM-DD,"caña del año, remontantes",frambuesa.md F2 F3 F4,alta,si,Según la zona
+frambuesa,cosecha_fin,04-15,,MM-DD,"caña del año, al aire libre",frambuesa.md F2 F4,alta,si,La corta la lluvia
+frambuesa,cosecha_fin,05-12,,MM-DD,"caña del año, con cubierta",frambuesa.md F3,baja,confirmar,Un ensayo; fecha de la última fruta mencionada
+frambuesa,codigo_cosecha,89,,código,,frambuesa.md F8,alta,si,89 empieza la cosecha; 891 a 899 miden su avance
+frambuesa,hito,07,,código,cada tipo de caña,frambuesa.md F8,alta,si,Brotación
+frambuesa,hito,51,,código,cada tipo de caña,frambuesa.md F8,alta,si,Botón visible
+frambuesa,hito,61,,código,cada tipo de caña,frambuesa.md F8,alta,si,Inicio de flor
+frambuesa,hito,65,,código,cada tipo de caña,frambuesa.md F8,alta,si,Plena flor
+frambuesa,hito,71,,código,cada tipo de caña,frambuesa.md F8,alta,si,Cuaja
+frambuesa,hito,81,,código,cada tipo de caña,frambuesa.md F8,alta,si,Inicio de color
+frambuesa,hito,891,,código,cada tipo de caña,frambuesa.md F8,alta,si,10 % cosechado
+frambuesa,hito,895,,código,cada tipo de caña,frambuesa.md F8,alta,si,Mitad cosechada
+frambuesa,hito,899,,código,cada tipo de caña,frambuesa.md F8,alta,si,Fin de cosecha
+frambuesa,calendario_07,08-25,09-07,MM-DD,caña de dos años; 95 en la caña del año,frambuesa.md F2,alta,si,
+frambuesa,calendario_61,10-28,11-07,MM-DD,caña de dos años; 95 en la caña del año,frambuesa.md F2,alta,si,
+frambuesa,calendario_69,11-08,11-21,MM-DD,caña de dos años; 95 en la caña del año,frambuesa.md F2,alta,si,
+frambuesa,calendario_95,03-15,05-15,MM-DD,caña de dos años; 95 en la caña del año,frambuesa.md F2,alta,si,
+frambuesa,calendario_65,11-09,,MM-DD,caña de dos años,app; frambuesa.md F2,media,si,Cae entre inicio y fin de flor medidos
+frambuesa,calendario_81,12-07,,MM-DD,caña de dos años,frambuesa.md F2 F3 F4,supuesto,confirmar,
+frambuesa,calendario_89,12-14,,MM-DD,caña de dos años,frambuesa.md F2 F3 F4,supuesto,confirmar,
+frambuesa,calendario_891,12-18,,MM-DD,caña de dos años,frambuesa.md F2 F3 F4,supuesto,confirmar,
+frambuesa,calendario_895,01-02,,MM-DD,caña de dos años,frambuesa.md F2 F3 F4,supuesto,confirmar,
+frambuesa,calendario_899,01-25,,MM-DD,caña de dos años,frambuesa.md F2 F3 F4,supuesto,confirmar,
+frambuesa,calendario_61,01-15,01-21,MM-DD,"caña del año, remontantes, Vilcún",frambuesa.md F2,alta,si,
+frambuesa,calendario_69,03-15,03-21,MM-DD,"caña del año, remontantes, Vilcún",frambuesa.md F2,alta,si,
+frambuesa,peso_fruto,2.2,2.8,g,Meeker,frambuesa.md F5 F13,media,si,
+frambuesa,peso_fruto,3.7,4.0,g,Cascade Harvest,frambuesa.md F13,media,si,
+frambuesa,peso_fruto,4.0,,g,Wakefield,frambuesa.md F14,baja,confirmar,
+frambuesa,peso_fruto,5.7,6.8,g,Lagorai,frambuesa.md F15,baja,confirmar,
+frambuesa,peso_fruto,2.0,2.4,g,Heritage,frambuesa.md F2 F4 F5,alta,si,
+frambuesa,peso_fruto,falta,,g,Regina,,,no,Sin ninguna fuente pública
+frambuesa,peso_fruto,3.4,,g,"Santa Clara, primera cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,3.8,,g,"Santa Catalina, primera cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,3.6,,g,"Santa Teresa, primera cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,4.0,,g,"Santa Guillermina, primera cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,4.6,,g,"Santa Isabel, primera cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,4.6,,g,"Santa Eduvina, primera cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,4.5,,g,"Santa Clara, segunda cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,4.5,,g,"Santa Catalina, segunda cosecha",frambuesa.md F3,alta,si,
+frambuesa,peso_fruto,5.5,,g,"Santa Teresa, segunda cosecha",frambuesa.md F3,alta,si,
+frambuesa,cuaja,falta,,%,,,,no,El 80 % de la app no tiene fuente; mostrarlo como supuesto y pedir el propio
+frambuesa,rendimiento_por,metro_de_hilera,,,,frambuesa.md F5 F7,alta,si,cañas por metro × laterales × frutos por lateral × peso
+frambuesa,helada_aviso,0,,°C,60 a 71,frambuesa.md F12,supuesto,confirmar,
+frambuesa,helada_aviso,-1,,°C,07 a 59,frambuesa.md F7,supuesto,confirmar,
+arandano,seguimientos,unico,,,,arandano.md F10,media,si,Flor y fruto se ven a la vez: conviene anotar porcentajes
+arandano,temp_base,7,8,°C,,arandano.md F11,baja,confirmar,"Tres trabajos en otras zonas dan 7 a 8 °C, todos leídos solo en resumen. Provisional"
+arandano,temp_tope,falta,,°C,,,,no,
+arandano,metodo_dias_grado,media_menos_base,,,,app,supuesto,si,El de hoy
+arandano,inicio_dias_grado,fecha:09-01,,,,app,supuesto,confirmar,No se encontró respaldo; mantener
+arandano,inicio_temporada,06-01,,MM-DD,,arandano.md F2,supuesto,confirmar,"La cosecha termina en marzo: el 1 de abril no la parte, pero sí deja el otoño (91 a 97) en la temporada siguiente"
+arandano,cosecha_inicio,11-01,,MM-DD,"Chile, zonas tempranas",arandano.md F2,alta,si,
+arandano,cosecha_inicio,12-25,01-05,MM-DD,"zona sur, tempranas",arandano.md F2,media,si,
+arandano,cosecha_inicio,01-10,,MM-DD,"Brigitta, sur, 2013",arandano.md F2,media,si,
+arandano,cosecha_fin,02-15,,MM-DD,"Brigitta, sur, 2013",arandano.md F2,media,si,
+arandano,cosecha_fin,02-25,03-31,MM-DD,"zona sur, tardías",arandano.md F2,media,si,
+arandano,codigo_cosecha,891,,código,,arandano.md F10,alta,si,"En arándano 891 es la primera cosecha, no el 10 %"
+arandano,hito,51,,código,,arandano.md F10,alta,si,Hinchazón de yemas florales
+arandano,hito,61,,código,,arandano.md F10,alta,si,Inicio de flor
+arandano,hito,65,,código,,arandano.md F10,alta,si,Plena flor
+arandano,hito,71,,código,,arandano.md F10,alta,si,Cuaja
+arandano,hito,81,,código,,arandano.md F10,alta,si,Inicio de color
+arandano,hito,891,,código,,arandano.md F10,alta,si,Primera cosecha
+arandano,calendario_65,10-01,10-31,MM-DD,"Vilcún y sur, 2012",arandano.md F2,media,si,Floración durante octubre
+arandano,calendario_71,11-01,11-22,MM-DD,"sur, 2012",arandano.md F2,baja,confirmar,Entre inicio de crecimiento del fruto y llenado
+arandano,peso_fruto,1.7,,g,Duke,arandano.md F1,alta,si,
+arandano,peso_fruto,2.0,,g,Legacy,arandano.md F1,alta,si,
+arandano,peso_fruto,1.8,,g,Brigitta,arandano.md F1,alta,si,
+arandano,peso_fruto,1.5,,g,Elliott,arandano.md F1,alta,si,
+arandano,peso_fruto,2.2,,g,Emerald,arandano.md F15,baja,confirmar,
+arandano,peso_fruto,2.0,,g,Ventura,arandano.md F8,media,si,
+arandano,cuaja,60,62,%,,arandano.md resumen,baja,confirmar,Solo visto en resumen; falta por variedad
+arandano,rendimiento_por,planta,,,,arandano.md F1,alta,si,"yemas florales por planta × 6 frutos × peso × 0,8"
+arandano,helada_aviso,0,,°C,65 a 71,arandano.md F2 F5,supuesto,confirmar,
+cranberry,seguimientos,unico,,,,cranberry.md F6,media,si,"Anotar porcentajes: hay botones, flores y frutos a la vez"
+cranberry,temp_base,5,,°C,,cranberry.md F10,media,si,"Massachusetts usa 4,4 y 6,7; Washington, 7,2. No cambiar"
+cranberry,temp_tope,29.4,,°C,,cranberry.md F11 F19,media,si,"Se aplica a la MÁXIMA del día, no a la media"
+cranberry,metodo_dias_grado,recortar_extremos,,,,cranberry.md F19,alta,confirmar,"Si la máxima pasa el tope, se usa el tope; si la mínima baja de la base, se usa la base; luego promedio menos base"
+cranberry,inicio_dias_grado,fecha:09-01,,,,cranberry.md F11,media,si,"1 de marzo en Wisconsin, corrido seis meses"
+cranberry,inicio_temporada,07-01,,MM-DD,,dato de la persona usuaria,supuesto,confirmar,La cosecha termina los últimos días de junio
+cranberry,cosecha_inicio,03-15,,MM-DD,,cranberry.md F3; dato de la persona usuaria,alta,si,Desde marzo; en años secos se atrasa a abril
+cranberry,cosecha_fin,06-30,,MM-DD,,dato de la persona usuaria,alta,si,Últimos días de junio
+cranberry,codigo_cosecha,89,,código,,cranberry.md F13,media,si,No existe 891 en este cultivo
+cranberry,hito,00,,código,,cranberry.md F6,media,si,Latencia
+cranberry,hito,09,,código,,cranberry.md F6,media,si,Repollo
+cranberry,hito,55,,código,,cranberry.md F6,media,si,Gancho
+cranberry,hito,61,,código,,cranberry.md F6,media,si,Primera flor
+cranberry,hito,65,,código,,cranberry.md F6,media,si,Plena flor
+cranberry,hito,71,,código,,cranberry.md F6,media,si,Cabeza de alfiler
+cranberry,hito,81,,código,,cranberry.md F6,media,si,Inicio de color
+cranberry,hito,89,,código,,cranberry.md F6,media,si,Cosecha
+cranberry,calendario_65,12-28,,MM-DD,,app; cranberry.md F8 F9,baja,confirmar,Calza con Massachusetts corrido seis meses
+cranberry,calendario_71,12-28,01-14,MM-DD,,cranberry.md F8 F9,baja,confirmar,Massachusetts corrido seis meses; la app usa 25 de enero
+cranberry,calendario_81,03-01,03-15,MM-DD,Ben Lear antes que Stevens,cranberry.md F20,baja,confirmar,El color rojo se forma en septiembre en Massachusetts; la app usa 22 de marzo
+cranberry,calendario_89,04-01,04-15,MM-DD,"Stevens, color completo",cranberry.md F20,baja,confirmar,Primera mitad de octubre en Massachusetts. La cosecha puede partir antes o seguir después
+cranberry,dias_plena_flor_a_madurez,80,,días,,cranberry.md F20,media,si,Aproximado
+cranberry,dias_grado_a_71,833,,°C·día,"base 4,4 °C",cranberry.md F20,baja,no,1.500 en °F; la fuente no dice desde qué fecha. No mezclar con base 5
+cranberry,peso_fruto,1.5,2.0,g,Stevens,cranberry.md F4 F7,media,si,
+cranberry,peso_fruto,1.6,,g,Pilgrim,cranberry.md F4 F7,media,si,
+cranberry,peso_fruto,2.1,,g,Mullica Queen,cranberry.md F4 F7,media,si,
+cranberry,peso_fruto,1.2,1.6,g,HyRed,cranberry.md F4 F7,media,si,
+cranberry,peso_fruto,1.5,,g,Crimson Queen,cranberry.md F4 F7,media,si,
+cranberry,peso_fruto,1.9,,g,Sundance,cranberry.md F4 F7,media,si,
+cranberry,peso_fruto,falta,,g,Ben Lear,,,no,
+cranberry,cuaja,28,48,%,,cranberry.md F4,alta,si,30 solo con insectos. Valor único propuesto: 35 (supuesto)
+cranberry,rendimiento_por,m2,,,,cranberry.md F7,alta,si,frutos por m² × peso; o brotes con flor × 2 frutos
+cranberry,helada_dano,-6.7,,°C,00,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-5.6,,°C,07,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-3.9,,°C,08,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-2.8,,°C,09,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-1.1,,°C,11 a 79,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-2.2,,°C,81,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-3.3,,°C,85,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cranberry,helada_dano,-3.9,,°C,89,cranberry.md F1 F6 F13,media,si,Stevens. Avisar 1 °C antes (supuesto)
+cerezo,seguimientos,hojas,,,,cerezo.md F1,alta,si,
+cerezo,seguimientos,flor_y_fruto,,,,cerezo.md F1,alta,si,La flor va antes que la hoja
+cerezo,temp_base,4.5,,°C,,cerezo.md F7,media,si,Medida en la Patagonia
+cerezo,temp_tope,falta,,°C,,,,no,
+cerezo,metodo_dias_grado,media_menos_base,,,,cerezo.md F7,alta,si,
+cerezo,inicio_dias_grado,evento:51,,,,cerezo.md F7,alta,si,Yema hinchada de cada cuartel
+cerezo,inicio_temporada,06-01,,MM-DD,,cerezo.md F4,supuesto,confirmar,Después de la caída de hojas (abril y mayo)
+cerezo,cosecha_inicio,12-03,12-18,MM-DD,Ñuble y Maule,cerezo.md F1 F4,media,si,
+cerezo,cosecha_fin,falta,,MM-DD,,,,no,"Las fuentes dan una fecha por variedad, no el término"
+cerezo,codigo_cosecha,87,,código,,cerezo.md F2,alta,si,
+cerezo,hito,57,,código,flor_y_fruto,cerezo.md F2,alta,si,Punta blanca
+cerezo,hito,61,,código,flor_y_fruto,cerezo.md F2,alta,si,Inicio de flor
+cerezo,hito,65,,código,flor_y_fruto,cerezo.md F2,alta,si,Plena flor
+cerezo,hito,71,,código,flor_y_fruto,cerezo.md F2,alta,si,Cuaja
+cerezo,hito,81,,código,flor_y_fruto,cerezo.md F2,alta,si,Inicio de color
+cerezo,hito,87,,código,flor_y_fruto,cerezo.md F2,alta,si,Listo para cosecha
+cerezo,calendario_61,09-25,,MM-DD,"Lapins, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_65,09-29,,MM-DD,"Lapins, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_71,10-03,,MM-DD,"Lapins, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_87,12-03,,MM-DD,"Lapins, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_61,10-01,,MM-DD,"Bing, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_65,10-08,,MM-DD,"Bing, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_71,10-19,,MM-DD,"Bing, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_87,12-03,,MM-DD,"Bing, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_61,09-26,,MM-DD,"Van, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_65,10-02,,MM-DD,"Van, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_71,10-16,,MM-DD,"Van, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_87,12-03,,MM-DD,"Van, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_61,10-01,,MM-DD,"Stella, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_65,10-10,,MM-DD,"Stella, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_71,10-20,,MM-DD,"Stella, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_87,12-03,,MM-DD,"Stella, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_61,10-01,,MM-DD,"Kordia, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_65,10-16,,MM-DD,"Kordia, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_71,10-29,,MM-DD,"Kordia, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_87,12-03,,MM-DD,"Kordia, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_61,10-10,,MM-DD,"Regina, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_65,10-22,,MM-DD,"Regina, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_71,11-05,,MM-DD,"Regina, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,calendario_87,12-16,,MM-DD,"Regina, secano de Ñuble",cerezo.md F1,media,si,Leído de un gráfico: ±3 días
+cerezo,dias_grado_a_60,108,,°C·día,Bing,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_65,125,,°C·día,Bing,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_71,210,,°C·día,Bing,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_87,805,,°C·día,Bing,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_60,99,,°C·día,Van,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_65,117,,°C·día,Van,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_71,208,,°C·día,Van,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_87,765,,°C·día,Van,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_60,83,,°C·día,Lapins,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_65,111,,°C·día,Lapins,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_71,204,,°C·día,Lapins,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_87,852,,°C·día,Lapins,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_60,108,,°C·día,Sweetheart,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_65,123,,°C·día,Sweetheart,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_71,225,,°C·día,Sweetheart,cerezo.md F7,media,si,Patagonia
+cerezo,dias_grado_a_87,916,,°C·día,Sweetheart,cerezo.md F7,media,si,Patagonia
+cerezo,peso_fruto,8,9,g,Lapins,cerezo.md F1 F4,media,si,
+cerezo,peso_fruto,8,10,g,Kordia,cerezo.md F1 F4,media,si,
+cerezo,peso_fruto,9.0,,g,Sweetheart,cerezo.md F1 F4,media,si,
+cerezo,peso_fruto,8,10,g,Bing,cerezo.md F1 F4,media,si,
+cerezo,peso_fruto,8,10,g,Rainier,cerezo.md F1 F4,media,si,
+cerezo,peso_fruto,7,9,g,Van,cerezo.md F1 F4,media,si,
+cerezo,peso_fruto,10.9,,g,Santina,cerezo.md F4,baja,confirmar,Árboles de muy poca carga: en huerto normal pesa menos
+cerezo,peso_fruto,10.3,,g,Stella,cerezo.md F4,baja,confirmar,Árboles de muy poca carga: en huerto normal pesa menos
+cerezo,peso_fruto,11.7,,g,Brooks,cerezo.md F4,baja,confirmar,Árboles de muy poca carga: en huerto normal pesa menos
+cerezo,cuaja,52.4,,%,Sweetheart,cerezo.md F3,media,si,"Aysén, tres temporadas"
+cerezo,cuaja,44.9,,%,Lapins,cerezo.md F3,media,si,"Aysén, tres temporadas"
+cerezo,cuaja,31.7,,%,Bing,cerezo.md F3,media,si,"Aysén, tres temporadas"
+cerezo,cuaja,18.2,,%,Regina,cerezo.md F3,media,si,"Aysén, tres temporadas"
+cerezo,cuaja,8.3,,%,Kordia,cerezo.md F3,media,si,"Aysén, tres temporadas"
+cerezo,rendimiento_por,arbol,,,,cerezo.md F1,alta,si,dardos × flores por dardo × cuaja × peso
+manzano,seguimientos,hojas,,,,manzano.md F1,media,si,
+manzano,seguimientos,flor_y_fruto,,,,manzano.md F1,media,si,Hojas y flores avanzan a la vez
+manzano,temp_base,10,,°C,,manzano.md F8,media,si,
+manzano,temp_tope,falta,,°C,,,,no,
+manzano,metodo_dias_grado,media_menos_base,,,,manzano.md F8,supuesto,confirmar,
+manzano,inicio_dias_grado,evento:51,,,,manzano.md F8,alta,si,Yema hinchada
+manzano,inicio_temporada,06-01,,MM-DD,,manzano.md F7,supuesto,confirmar,"Fuji, Braeburn y Pink Lady se cosechan en abril"
+manzano,cosecha_inicio,02-01,,MM-DD,"Gala, llano central",manzano.md F7 F13,media,si,
+manzano,cosecha_fin,04-30,,MM-DD,Pink Lady y Braeburn,manzano.md F7,media,si,Braeburn a veces en mayo
+manzano,codigo_cosecha,87,,código,,manzano.md F1,alta,si,89 es listo para comer
+manzano,hito,53,,código,flor_y_fruto,manzano.md F1,alta,si,Puntas verdes
+manzano,hito,57,,código,flor_y_fruto,manzano.md F1,alta,si,Botón rosado
+manzano,hito,61,,código,flor_y_fruto,manzano.md F1,alta,si,Inicio de flor
+manzano,hito,65,,código,flor_y_fruto,manzano.md F1,alta,si,Plena flor
+manzano,hito,69,,código,flor_y_fruto,manzano.md F1,alta,si,Fin de flor
+manzano,hito,74,,código,flor_y_fruto,manzano.md F1,alta,si,Estado T
+manzano,hito,81,,código,flor_y_fruto,manzano.md F1,alta,si,Inicio de color
+manzano,hito,87,,código,flor_y_fruto,manzano.md F1,alta,si,Listo para cosecha
+manzano,calendario_65,09-25,10-07,MM-DD,"15 variedades, Cauquenes",manzano.md F8,alta,si,
+manzano,calendario_65,10-08,,MM-DD,"Fuji, llano central",manzano.md F7,media,si,
+manzano,calendario_51,08-26,08-29,MM-DD,Cauquenes,manzano.md F8,alta,si,
+manzano,dias_plena_flor_a_cosecha,125,,días,Royal Gala,manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_plena_flor_a_cosecha,145,,días,"Scarlet, Red Chief y Red King Oregon",manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_plena_flor_a_cosecha,150,,días,Red Delicious,manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_plena_flor_a_cosecha,160,,días,Granny Smith,manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_plena_flor_a_cosecha,180,,días,Braeburn,manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_plena_flor_a_cosecha,190,,días,Fuji,manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_plena_flor_a_cosecha,200,,días,Pink Lady,manzano.md F9,alta,si,Mejor que los días grado para estimar cosecha
+manzano,dias_grado_a_61,15,,°C·día,Granny Smith,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_69,72,,°C·día,Granny Smith,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_87,1610,,°C·día,Granny Smith,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_61,24,,°C·día,Red King Oregon,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_69,118,,°C·día,Red King Oregon,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_87,1414,,°C·día,Red King Oregon,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_61,21,,°C·día,Red Chief Spur,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_69,100,,°C·día,Red Chief Spur,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_87,1356,,°C·día,Red Chief Spur,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_61,21,,°C·día,promedio de 15,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_69,102,,°C·día,promedio de 15,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,dias_grado_a_87,1307,,°C·día,promedio de 15,manzano.md F8,media,si,Margen de 130 a 260 a madurez
+manzano,peso_fruto,150,,g,"Gala, mínimo para buena fruta",manzano.md F16,alta,si,
+manzano,peso_fruto,falta,,g,demás variedades,,,no,
+manzano,cuaja,2,8,%,flores que bastan para una buena cosecha,manzano.md F12,alta,no,No usar para estimar: contar frutos después del raleo
+manzano,rendimiento_por,arbol,,,,manzano.md F16,alta,si,frutos contados después del raleo × peso
+vid,seguimientos,unico,,,,vid.md F1,media,si,Hojas y racimos avanzan a la vez en el brote
+vid,temp_base,10,,°C,,vid.md F8,alta,si,
+vid,temp_tope,falta,,°C,,,,no,
+vid,metodo_dias_grado,media_menos_base,,,,vid.md F8,supuesto,confirmar,
+vid,inicio_dias_grado,evento:01,,,,vid.md F8,alta,si,Yema hinchada
+vid,inicio_temporada,06-01,,MM-DD,,vid.md F5 F8,supuesto,confirmar,"País, Moscatel y Cabernet se cosechan cerca del 1 de abril"
+vid,cosecha_inicio,01-23,,MM-DD,"Flame Seedless, Santiago",vid.md F8,media,si,
+vid,cosecha_fin,04-15,,MM-DD,"País y Moscatel, Cauquenes",vid.md F5,alta,si,
+vid,codigo_cosecha,89,,código,,vid.md F1,alta,si,
+vid,hito,05,,código,,vid.md F1,alta,si,Yema algodonosa
+vid,hito,08,,código,,vid.md F1,alta,si,Brotación
+vid,hito,53,,código,,vid.md F1,alta,si,Racimo visible
+vid,hito,65,,código,,vid.md F1,alta,si,Plena flor
+vid,hito,71,,código,,vid.md F1,alta,si,Cuaja
+vid,hito,81,,código,,vid.md F1,alta,si,Pinta
+vid,hito,89,,código,,vid.md F1,alta,si,Listo para cosecha
+vid,calendario_08,10-04,,MM-DD,"Pinot Noir, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-11,,MM-DD,"Pinot Noir, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-19,,MM-DD,"Pinot Noir, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-22,,MM-DD,"Pinot Noir, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,02-10,,MM-DD,"Pinot Noir, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,70,,°C·día,Pinot Noir,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,262,,°C·día,Pinot Noir,vid.md F8,media,si,
+vid,dias_grado_a_71,305,,°C·día,Pinot Noir,vid.md F8,media,si,
+vid,dias_grado_a_81,918,,°C·día,Pinot Noir,vid.md F8,media,si,
+vid,dias_grado_a_89,1095,,°C·día,Pinot Noir,vid.md F8,media,si,
+vid,calendario_08,10-03,,MM-DD,"Chardonnay, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-10,,MM-DD,"Chardonnay, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-17,,MM-DD,"Chardonnay, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-17,,MM-DD,"Chardonnay, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,02-17,,MM-DD,"Chardonnay, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,62,,°C·día,Chardonnay,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,259,,°C·día,Chardonnay,vid.md F8,media,si,
+vid,dias_grado_a_71,292,,°C·día,Chardonnay,vid.md F8,media,si,
+vid,dias_grado_a_81,868,,°C·día,Chardonnay,vid.md F8,media,si,
+vid,dias_grado_a_89,1152,,°C·día,Chardonnay,vid.md F8,media,si,
+vid,calendario_08,10-08,,MM-DD,"Sauvignon Blanc, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-19,,MM-DD,"Sauvignon Blanc, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-29,,MM-DD,"Sauvignon Blanc, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-19,,MM-DD,"Sauvignon Blanc, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,02-20,,MM-DD,"Sauvignon Blanc, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,92,,°C·día,Sauvignon Blanc,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,301,,°C·día,Sauvignon Blanc,vid.md F8,media,si,
+vid,dias_grado_a_71,397,,°C·día,Sauvignon Blanc,vid.md F8,media,si,
+vid,dias_grado_a_81,887,,°C·día,Sauvignon Blanc,vid.md F8,media,si,
+vid,dias_grado_a_89,1177,,°C·día,Sauvignon Blanc,vid.md F8,media,si,
+vid,calendario_08,10-01,,MM-DD,"Gewürztraminer, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-15,,MM-DD,"Gewürztraminer, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-25,,MM-DD,"Gewürztraminer, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-17,,MM-DD,"Gewürztraminer, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,02-20,,MM-DD,"Gewürztraminer, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,50,,°C·día,Gewürztraminer,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,286,,°C·día,Gewürztraminer,vid.md F8,media,si,
+vid,dias_grado_a_71,361,,°C·día,Gewürztraminer,vid.md F8,media,si,
+vid,dias_grado_a_81,868,,°C·día,Gewürztraminer,vid.md F8,media,si,
+vid,dias_grado_a_89,1182,,°C·día,Gewürztraminer,vid.md F8,media,si,
+vid,calendario_08,10-04,,MM-DD,"Riesling, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-18,,MM-DD,"Riesling, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-29,,MM-DD,"Riesling, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-24,,MM-DD,"Riesling, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,03-13,,MM-DD,"Riesling, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,70,,°C·día,Riesling,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,299,,°C·día,Riesling,vid.md F8,media,si,
+vid,dias_grado_a_71,401,,°C·día,Riesling,vid.md F8,media,si,
+vid,dias_grado_a_81,941,,°C·día,Riesling,vid.md F8,media,si,
+vid,dias_grado_a_89,1349,,°C·día,Riesling,vid.md F8,media,si,
+vid,calendario_08,10-11,,MM-DD,"Cabernet Sauvignon, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-19,,MM-DD,"Cabernet Sauvignon, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,12-01,,MM-DD,"Cabernet Sauvignon, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-24,,MM-DD,"Cabernet Sauvignon, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,04-03,,MM-DD,"Cabernet Sauvignon, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,103,,°C·día,Cabernet Sauvignon,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,304,,°C·día,Cabernet Sauvignon,vid.md F8,media,si,
+vid,dias_grado_a_71,418,,°C·día,Cabernet Sauvignon,vid.md F8,media,si,
+vid,dias_grado_a_81,940,,°C·día,Cabernet Sauvignon,vid.md F8,media,si,
+vid,dias_grado_a_89,1486,,°C·día,Cabernet Sauvignon,vid.md F8,media,si,
+vid,calendario_08,10-01,,MM-DD,"Flame Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-19,,MM-DD,"Flame Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-28,,MM-DD,"Flame Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,12-31,,MM-DD,"Flame Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,01-23,,MM-DD,"Flame Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,50,,°C·día,Flame Seedless,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,305,,°C·día,Flame Seedless,vid.md F8,media,si,
+vid,dias_grado_a_71,391,,°C·día,Flame Seedless,vid.md F8,media,si,
+vid,dias_grado_a_81,697,,°C·día,Flame Seedless,vid.md F8,media,si,
+vid,dias_grado_a_89,929,,°C·día,Flame Seedless,vid.md F8,media,si,
+vid,calendario_08,09-19,,MM-DD,"Thompson Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_65,11-19,,MM-DD,"Thompson Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_71,11-25,,MM-DD,"Thompson Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_81,01-17,,MM-DD,"Thompson Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,calendario_89,02-08,,MM-DD,"Thompson Seedless, Santiago 1983-84",vid.md F8,media,si,Una temporada; zona más cálida que el sur
+vid,dias_grado_a_08,36,,°C·día,Thompson Seedless,vid.md F8,media,si,Punta verde se tomó como 08
+vid,dias_grado_a_65,306,,°C·día,Thompson Seedless,vid.md F8,media,si,
+vid,dias_grado_a_71,361,,°C·día,Thompson Seedless,vid.md F8,media,si,
+vid,dias_grado_a_81,868,,°C·día,Thompson Seedless,vid.md F8,media,si,
+vid,dias_grado_a_89,1077,,°C·día,Thompson Seedless,vid.md F8,media,si,
+vid,peso_fruto,falta,,g,"racimo, plantas adultas",,,no,
+vid,cuaja,no_aplica,,,,vid.md F14,alta,si,Se cuentan racimos
+vid,rendimiento_por,planta,,,,vid.md F14,alta,si,racimos por planta × peso del racimo
+vid,helada_aviso,0,,°C,05 en adelante,vid.md F16,supuesto,confirmar,
+avellano,seguimientos,hojas,,,,avellano.md F1,alta,si,Los tres a la vez
+avellano,seguimientos,flor_femenina_y_fruto,,,,avellano.md F1,alta,si,Los tres a la vez
+avellano,seguimientos,flor_masculina,,,,avellano.md F1,alta,si,Los tres a la vez
+avellano,temp_base,falta,,°C,,,,no,El resumen de la escala usa 2 °C desde el 1 de enero en el hemisferio norte. No mostrar días grado
+avellano,inicio_dias_grado,falta,,,,,,no,
+avellano,inicio_temporada,05-01,,MM-DD,,avellano.md F6,supuesto,confirmar,Florece en junio y julio; la cosecha termina en abril
+avellano,cosecha_inicio,03-15,,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,
+avellano,cosecha_fin,04-30,,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,
+avellano,cosecha_inicio,02-03,,MM-DD,"Barcelona, Chillán",avellano.md F7,media,si,
+avellano,cosecha_fin,03-28,,MM-DD,"Barcelona, Chillán",avellano.md F7,media,si,
+avellano,codigo_cosecha,FE8,,código,flor_femenina_y_fruto,avellano.md F1,supuesto,confirmar,No hay escala BBCH leída
+avellano,hito,FE2,,código,flor_femenina_y_fruto,avellano.md F1,supuesto,confirmar,Plena flor femenina
+avellano,hito,FE4,,código,flor_femenina_y_fruto,avellano.md F1,supuesto,confirmar,Engrosamiento del ovario
+avellano,hito,FE7,,código,flor_femenina_y_fruto,avellano.md F1,supuesto,confirmar,Fruto maduro
+avellano,hito,FE8,,código,flor_femenina_y_fruto,avellano.md F1,supuesto,confirmar,Caída de fruto
+avellano,hito,MA4,,código,flor_masculina,avellano.md F1,supuesto,confirmar,Amentos soltando polen
+avellano,hito,HO3,,código,hojas,avellano.md F1,supuesto,confirmar,Brotación
+avellano,calendario_FE2,06-01,07-31,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,"Esquema general, no una temporada medida"
+avellano,calendario_MA4,06-01,07-31,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,"Esquema general, no una temporada medida"
+avellano,calendario_HO3,08-01,,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,"Esquema general, no una temporada medida"
+avellano,calendario_FE4,10-15,11-15,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,"Esquema general, no una temporada medida"
+avellano,calendario_FE5,11-15,12-15,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,"Esquema general, no una temporada medida"
+avellano,calendario_FE8,02-15,04-30,MM-DD,"Barcelona, La Araucanía",avellano.md F6,media,si,"Esquema general, no una temporada medida"
+avellano,peso_fruto,3.3,3.5,g,"Barcelona, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.4,2.5,g,"Tonda di Giffoni, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.4,2.9,g,"Tonda Gentile delle Langhe, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,3.6,,g,"Tonda Romana, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.9,,g,"Montebello, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.0,,g,"Negret, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.1,2.3,g,"Morell, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.5,,g,"Daviana, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.9,,g,"Willamette, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,3.4,,g,"Jefferson, con cáscara",avellano.md F3 F7,media,si,
+avellano,peso_fruto,2.3,,g,"Yamhill, con cáscara",avellano.md F3 F7,media,si,
+avellano,cuaja,falta,,%,,,,no,No usar el 80 %
+avellano,rendimiento_por,arbol,,,,avellano.md F3,alta,si,racimos por árbol × frutos por racimo × peso con cáscara
+nogal,seguimientos,yema_y_flor_femenina,,,,nogal.md F6,alta,si,
+nogal,seguimientos,flor_masculina,,,,nogal.md F6,alta,si,
+nogal,seguimientos,fruto,,,,nogal.md F6,alta,si,
+nogal,temp_base,10,,°C,,nogal.md F12,media,confirmar,"Sirve para saber si un lugar alcanza a madurar, no para dar una fecha"
+nogal,temp_tope,falta,,°C,,,,no,
+nogal,metodo_dias_grado,falta,,,,,,no,
+nogal,inicio_dias_grado,evento:yema_hinchada,,,,nogal.md F12,media,si,
+nogal,inicio_temporada,06-01,,MM-DD,,nogal.md F6 F11,supuesto,confirmar,La cosecha va de marzo a fines de abril
+nogal,cosecha_inicio,03-08,,MM-DD,"Serr, O’Higgins, 2007",nogal.md F6,alta,si,
+nogal,cosecha_fin,04-10,,MM-DD,"Serr, O’Higgins, 2007",nogal.md F6,alta,si,
+nogal,cosecha_inicio,04-01,,MM-DD,"Serr, La Araucanía",nogal.md F9,media,si,
+nogal,cosecha_fin,04-30,,MM-DD,Chandler,nogal.md F11,baja,confirmar,
+nogal,codigo_cosecha,FR4,,código,fruto,nogal.md F6,supuesto,confirmar,No hay escala BBCH leída
+nogal,hito,FE2,,código,yema_y_flor_femenina,nogal.md F6,supuesto,confirmar,Brotación
+nogal,hito,FE5,,código,yema_y_flor_femenina,nogal.md F6,supuesto,confirmar,Flor femenina receptiva
+nogal,hito,FE7,,código,yema_y_flor_femenina,nogal.md F6,supuesto,confirmar,Fruto pequeño
+nogal,hito,MA5,,código,flor_masculina,nogal.md F6,supuesto,confirmar,Plena emisión de polen
+nogal,hito,FR3,,código,fruto,nogal.md F6,supuesto,confirmar,Madurez fisiológica
+nogal,hito,FR4,,código,fruto,nogal.md F6,supuesto,confirmar,Pelón partido
+nogal,calendario_FE2,09-11,09-15,MM-DD,"Serr, O’Higgins",nogal.md F6,alta,si,
+nogal,calendario_FE3,09-18,09-23,MM-DD,"Serr, O’Higgins",nogal.md F6,alta,si,
+nogal,calendario_MA5,09-27,10-06,MM-DD,"Serr, O’Higgins",nogal.md F6,alta,si,
+nogal,calendario_FE5,10-01,10-09,MM-DD,"Serr, O’Higgins",nogal.md F6,alta,si,
+nogal,calendario_FE7,10-20,10-24,MM-DD,"Serr, O’Higgins",nogal.md F6,alta,si,
+nogal,calendario_FR4,03-08,04-10,MM-DD,"Serr, O’Higgins",nogal.md F6,alta,si,
+nogal,calendario_FE2,10-09,,MM-DD,"Chandler, Chillán y Angol",nogal.md F9,media,si,
+nogal,calendario_FE5,10-28,11-28,MM-DD,"Chandler, Coihueco, 2015",nogal.md F10,media,si,
+nogal,dias_grado_a_FR4,1300,1700,°C·día,,nogal.md F12,media,no,Rango muy ancho
+nogal,peso_fruto,13.7,,g,"Serr, nuez seca",nogal.md F9 F11,media,si,
+nogal,peso_fruto,13.1,,g,"Vina, nuez seca",nogal.md F9 F11,media,si,
+nogal,peso_fruto,14.6,,g,"Chandler, nuez seca",nogal.md F9 F11,media,si,
+nogal,peso_fruto,17.7,,g,"Sunland, nuez seca",nogal.md F9 F11,media,si,
+nogal,peso_fruto,10,12,g,"Fernor, nuez seca",nogal.md F9 F11,media,si,
+nogal,peso_fruto,10,13,g,"Lara, nuez seca",nogal.md F9 F11,media,si,
+nogal,cuaja,80,,%,meta de una buena cosecha,nogal.md F1,media,confirmar,No es lo normal: en Serr el aborto llegó a 78 %
+nogal,rendimiento_por,arbol,,,,nogal.md F10,alta,si,nueces por árbol × peso seco
+nogal,helada_aviso,0,,°C,FE2 a fines de noviembre,nogal.md F14,supuesto,confirmar,
+frutilla,seguimientos,conteo_por_planta,,,,frutilla.md F1,alta,si,"Botones, flores, frutos verdes y maduros a la vez durante meses"
+frutilla,temp_base,falta,,°C,,,,no,"Las fuentes usan 0, 3, 5 o 7 °C según el proceso. No mostrar días grado"
+frutilla,inicio_dias_grado,falta,,,,,,no,
+frutilla,inicio_temporada,05-01,,MM-DD,,frutilla.md F7 F8,supuesto,confirmar,Además cada cuartel necesita su fecha de plantación
+frutilla,cosecha_inicio,10-01,,MM-DD,"Maule, Albión",frutilla.md F7,alta,si,
+frutilla,cosecha_fin,04-30,,MM-DD,"Maule, Albión",frutilla.md F7,alta,si,
+frutilla,cosecha_inicio,11-04,,MM-DD,"La Araucanía, aire libre",frutilla.md F8,media,si,
+frutilla,cosecha_fin,04-28,,MM-DD,"La Araucanía, aire libre",frutilla.md F8,media,si,
+frutilla,codigo_cosecha,87,,código,,frutilla.md F1,alta,si,85 primeros frutos con color y 89 segunda cosecha
+frutilla,hito,11,,código,,frutilla.md F1,alta,si,Primera hoja
+frutilla,hito,55,,código,,frutilla.md F1,alta,si,Aparición de flores
+frutilla,hito,61,,código,,frutilla.md F1,alta,si,Inicio de flor
+frutilla,hito,65,,código,,frutilla.md F1,alta,si,Plena flor
+frutilla,hito,81,,código,,frutilla.md F1,alta,si,Fruto blanco
+frutilla,hito,85,,código,,frutilla.md F1,alta,si,Primeros frutos con color
+frutilla,hito,87,,código,,frutilla.md F1,alta,si,Cosecha principal
+frutilla,calendario,falta,,,,,,no,Depende del grupo y la fecha de plantación; ver sección 3
+frutilla,dias_flor_a_fruto,28,35,días,,frutilla.md F9,media,si,Más si hace frío
+frutilla,peso_fruto,16,24,g,Monterey,frutilla.md F5,media,si,En sustrato y macrotúnel
+frutilla,peso_fruto,21,27,g,Albión,frutilla.md F5,media,si,En sustrato y macrotúnel
+frutilla,peso_fruto,22,25,g,San Andreas,frutilla.md F5,media,si,En sustrato y macrotúnel
+frutilla,peso_fruto,13,16,g,Cristal,frutilla.md F5,media,si,En sustrato y macrotúnel
+frutilla,peso_fruto,13,17,g,Cabrillo,frutilla.md F5,media,si,En sustrato y macrotúnel
+frutilla,peso_fruto,24,28,g,Sabrina,frutilla.md F5,media,si,En sustrato y macrotúnel
+frutilla,cuaja,falta,,%,,,,no,
+frutilla,rendimiento_por,planta,,,,frutilla.md F2,alta,si,Suma de todas las cosechas
+frutilla,helada_aviso,1,,°C,con flores abiertas,frutilla.md F11,supuesto,confirmar,
+papa,seguimientos,planta_y_flor,,,,papa.md F1,alta,si,
+papa,seguimientos,tuberculo,,,,papa.md F1,alta,si,"Solo por muestreo, sacando plantas"
+papa,temp_base,4,,°C,,papa.md F4,alta,si,Medida en Osorno
+papa,temp_tope,falta,,°C,,,,no,El desarrollo se frena sobre 24 °C
+papa,metodo_dias_grado,media_menos_base,,,,papa.md F4,supuesto,confirmar,
+papa,inicio_dias_grado,evento:plantacion,,,,papa.md F4,alta,si,
+papa,inicio_temporada,por_cuartel,,,,papa.md F2,alta,si,Hay plantaciones de junio y de enero
+papa,cosecha_inicio,11-01,,MM-DD,"La Araucanía costa, temprana",papa.md F2,alta,si,
+papa,cosecha_fin,12-31,,MM-DD,"La Araucanía costa, temprana",papa.md F2,alta,si,
+papa,cosecha_inicio,01-01,,MM-DD,"La Araucanía, mediana estación",papa.md F2,alta,si,
+papa,cosecha_inicio,04-01,,MM-DD,"La Araucanía, tardía",papa.md F2,alta,si,
+papa,cosecha_inicio,03-01,,MM-DD,"Los Ríos, guarda",papa.md F2,alta,si,
+papa,cosecha_inicio,03-01,,MM-DD,"Los Lagos, guarda",papa.md F2,alta,si,
+papa,cosecha_fin,05-31,,MM-DD,"Los Lagos, guarda",papa.md F2,alta,si,
+papa,codigo_cosecha,99,,código,,papa.md F1,alta,si,
+papa,hito,09,,código,planta_y_flor,papa.md F1,alta,si,Emergencia
+papa,hito,39,,código,planta_y_flor,papa.md F1,alta,si,Cobertura completa
+papa,hito,65,,código,planta_y_flor,papa.md F1,alta,si,Plena flor
+papa,hito,91,,código,planta_y_flor,papa.md F1,alta,si,Inicio de hojas amarillas
+papa,hito,99,,código,planta_y_flor,papa.md F1,alta,si,Cosechado
+papa,hito,40,,código,tuberculo,papa.md F1,alta,si,Inicio de tuberización
+papa,hito,49,,código,tuberculo,papa.md F1,alta,si,Piel firme
+papa,dias_a_09,25,30,días,"desde la plantación, Osorno",papa.md F4,alta,si,
+papa,dias_a_40,50,60,días,"desde la plantación, Osorno",papa.md F4,alta,si,
+papa,dias_a_65,55,70,días,"desde la plantación, Osorno",papa.md F4,alta,si,
+papa,dias_a_99,150,170,días,"desde la plantación, Osorno",papa.md F4,alta,si,
+papa,dias_grado_a_09,250,,°C·día,"Patagonia-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,500,,°C·día,"Patagonia-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,600,,°C·día,"Patagonia-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1410,,°C·día,"Patagonia-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,220,,°C·día,"Puyehue-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,510,,°C·día,"Puyehue-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,640,,°C·día,"Puyehue-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1400,,°C·día,"Puyehue-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,260,,°C·día,"Karú-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,500,,°C·día,"Karú-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,670,,°C·día,"Karú-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1400,,°C·día,"Karú-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,250,,°C·día,"Desirée, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,500,,°C·día,"Desirée, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,650,,°C·día,"Desirée, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1390,,°C·día,"Desirée, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,220,,°C·día,"Pukará-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,480,,°C·día,"Pukará-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,550,,°C·día,"Pukará-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1300,,°C·día,"Pukará-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,250,,°C·día,"Yagana-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,480,,°C·día,"Yagana-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,600,,°C·día,"Yagana-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1290,,°C·día,"Yagana-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,260,,°C·día,"Rayún-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,510,,°C·día,"Rayún-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,600,,°C·día,"Rayún-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1460,,°C·día,"Rayún-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_09,250,,°C·día,"Kuyén-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_40,500,,°C·día,"Kuyén-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_65,690,,°C·día,"Kuyén-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,dias_grado_a_madurez,1520,,°C·día,"Kuyén-INIA, Osorno",papa.md F4,alta,si,Leído de un gráfico: ±10
+papa,peso_fruto,no_aplica,,,,papa.md F6,alta,si,Se pesan los tubérculos del muestreo
+papa,cuaja,no_aplica,,,,papa.md F6,alta,si,
+papa,rendimiento_por,m2_de_muestreo,,,,papa.md F6,supuesto,confirmar,Sacar un tramo conocido y pesar
+papa,helada_aviso,1,,°C,09 en adelante,papa.md F9,supuesto,confirmar,
+trigo,seguimientos,unico,,,,trigo.md F1,alta,si,
+trigo,temp_base,5,,°C,,trigo.md F2,alta,si,Validada en La Araucanía
+trigo,temp_tope,falta,,°C,,,,no,
+trigo,metodo_dias_grado,media_menos_base,,,,trigo.md F2,supuesto,confirmar,
+trigo,inicio_dias_grado,evento:siembra,,,,trigo.md F2,alta,si,
+trigo,inicio_temporada,por_cuartel,,,,trigo.md F5,alta,si,"Como guía general, el 1 de abril sirve en el sur"
+trigo,cosecha_inicio,01-10,,MM-DD,"Vilcún, 2013",trigo.md F3,alta,si,
+trigo,cosecha_fin,01-31,,MM-DD,"Vilcún, 2013",trigo.md F3,alta,si,En el sur puede seguir hasta febrero
+trigo,codigo_cosecha,99,,código,,trigo.md F1,alta,si,"89 es maduro, listo para cosechar"
+trigo,hito,09,,código,,trigo.md F1,alta,si,Emergencia
+trigo,hito,21,,código,,trigo.md F1,alta,si,Inicio de macolla
+trigo,hito,31,,código,,trigo.md F1,alta,si,Primer nudo
+trigo,hito,39,,código,,trigo.md F1,alta,si,Hoja bandera completa
+trigo,hito,55,,código,,trigo.md F1,alta,si,Media espigadura
+trigo,hito,65,,código,,trigo.md F1,alta,si,Plena flor
+trigo,hito,75,,código,,trigo.md F1,alta,si,Grano lechoso
+trigo,hito,89,,código,,trigo.md F1,alta,si,Madurez
+trigo,hito,99,,código,,trigo.md F1,alta,si,Cosechado
+trigo,calendario_55,11-12,11-29,MM-DD,"invernal sembrado el 16 de mayo, Vilcún",trigo.md F3,alta,si,
+trigo,calendario_65,11-20,12-07,MM-DD,"invernal sembrado el 16 de mayo, Vilcún",trigo.md F3,alta,si,
+trigo,calendario_89,01-10,01-26,MM-DD,"invernal sembrado el 16 de mayo, Vilcún",trigo.md F3,alta,si,
+trigo,calendario_55,12-07,12-12,MM-DD,"alternativo sembrado el 6 de agosto, Vilcún",trigo.md F3,alta,si,
+trigo,calendario_65,12-14,12-19,MM-DD,"alternativo sembrado el 6 de agosto, Vilcún",trigo.md F3,alta,si,
+trigo,calendario_89,01-21,01-31,MM-DD,"alternativo sembrado el 6 de agosto, Vilcún",trigo.md F3,alta,si,
+trigo,dias_grado_etapa_10,80,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_20,140,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_30,300,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_40,520,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_50,600,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_60,680,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_70,800,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,dias_grado_etapa_90,1075,,°C·día,,trigo.md F2,alta,confirmar,La fuente da un valor por etapa; tomarlo como inicio es supuesto
+trigo,peso_fruto,35,70,g por 1.000 granos,según variedad; ver sección 6,trigo.md F6,alta,si,
+trigo,cuaja,no_aplica,,,,trigo.md F6,alta,si,
+trigo,rendimiento_por,m2,,,,trigo.md F6,alta,si,espigas por m² × granos por espiga × peso de 1.000 granos
+trigo,helada_aviso,0,,°C,51 a 77,trigo.md F3,supuesto,confirmar,
+trigo,helada_aviso,-3,,°C,31 a 39,trigo.md F3,supuesto,confirmar,
+maiz,seguimientos,unico,,,,maiz.md F1,alta,si,
+maiz,temp_base,10,,°C,,maiz.md F2 F13,alta,si,
+maiz,temp_tope,falta,,°C,,,,no,
+maiz,metodo_dias_grado,media_menos_base,,,,maiz.md F13,alta,si,
+maiz,inicio_dias_grado,evento:siembra,,,,maiz.md F13,media,si,Otra fuente de INIA cuenta desde la emergencia (60 menos)
+maiz,inicio_temporada,por_cuartel,,,,maiz.md F3,alta,si,"Pedir el destino: choclo, ensilaje o grano"
+maiz,cosecha_inicio,falta,,MM-DD,,,,no,"Depende de siembra, precocidad y destino: usar días o días grado"
+maiz,codigo_cosecha,75,,código,choclo,maiz.md F7 F11 F15,supuesto,confirmar,
+maiz,codigo_cosecha,85,,código,ensilaje,maiz.md F7 F11 F15,supuesto,confirmar,
+maiz,codigo_cosecha,99,,código,grano,maiz.md F7 F11 F15,supuesto,confirmar,
+maiz,hito,09,,código,,maiz.md F1,alta,si,Emergencia
+maiz,hito,16,,código,,maiz.md F1,alta,si,Seis hojas
+maiz,hito,31,,código,,maiz.md F1,alta,si,Primer nudo
+maiz,hito,59,,código,,maiz.md F1,alta,si,Panoja afuera
+maiz,hito,65,,código,,maiz.md F1,alta,si,Plena flor
+maiz,hito,75,,código,,maiz.md F1,alta,si,Grano lechoso
+maiz,hito,85,,código,,maiz.md F1,alta,si,Grano pastoso
+maiz,hito,87,,código,,maiz.md F1,alta,si,Madurez fisiológica
+maiz,hito,99,,código,,maiz.md F1,alta,si,Cosechado
+maiz,dias_grado_a_09,60,,°C·día,de precoces a tardíos,maiz.md F13,media,si,Tabla de 1987; acumulado calculado aquí
+maiz,dias_grado_a_51,410,610,°C·día,de precoces a tardíos,maiz.md F13,media,si,Tabla de 1987; acumulado calculado aquí
+maiz,dias_grado_a_65,540,770,°C·día,de precoces a tardíos,maiz.md F13,media,si,Tabla de 1987; acumulado calculado aquí
+maiz,dias_grado_a_87,1040,1370,°C·día,de precoces a tardíos,maiz.md F13,media,si,Tabla de 1987; acumulado calculado aquí
+maiz,dias_a_09,9,12,días,desde la siembra,maiz.md F13,media,si,Acumulado calculado aquí
+maiz,dias_a_51,61,79,días,desde la siembra,maiz.md F13,media,si,Acumulado calculado aquí
+maiz,dias_a_65,74,97,días,desde la siembra,maiz.md F13,media,si,Acumulado calculado aquí
+maiz,dias_a_87,124,170,días,desde la siembra,maiz.md F13,media,si,Acumulado calculado aquí
+maiz,dias_medio_pelo_a_ensilaje,50,55,días,,maiz.md F11,media,si,Meta: 30 a 35 % de materia seca
+maiz,peso_fruto,27,31.5,g por 100 granos,"un híbrido, Ñuble",maiz.md F19,baja,confirmar,
+maiz,cuaja,no_aplica,,,,maiz.md F19,alta,si,Se cuentan granos
+maiz,rendimiento_por,hectarea,,,,maiz.md F3 F19,media,si,plantas/ha × mazorcas × granos × peso
+maiz,helada_aviso,0,,°C,09 a 87,maiz.md F23,supuesto,confirmar,
+tomate,seguimientos,racimo_mas_alto_en_flor,,,,tomate.md F1,alta,si,
+tomate,seguimientos,racimo_en_cosecha,,,,tomate.md F1,alta,si,Guardar el número de racimo aparte
+tomate,temp_base,10,,°C,,tomate.md F2 F4,supuesto,confirmar,Deja de crecer entre 10 y 12 °C; sin días grado por estado
+tomate,temp_tope,falta,,°C,,,,no,
+tomate,inicio_dias_grado,evento:trasplante,,,,tomate.md F2,supuesto,confirmar,No mostrar pronóstico: faltan valores por estado
+tomate,inicio_temporada,por_cuartel,,,,tomate.md F4 F6,alta,si,Pedir sistema y fecha de trasplante
+tomate,cosecha_inicio,01-25,,MM-DD,"industrial, O’Higgins a Ñuble",tomate.md F4,alta,si,
+tomate,cosecha_fin,04-05,,MM-DD,"industrial, O’Higgins a Ñuble",tomate.md F4,alta,si,
+tomate,cosecha_inicio,11-25,,MM-DD,"aire libre, zona central",tomate.md F2,alta,si,
+tomate,cosecha_fin,04-05,,MM-DD,"aire libre, zona central",tomate.md F2,alta,si,
+tomate,cosecha_inicio,12-19,,MM-DD,"invernadero frío, Ñuble",tomate.md F7,media,si,
+tomate,cosecha_fin,04-05,,MM-DD,"invernadero frío, Ñuble",tomate.md F7,media,si,
+tomate,codigo_cosecha,88,,código,industrial,tomate.md F4,alta,si,80 a 85 % de frutos rojos
+tomate,codigo_cosecha,81,,código,"fresco, inicio",tomate.md F6,media,si,
+tomate,hito,09,,código,,tomate.md F1,alta,si,Emergencia
+tomate,hito,13,,código,,tomate.md F1,alta,si,Tres hojas
+tomate,hito,51,,código,,tomate.md F1,alta,si,Primer racimo visible
+tomate,hito,61,,código,,tomate.md F1,alta,si,Primer racimo en flor
+tomate,hito,71,,código,,tomate.md F1,alta,si,Primer racimo con fruto formado
+tomate,hito,81,,código,,tomate.md F1,alta,si,10 % maduro
+tomate,hito,88,,código,,tomate.md F1,alta,si,80 % maduro
+tomate,hito,89,,código,,tomate.md F1,alta,si,Todo maduro
+tomate,hito,99,,código,,tomate.md F1,alta,si,Cosechado
+tomate,dias_a_61,20,40,días,desde el trasplante,tomate.md F5,media,si,
+tomate,dias_a_primera_cosecha,76,80,días,"aire libre, desde el trasplante",tomate.md F2 F5,media,si,
+tomate,dias_a_fin,90,,días,"aire libre, desde el trasplante",tomate.md F2,media,si,
+tomate,dias_a_fin,130,,días,"invernadero, desde el trasplante",tomate.md F3,media,si,
+tomate,dias_a_88,105,115,días,"industrial, desde el trasplante",tomate.md F4,media,si,
+tomate,peso_fruto,94,146,g,"seis variedades, invernadero, Aysén",tomate.md F9,media,si,Pesar el propio
+tomate,cuaja,no_aplica,,,,tomate.md F2 F3,alta,si,Se ralea: contar 4 a 5 frutos por racimo
+tomate,rendimiento_por,m2,,,,tomate.md F2 F3,alta,si,ejes por m² × racimos × frutos × peso
+tomate,helada_aviso,0,,°C,trasplante a última cosecha,tomate.md F9,supuesto,confirmar,
