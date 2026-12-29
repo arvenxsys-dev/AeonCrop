@@ -394,7 +394,7 @@ class ReportsTab(MDScreen):
 
     def _dates_text(self) -> str:
         d = self.sel_dates
-        return f"{d[0]:%d-%m-%y} al {d[1]:%d-%m-%y}" if d else "Desde / hasta (fechas)"
+        return f"Fechas elegidas: {d[0]:%d-%m-%y} al {d[1]:%d-%m-%y}" if d else "Desde / hasta (fechas)"
 
     def pick_dates(self):
         """Período por fechas libres, aunque cruce de una temporada a otra."""

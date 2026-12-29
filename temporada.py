@@ -158,12 +158,13 @@ def annual_pending(db, season: int, variety_id: int | None = None) -> list[dict]
     return out
 
 
-def move_annual(db, season: int, variety_id: int | None = None) -> tuple[int, int]:
+def move_annual(db, season: int, variety_id: int | None = None, items: list | None = None) -> tuple[int, int]:
     """Pasa a esta temporada lo de annual_pending (lo pidió la persona). Lo que ya existe aquí no se
-    pisa: queda donde estaba. Devuelve (movidos, no movidos)."""
+    pisa: queda donde estaba. items: solo esos de annual_pending (los demás se descartaron).
+    Devuelve (movidos, no movidos)."""
     import sqlite3
     moved = kept = 0
-    for r in annual_pending(db, season, variety_id):
+    for r in annual_pending(db, season, variety_id) if items is None else items:
         try:
             db.execute(f"UPDATE {r['table']} SET season=? WHERE id=?", (season, r["id"]))
             moved += 1

@@ -15,7 +15,7 @@ import phenology as ph
 import temporada
 from android_bridge import request_runtime_permissions
 from notifications import FREQUENCIES, can_schedule_exact, request_exact_alarm_permission
-from platform_utils import IS_ANDROID, app_version
+from platform_utils import IS_ANDROID, app_version, global_get, global_set
 from ui import theme
 from ui.theme import c
 from ui.common import (_crop, app, confirm, fast_clear, form_dialog, list_dialog, pick_dialog,
@@ -36,32 +36,66 @@ def optional_button(box, on: bool, icon: str, text: str, action) -> None:
         box.add_widget(b)
 
 
+DISMISSED = "temporada_descartados"      # avisos que la persona descartó, solo en este equipo
+
+
+def _annual_key(db, r: dict) -> str:
+    return f"{db.path}|{r['table']}|{r['id']}"
+
+
+def annual_items(db, season: int, variety_id: int | None = None) -> list[dict]:
+    """temporada.annual_pending sin lo que la persona ya descartó en este equipo."""
+    seen = set(global_get(DISMISSED) or [])
+    return [r for r in temporada.annual_pending(db, season, variety_id) if _annual_key(db, r) not in seen]
+
+
+def annual_text(db, items: list[dict], what: str) -> str:
+    """«1 dato de la ficha escrito en mayo está en la temporada siguiente»."""
+    months = set()
+    for r in items:
+        col = "captured_at" if r["table"] == "variety_attachments" else "updated_at"
+        row = db.query_one(f"SELECT {col} AS d FROM {r['table']} WHERE id=?", (r["id"],))
+        months.add(row["d"][:7])
+    names = [ph.MESES[int(m[5:]) - 1] for m in sorted(months)]
+    when = " y ".join(x for x in (", ".join(names[:-1]), names[-1]) if x)
+    n = len(items)
+    return (f"1 dato {what} escrito en {when} está en la temporada siguiente" if n == 1 else
+            f"{n} datos {what} escritos en {when} están en la temporada siguiente")
+
+
 def annual_dialog(variety_id: int | None, on_done=None) -> None:
     """Datos por año (parámetros, campos propios y adjuntos) escritos dentro de la temporada abierta
-    pero guardados en la siguiente: se pasan solo si la persona lo confirma."""
+    pero guardados en la siguiente: se pasan solo si la persona lo confirma. También se puede
+    descartar el aviso (quizá se anotó a propósito la proyección del año siguiente)."""
     a = app()
     season = a.season
-    n = len(temporada.annual_pending(a.db, season, variety_id))
-    if not n:
+    items = annual_items(a.db, season, variety_id)
+    if not items:
         return
-    here, there = ph.season_title(season), ph.season_title(season + 1)
+    here, there = ph.season_title(season).lower(), ph.season_title(season + 1).lower()
 
     def go():
-        moved, kept = temporada.move_annual(a.db, season, variety_id)
+        moved, kept = temporada.move_annual(a.db, season, variety_id, items)
         if on_done:
             on_done()
-        text = f"{moved} dato{'' if moved == 1 else 's'} en la {here.lower()}"
         if kept:
             confirm("Algunos datos no se pasaron",
-                    f"Pasaron {moved}. Otros {kept} quedaron en la {there.lower()}, porque aquí ya hay un valor para "
+                    f"Pasaron {moved}. Otros {kept} quedaron en la {there}, porque aquí ya hay un valor para "
                     "lo mismo y no se reemplaza. Revíselos a mano.", [])
         else:
-            a.toast(text)
-    confirm(f"Pasar a la {here.lower()}",
-            f"{n} dato{'' if n == 1 else 's'} (parámetros, campos propios o adjuntos) se escribi{'ó' if n == 1 else 'eron'} "
-            f"dentro de la {here.lower()}, pero est{'á' if n == 1 else 'án'} guardado{'' if n == 1 else 's'} en la {there.lower()}. "
-            f"¿Pasarlo{'' if n == 1 else 's'} a la {here.lower()}? Lo que ya exista ahí no se reemplaza.",
-            [("PASAR", go)])
+            a.toast(f"{moved} dato{'' if moved == 1 else 's'} en la {here}")
+
+    def dismiss():
+        global_set(DISMISSED, sorted(set(global_get(DISMISSED) or []) | {_annual_key(a.db, r) for r in items}))
+        if on_done:
+            on_done()
+        a.toast(f"Quedan en la {there}. No se vuelve a avisar por ellos en este equipo.")
+    what = "de la ficha" if variety_id is not None else "de las fichas"
+    confirm(f"Pasar a la {here}",
+            f"{annual_text(a.db, items, what)} ({ph.season_title(season + 1)}). ¿Pasar{'lo' if len(items) == 1 else 'los'} "
+            f"a esta ({ph.season_title(season)})? Lo que ya exista aquí no se reemplaza.\n\nSi se anotó así a "
+            "propósito, elija «Dejar ahí»: no se mueve nada y no se vuelve a avisar.",
+            [("DEJAR AHÍ", dismiss), ("PASAR", go)])
 
 
 # ===========================================================================
@@ -360,11 +394,11 @@ class SettingsTab(MDScreen):
         title = ph.season_title(a.season)
         self.ids.mark_text.text = (f"{title}: del {_long_date(first)} al {_long_date(last)}"
                                    + (" · inicio movido" if moved else " · inicio sugerido"))
-        optional_button(self.ids.mark_reset, moved, "calendar-refresh", "Volver al inicio sugerido", self.reset_mark)
+        optional_button(self.ids.mark_reset, moved, "calendar-refresh", "Volver al sugerido", self.reset_mark)
         self.ids.season_note.text = (f"La temporada va del {first.day} de {ph.MESES[first.month - 1]} al {last.day} de "
                                      f"{ph.MESES[last.month - 1]} (p. ej. «{title}»); para ver otra, toque la semana "
                                      "en Muestreo.")
-        n = len(temporada.annual_pending(a.db, a.season))
+        n = len(annual_items(a.db, a.season))
         optional_button(self.ids.annual_box, bool(n), "calendar-arrow-left",
                         f"{n} dato{'' if n == 1 else 's'} de esta temporada en la siguiente", self.move_annual)
 
