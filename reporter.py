@@ -1212,7 +1212,7 @@ class ReportGenerator:
             has_prev_weather=bool(res["prev_series"].days),
             svg_temp=gd.svg_temperature(s, res["prev_series"]) if s.days else "",
             svg_stages=gd.svg_stages(res["units"], gmax) if s.days else "",
-            tbase_txt=gd.tbase_txt(res["tbase"]), start_txt=ph.format_date_es(res["start"]),
+            tbase_txt=gd.tbase_txt(res["tbase"]), method_txt=gd.method_txt(), start_txt=ph.format_date_es(res["start"]),
             prev_start_txt=ph.format_date_es(gd.biofix(season - 1)),
             unit_title=unit_title,
             unit_others={"tratamiento": "los otros tratamientos", "sector": "los otros sectores"

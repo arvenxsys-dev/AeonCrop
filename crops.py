@@ -32,6 +32,8 @@ class Growth:
     season_start: tuple      # (mes, día) sugerido de inicio: después de la última cosecha. Es una
     #                          guía para agrupar por fecha (temporada.py); no limita lo que se anota
     tbase_provisional: bool = False      # base sin respaldo firme: se avisa donde se muestra
+    ttop: float | None = None            # °C: la máxima del día se corta aquí y la mínima sube a la
+    #                                      base antes de promediar (sin tope: media − base)
 
 
 @dataclass(frozen=True)
@@ -64,7 +66,7 @@ CROPS: dict[str, Crop] = {
         "cultivos/cranberry",
         (("Stevens", "STE"), ("Ben Lear", "BL"), ("Pilgrim", "PIL"), ("HyRed", "HYR"),
          ("Mullica Queen", "MQ")),
-        Growth(5.0, (9, 1), (7, 1)),          # cosecha de marzo a fines de junio
+        Growth(5.0, (9, 1), (7, 1), ttop=29.4),   # cosecha de marzo a fines de junio
         "PhenoCran"),
     "frambuesa": Crop(
         "frambuesa", "Frambuesa", "Frambuesa", "Rubus idaeus", "frambuesa", None,

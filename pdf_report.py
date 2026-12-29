@@ -1265,7 +1265,7 @@ def degree_days(ctx: dict, names: dict, num=None) -> Report:
                "Informes › Fenología y días grado › Temperaturas.", 9.5, BERRY, True)
     else:
         r.h2("1 · Temperatura media diaria y días grado acumulados",
-             f"Cada día suma la temperatura media menos {ctx['tbase_txt'].split(' (')[0]} (si es menor, suma 0). "
+             f"{ctx['method_txt']} "
              f"La curva es el calor acumulado desde el {ctx['start_txt']}.")
         r.keep(lambda: _gdd_temp_chart(r, ctx))
         r.h2("2 · Avance fenológico según días grado",
