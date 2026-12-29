@@ -6,8 +6,8 @@ empresas, predios o personas.
 
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
-- [`parametros.csv`](parametros.csv): los valores de los trece cultivos en una sola tabla, para programar.
-  [`parametros.md`](parametros.md) explica cómo leerla.
+- [`variables_cultivos.csv`](variables_cultivos.csv): los valores de los trece cultivos en una sola tabla, para programar.
+  [`variables_cultivos.md`](variables_cultivos.md) explica cómo leerla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
   Hay trece, una para cada cultivo: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
   [`manzano.md`](manzano.md), [`vid.md`](vid.md), [`frutilla.md`](frutilla.md), [`nogal.md`](nogal.md),
