@@ -68,6 +68,8 @@ pytest -q tests/test_core.py & pytest -q tests --ignore=tests/test_core.py & wai
 - **Rumbo:** la app será universal; cada persona creará su propio predio. No borrar los predios que ya
   vienen incluidos, pero lo nuevo no debe depender de un predio en particular.
 - Antes de agregar un cultivo, mirar si hay una ficha en `investigacion/`.
+- **Numeración de hileras:** con el norte arriba van de izquierda a derecha: la Hilera 1 es la que está
+  más al oeste y el número crece hacia el este. Vale para todo mapa, plano o diseño, también al girarlo.
 - **App y web van a la par.** Varios módulos existen en los dos lados (`trial_stats.py` ↔ `web/stats.js`,
   `cosecha.py` ↔ `web/cosecha.js`, `timeline.py` ↔ `web/timeline.js`…). Si cambias la lógica de uno,
   cambia el otro o avisa que quedó pendiente.
