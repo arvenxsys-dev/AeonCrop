@@ -7,17 +7,17 @@ empresas, predios o personas.
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
-  Hay doce: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
+  Hay trece, una para cada cultivo: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
   [`manzano.md`](manzano.md), [`vid.md`](vid.md), [`frutilla.md`](frutilla.md), [`nogal.md`](nogal.md),
   [`papa.md`](papa.md), [`trigo.md`](trigo.md), [`maiz.md`](maiz.md),
-  [`tomate.md`](tomate.md) y [`cranberry.md`](cranberry.md), con sus escalas en
+  [`tomate.md`](tomate.md), [`cranberry.md`](cranberry.md) y [`frambuesa.md`](frambuesa.md), con sus escalas en
   [`arandano_bbch.csv`](arandano_bbch.csv),
   [`cerezo_bbch.csv`](cerezo_bbch.csv), [`avellano_estados.csv`](avellano_estados.csv),
   [`manzano_bbch.csv`](manzano_bbch.csv), [`vid_bbch.csv`](vid_bbch.csv),
   [`frutilla_bbch.csv`](frutilla_bbch.csv), [`nogal_estados.csv`](nogal_estados.csv),
   [`papa_bbch.csv`](papa_bbch.csv), [`trigo_bbch.csv`](trigo_bbch.csv),
-  [`maiz_bbch.csv`](maiz_bbch.csv), [`tomate_bbch.csv`](tomate_bbch.csv) y
-  [`cranberry_bbch.csv`](cranberry_bbch.csv).
+  [`maiz_bbch.csv`](maiz_bbch.csv), [`tomate_bbch.csv`](tomate_bbch.csv),
+  [`cranberry_bbch.csv`](cranberry_bbch.csv) y [`frambuesa_bbch.csv`](frambuesa_bbch.csv).
 
 ## Qué tiene hoy cada cultivo en la app
 
@@ -29,7 +29,7 @@ Que un dato esté en la app no significa que esté respaldado: ver «Datos sin f
 
 | Cultivo | Escala BBCH | Calendario esperado | Días grado | Variedades | Mediciones propias | Rendimiento | Sanidad (fichas) | Ficha |
 |---|---|---|---|---|---|---|---|---|
-| Frambuesa | Tiene (64 estados) | Tiene | Tiene | Tiene (10) | Tiene | Tiene | Tiene (90) | Por hacer |
+| Frambuesa | Tiene (64 estados); por corregir | Tiene; maduración atrasada | Tiene | Tiene (10) | Tiene | Tiene | Tiene (90) | [En curso](frambuesa.md) |
 | Arándano | Tiene (27); por corregir | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (89) | [En curso](arandano.md) |
 | Cranberry | Tiene (24); por corregir | Tiene | Prestado, pero sirve | Parcial (5) | Prestado | Parcial | Tiene (54) | [En curso](cranberry.md) |
 | Cerezo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](cerezo.md) |
@@ -65,11 +65,13 @@ buscarles respaldo al hacer cada ficha.
 Avance: la ficha de [arándano](arandano.md) respalda su peso de fruto (1,8 g, el de Brigitta) y pone en
 duda la cuaja del 80 %. En [cranberry](cranberry.md) la base de 5 °C
 y el 1 de septiembre sí tienen respaldo, pero la cuaja es de 30 a 50 % y el fruto pesa más de 1,2 g en casi todas
-las variedades. En frambuesa y arándano la base y el calendario siguen sin respaldo suficiente.
+las variedades. En [frambuesa](frambuesa.md) la base, el
+1 de septiembre y el calendario hasta la floración tienen respaldo; la maduración está atrasada y los 4 g no sirven
+para todas las variedades. En arándano la base y el calendario siguen sin respaldo suficiente.
 En [trigo](trigo.md), INIA sí validó la base de 5 °C, pero contada desde la siembra.
 En [maíz](maiz.md) la base es 10 °C.
 
-Las escalas citan sus fuentes (Meier 2001; Wichura et al. 2024; Villata y Ribera 2019). Solo se ha
+Las escalas citan sus fuentes (Meier 2001, que no incluye frambuesa: la original es Schmid et al. 2001; Wichura et al. 2024; Villata y Ribera 2019). Solo se ha
 leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinciden con ella.
 
 ## Diferencias que verá quien programe
