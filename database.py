@@ -2390,10 +2390,10 @@ class Database:
         return _dt.date.fromisoformat(raw) if raw else None
 
     def set_first_week(self, season: int, start: _dt.date | None) -> None:
-        if start is None:
-            self.execute("DELETE FROM settings WHERE key=?", (f"first_week:{season}",))
-        else:
-            self.set_setting(f"first_week:{season}", start.isoformat())
+        # «Automática» se guarda como nulo, no se borra: un ajuste borrado no viaja con la
+        # sincronización y la fecha fijada volvería desde otro equipo. Las versiones anteriores
+        # leen el nulo como automática (first_week_date).
+        self.set_setting(f"first_week:{season}", start.isoformat() if start else None)
         self.log("update", "first_week", season, start.isoformat() if start else "automática")
 
     def report_first_week(self, season: int) -> int | None:

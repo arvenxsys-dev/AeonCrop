@@ -293,3 +293,50 @@ def test_abrir_una_temporada_vacia_no_cae_en_la_anterior(crop, tmp_path):
             assert db.first_week_of(2026)["start_date"][:10] == "2026-08-10"
     finally:
         crops.activate("frambuesa")
+
+
+@pytest.mark.parametrize("cual", ["marcador", "primera_semana"])
+def test_volver_a_lo_sugerido_viaja_entre_equipos(tmp_path, cual):
+    """Mover en un equipo, sincronizar, volver a lo sugerido y sincronizar en ambos sentidos."""
+    crops.activate("cranberry")
+    fake = FakeDrive()
+    cel, cws, copen, _ = _device(tmp_path, "cel", fake)
+    pc, pws, popen, _ = _device(tmp_path, "pc", fake)
+    a, b = copen(cws.by_code("NV")), popen(pws.by_code("NV"))
+    _llenar(a)
+    movida = dt.date(2026, 8, 3)
+    if cual == "marcador":
+        mover, leer = (lambda db, d: db.set_season_mark(2026, d)), (lambda db: db.season_window(2026)[0])
+        sugerido = dt.date(2026, 7, 1)
+    else:
+        mover, leer = (lambda db, d: db.set_first_week(2026, d)), (lambda db: db.first_week_date(2026))
+        sugerido = None
+
+    def ambos():
+        cel.run()
+        pc.run()
+        cel.run()
+
+    mover(a, movida)
+    ambos()
+    assert leer(a) == leer(b) == movida
+    mover(b, None)                                  # vuelve a lo sugerido en el OTRO equipo
+    ambos()
+    assert leer(a) == leer(b) == sugerido
+    pc.run()
+    cel.run()
+    assert leer(a) == leer(b) == sugerido           # y no vuelve la fecha movida
+    mover(a, movida)                                # se puede mover de nuevo
+    ambos()
+    assert leer(b) == movida
+
+
+def test_el_nulo_se_lee_como_automatico(tmp_path):
+    """Lo que hace la versión anterior (y la app estable): «if raw» sobre el ajuste."""
+    db = Database(str(tmp_path / "x.sqlite3"))
+    db.set_first_week(2026, dt.date(2026, 9, 14))
+    db.set_first_week(2026, None)
+    db.set_season_mark(2026, None)
+    raw = db.get_setting("first_week:2026")
+    assert raw is None and db.first_week_date(2026) is None and T.marks(db) == {}
+    assert db.query_one("SELECT value FROM settings WHERE key='first_week:2026'")["value"] == "null"
