@@ -1,5 +1,5 @@
 clave,cultivo,especie,estados_bbch,calendario,dias_grado,variedades,mediciones,rendimiento,fichas_sanidad,ficha,revisado
-frambuesa,Frambuesa,Rubus idaeus,64,tiene,tiene,10,tiene,tiene,90,por hacer,2026-12-27
+frambuesa,Frambuesa,Rubus idaeus,64,tiene,tiene,10,tiene,tiene,90,en curso,2026-12-29
 arandano,Arándano,Vaccinium corymbosum,27,tiene,prestado,5,prestado,parcial,89,en curso,2026-12-27
 cranberry,Cranberry,Vaccinium macrocarpon,24,tiene,prestado,5,prestado,parcial,54,en curso,2026-12-29
 cerezo,Cerezo,Prunus avium,0,falta,falta,0,falta,falta,0,en curso,2026-12-27
