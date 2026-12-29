@@ -244,3 +244,18 @@ def test_whole_trial_with_one_end_only_moves_without_turning():
     r = G.fit(d, ms, move_only=True)
     assert r["solved"] == ["posición"] and r["row_gap"] == d["row_gap"]
     assert abs(r["geo"]["bearing"] - 7.5) < 1e-6 and r["geo"]["k"] == d["geo"]["k"]
+
+
+def test_fit_avisa_si_la_hilera_1_queda_al_este():
+    """Las marcas mandan (son mediciones): el lado no se cambia, solo se avisa."""
+    import trial_design as T
+    d = T.new_design("Al revés", rows=4)
+    for r in d["rows"]:
+        r["items"] = [{"t": "plot", "code": "A", "rep": 0, "holes": 40, "plants": 40}]
+    d["treatments"] = [{"code": "A"}]
+    for side, aviso in ((1, False), (-1, True)):
+        geo = {"lat": -39.8, "lon": -73.2, "bearing": 10.0, "side": side}
+        ms = {t["key"]: dict(zip(("lat", "lon"), T.to_latlon(geo, t["u"], t["v"])), acc=.5)
+              for t in G.targets(d)}
+        res = G.fit(d, ms)
+        assert res["geo"]["side"] == side and res["al_reves"] is aviso
