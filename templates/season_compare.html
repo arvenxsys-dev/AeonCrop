@@ -28,7 +28,7 @@ table.cmp td.up { color: var(--berry); font-weight: 700; } table.cmp td.dn { col
 {% if d.ahead_txt %}<div class="callout">{{ d.ahead_txt }}</div>{% endif %}
 
 <h2>1 · Calor acumulado: {{ d.cur_name }} vs {{ d.base_name }}</h2>
-<p class="lead">°C·día acumulados desde el 1 de septiembre de cada temporada, día a día. El punto es hoy; la raya muestra cuándo se juntó ese mismo calor en {{ d.ref_names[0] }}.</p>
+<p class="lead">°C·día acumulados desde el {{ gdd_start }} de cada temporada, día a día. El punto es hoy; la raya muestra cuándo se juntó ese mismo calor en {{ d.ref_names[0] }}.</p>
 <div class="card" style="padding:10px">{{ svg_thermal|safe }}
 <div class="gdd-leg"><span style="color:var(--berry)">━ {{ d.cur_name }}</span>{% for n in d.ref_names %}<span>╍ {{ n }}</span>{% endfor %}</div></div>
 <div class="scroll-x" style="margin-top:10px"><table class="cmp">
