@@ -375,7 +375,7 @@ class PreviewTab(MDScreen):
             import degree_days as gd
             p = gdu.predio_of()
             src = gd.MODES[gdu.mode_of(p)][0] if p else ""
-            box.add_widget(MDLabel(text=(f"Estados BBCH según el calor acumulado (T base 5 °C desde el "
+            box.add_widget(MDLabel(text=(f"Estados BBCH según el calor acumulado (T base {gd.tbase_txt()} desde el "
                                          f"{gd.start_txt()}) · temperaturas de {p['name']}: {src}." if p else
                                          "Cree un predio (perfil Predio) para cargar sus temperaturas."),
                                    font_style="Caption", adaptive_height=True,
@@ -490,7 +490,7 @@ class PreviewTab(MDScreen):
         s = res["series"]
         n = len(d["rows"])
         ids.headline.text = (f"{n} {'unidad' if n == 1 else 'unidades'} con estados BBCH · "
-                             f"T base {gd.fmt(s.tbase)} °C desde el {gd.start_txt()}"
+                             f"T base {gd.tbase_txt(s.tbase)} desde el {gd.start_txt()}"
                              + (" · Open-Meteo (estimación de la zona)" if res.get("ref_days") else
                                 " · datos propios"))
         from kivy.uix.gridlayout import GridLayout

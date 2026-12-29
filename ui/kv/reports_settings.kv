@@ -126,7 +126,7 @@
                 c1: "#B8642E"
                 c2: "#7A3A12"
                 title: "Fenología y días grado"
-                desc: "Estados BBCH según el calor acumulado (°C·día, base 5 °C desde el " + gd.start_txt() + ") y pronóstico del próximo hito."
+                desc: "Estados BBCH según el calor acumulado (°C·día, base " + gd.tbase_txt() + " desde el " + gd.start_txt() + ") y pronóstico del próximo hito."
                 on_go: root.gdd_generate()
                 Muted:
                     id: gdd_info
@@ -343,7 +343,7 @@
                     id: mark_text
                 GhostButton:
                     icon: "calendar-edit"
-                    text: "Mover el inicio"
+                    text: "Cambiar el inicio"
                     on_release: root.pick_mark()
                 MDBoxLayout:
                     id: mark_reset

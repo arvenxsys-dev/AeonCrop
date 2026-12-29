@@ -1038,10 +1038,9 @@ class VarietyScreen(SectorIrrigationMixin, MDScreen):
 
     def _annual_notice(self):
         """Aviso si algo de esta ficha se escribió en esta temporada y quedó en la siguiente."""
-        import temporada
+        from ui.settings_ui import annual_items, optional_button
         a = app()
-        n = len(temporada.annual_pending(a.db, a.season, self.variety_id))
-        from ui.settings_ui import optional_button
+        n = len(annual_items(a.db, a.season, self.variety_id))
         optional_button(self.ids.annual_box, bool(n), "calendar-arrow-left",
                         f"{n} dato{'' if n == 1 else 's'} de esta ficha en la temporada siguiente", self._annual_move)
 
