@@ -358,15 +358,18 @@ def next_target(d: dict, ms: dict | None = None, row: int | None = None) -> dict
         return None
     if row is None:
         row = last["row"] if last else rows[0]
+    far = max((t["u"] for t in tg if last and t["row"] == last["row"]), default=0) / 2
     if last and last["row"] == row:
+        # con una sola marca en la hilera, se viene del extremo más cercano a ella
         here = last["u"]
-        sense = (1 if last["u"] > prev["u"] else -1) if prev else (-1 if last["end"] == "tail" else 1)
+        sense = (1 if last["u"] > prev["u"] else -1) if prev else (-1 if last["u"] > far else 1)
     else:
-        here, sense = None, 1
+        # hilera recién empezada: por el extremo donde quedó la última marca de la otra (ida y vuelta)
+        here, sense = None, (-1 if last and last["u"] > far else 1)
     mine = [t for t in tg if t["row"] == row and t["key"] not in done]
     if mine:
         if here is None:
-            return min(mine, key=lambda t: t["u"])
+            return (min if sense > 0 else max)(mine, key=lambda t: t["u"])
         ahead = [t for t in mine if (t["u"] - here) * sense > 0]
         return min(ahead or mine, key=lambda t: abs(t["u"] - here))
     # hilera completa: la vecina en el orden de las hileras, desde el extremo donde se terminó

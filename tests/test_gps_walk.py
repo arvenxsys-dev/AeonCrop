@@ -217,3 +217,28 @@ def test_caminata_de_ida_y_vuelta_por_dos_hileras_con_ruido():
     G.apply(d, r)
     despues = error(d["geo"])
     assert despues < antes and despues < 3.0, (antes, despues)
+
+
+def test_ida_y_vuelta_propone_en_el_sentido_en_que_se_avanza():
+    """Se termina la hilera 1 en el pie y se vuelve por la 2: los límites se proponen del pie a la
+    cabecera, también si se salta el primero."""
+    import trial_design as T
+    from ui import gps_walk as W
+    d = T.new_design("Ida y vuelta", rows=2)
+    plots = [{"t": "plot", "code": c, "rep": 0, "holes": 40, "plants": 40} for c in ("A", "B")]
+    borde = {"t": "gap", "kind": "borde", "holes": 10}
+    d["rows"] = [{"name": f"Hilera {i}", "items": [dict(borde), *map(dict, plots), dict(borde)]} for i in (1, 2)]
+    for salta in (0, 1):
+        ms, skip, row, seg = {}, set(), 0, 0
+        for r, vuelta in ((0, False), (1, True)):
+            ts = sorted(W.row_targets(d, r), key=lambda t: t["u"], reverse=vuelta)
+            for n, t in enumerate(ts):
+                nxt = W.next_target(d, row, ms, skip)
+                assert nxt and nxt["key"] == t["key"], (salta, r, n, nxt and nxt["label"])
+                seg += 1
+                if r == 1 and n < salta:
+                    skip.add(t["key"])
+                    continue
+                ms[t["key"]] = {"key": t["key"], "t": f"2026-12-29T10:00:{seg:02d}"}
+                row = W.advance_row(d, row, ms, skip)
+        assert W.next_target(d, row, ms, skip) is None
