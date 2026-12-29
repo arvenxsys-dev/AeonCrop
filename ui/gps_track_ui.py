@@ -188,8 +188,7 @@ class GpsTrackScreen(PlMapScreen):
         stage.add_widget(self.map)
         self._buttons(stage)
         self._sheet(sheet)
-        self._zones_prev = getattr(self, "_zones", None) or getattr(self, "_zones_prev", None)
-        self._zones = None
+        self._zones = self._zones_prev = None      # otro ensayo: los avisos parten de cero
         Clock.schedule_once(lambda *_: self.show_trial(animate=False), 0)
 
     def _buttons(self, stage):
