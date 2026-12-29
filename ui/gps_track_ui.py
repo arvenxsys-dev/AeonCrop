@@ -40,6 +40,16 @@ def _fmt_m(m):
     return f"{m:.1f} m" if m < 100 else f"{m:.0f} m"
 
 
+AL_REVES = ("Con estas marcas la Hilera 1 queda al este de la última, al revés de lo normal (con el norte "
+            "arriba, la Hilera 1 es la más al oeste). Revise que cada marca sea de su hilera y de su extremo; no "
+            "se cambió nada solo.")
+
+
+def fit_warnings(r: dict) -> list[str]:
+    """Avisos de un ajuste por revisar antes de guardarlo (no cambian nada solos)."""
+    return [t for t in (r.get("warn"), AL_REVES if r.get("al_reves") else None) if t]
+
+
 # ============================================================================ el mapa
 class GpsMap(TrialMap):
     """El Mapa de ensayos con mi posición (y su círculo de precisión) y las marcas GPS."""
@@ -343,8 +353,8 @@ class GpsTrackScreen(PlScreen):
             if "distancia entre hileras" in r["solved"]:
                 lines.append(f"Distancia entre hileras: {r['row_gap']:.2f} m")
             k.add_widget(lbl("\n".join(lines), 13, False, theme.MUTED))
-            if r.get("warn"):
-                k.add_widget(lbl(r["warn"], 13, True, "#C0392B"))
+            for text in fit_warnings(r):
+                k.add_widget(lbl(text, 13, True, "#C0392B"))
             if self._ends() or len({key.split(":")[1] for key in ms}) == 2:
                 k.add_widget(pills_row([("Cada hilera a sus marcas", lambda: self.set_mode("rows"), per_row, None, GREEN),
                                         ("Todo parejo", lambda: self.set_mode("whole"), not per_row, None, GREEN)], 34))
@@ -588,6 +598,8 @@ class GpsTrackScreen(PlScreen):
         if len(G.marks(self.d)) == 1 and not ends:
             app().toast("Con 1 marca solo se mueve: ubique antes el ensayo en el mapa o marque otro punto")
         self.preview = r
+        if r.get("al_reves"):
+            app().toast("Revise las marcas: la Hilera 1 quedaría al este")
         self.refresh()
         Clock.schedule_once(lambda *_: self.show_trial(), 0)
 

@@ -83,6 +83,24 @@ def to_latlon(plan, x, y):
     return (y + g["y0"]) / g["ky"], (x + g["x0"]) / g["kx"]
 
 
+# ------------------------------------------------------------ orden de las hileras
+def side_for(d: dict, bearing: float, flip: bool = False) -> int:
+    """Lado hacia donde siguen las hileras: el de la regla (con el norte arriba, la Hilera 1 es la más
+    al oeste y el número crece hacia el este; ver CLAUDE.md) o, si la persona lo dio vuelta a mano
+    («Hileras al otro lado»), el contrario: esa excepción se conserva al girar."""
+    side = T.default_side(d, bearing)
+    return -side if flip else side
+
+
+def row1_east(d: dict, geo: dict) -> bool:
+    """¿La Hilera 1 queda más al este que la última? (contra la regla de numeración)."""
+    n = len(d.get("rows") or [])
+    if n < 2:
+        return False
+    gap = float(d.get("row_gap") or T.ROW_GAP)
+    return T.offset(geo, 0, 0)[0] - T.offset(geo, 0, (n - 1) * gap)[0] > gap / 2
+
+
 # ============================================================================ el mapa
 def _fill_poly(pts):
     """Relleno de un polígono (cóncavo también) con el teselador de Kivy."""
@@ -876,7 +894,9 @@ class TrialMapScreen(PlScreen):
             x, y = self.map._labels.get(sid) or self.map.to_map(self.map.center_x, self.map.center_y)
             lat, lon = to_latlon(self.p["plan"], x, y)
             geo = T.default_geo(d, lat, lon)
-        self.placing = {"d": d, "geo": dict(geo)}
+        # «flip»: el lado quedó contrario a la regla (a mano, o en una ubicación guardada antes): se conserva
+        flip = int(geo.get("side", 1)) != T.default_side(d, geo["bearing"])
+        self.placing = {"d": d, "geo": dict(geo), "flip": flip}
         self.map.chosen = d["uid"]
         self.map.picked = []
         self.load_trials()
@@ -890,11 +910,12 @@ class TrialMapScreen(PlScreen):
         u0, v0, u1, v1 = T.extent(d)
         return T.to_latlon(geo, (u0 + u1) / 2, (v0 + v1) / 2)
 
-    def _recenter(self, lat, lon, bearing=None):
+    def _recenter(self, lat, lon, bearing=None, side=None):
+        """Deja el centro del ensayo en (lat, lon). Sin bearing ni side, conserva los de ahora."""
         p = self.placing
         g = T.default_geo(p["d"], lat, lon)
         g["bearing"] = p["geo"]["bearing"] if bearing is None else bearing % 360
-        g["side"] = p["geo"]["side"]
+        g["side"] = p["geo"]["side"] if side is None else side
         # default_geo centra con su propio rumbo: se vuelve a centrar con el elegido
         u0, v0, u1, v1 = T.extent(p["d"])
         e, n = T.offset(g, (u0 + u1) / 2, (v0 + v1) / 2)
@@ -905,8 +926,12 @@ class TrialMapScreen(PlScreen):
         self.place_ui()
 
     def rotate(self, deg):
+        """Gira el ensayo sobre su centro; el lado se recalcula con la regla de numeración."""
+        p = self.placing
         lat, lon = self._center()
-        self._recenter(lat, lon, self.placing["geo"]["bearing"] + deg)
+        bearing = (p["geo"]["bearing"] + deg) % 360
+        self._recenter(lat, lon, bearing, side_for(p["d"], bearing, p["flip"]))
+        self._warn_row1()
 
     def nudge(self, de, dn):
         g = self.placing["geo"]
@@ -919,9 +944,17 @@ class TrialMapScreen(PlScreen):
         self._recenter(*to_latlon(self.p["plan"], x, y))
 
     def flip_side(self):
-        self.placing["geo"]["side"] = -self.placing["geo"].get("side", 1)
-        lat, lon = self._center()
-        self._recenter(lat, lon)
+        """«Hileras al otro lado»: alterna entre la regla y la excepción a mano (el ensayo no se mueve)."""
+        p = self.placing
+        lat, lon = self._center()                  # antes de cambiar el lado: el centro es el de ahora
+        p["flip"] = not p["flip"]
+        self._recenter(lat, lon, side=side_for(p["d"], p["geo"]["bearing"], p["flip"]))
+        self._warn_row1()
+
+    def _warn_row1(self):
+        p = self.placing
+        if p["flip"] and row1_east(p["d"], p["geo"]):
+            app().toast("La Hilera 1 queda al este")
 
     def place_ui(self):
         box = self.panel
@@ -948,6 +981,9 @@ class TrialMapScreen(PlScreen):
                 self.load_trials()
         f_gap.bind(focus=lambda w, f: None if f else gap())
         k.add_widget(f_gap)
+        if p["flip"] and row1_east(p["d"], p["geo"]):
+            k.add_widget(lbl("La Hilera 1 queda al este (dado vuelta a mano). Lo normal, con el norte arriba, es "
+                             "la Hilera 1 al oeste y que el número crezca hacia el este.", 12, False, "#B4530A"))
         k.add_widget(buttons([("Hileras al otro lado", self.flip_side, "g")], 40))
         k.add_widget(buttons([("Cancelar", self.cancel_place, "g"), ("Guardar ubicación", self.save_place, "p")], 46))
         box.add_widget(k)
