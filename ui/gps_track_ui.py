@@ -76,6 +76,8 @@ class Arrow(MDIcon):
 class GpsMap(TrialMap):
     """El Mapa de ensayos con mi posición (y su círculo de precisión) y las marcas GPS."""
 
+    SAT_EXTRA = 2               # acercar hasta 4x el nivel más fino de la imagen satelital (se amplía, queda borroso pero se ve)
+
     def __init__(self, plan, on_pick, **kw):
         super().__init__(plan, on_pick, **kw)
         self.me = None              # (lat, lon, precisión)
@@ -103,12 +105,12 @@ class GpsMap(TrialMap):
         px, py = to_plan(self.plan, *self.me[:2])
         x = self.width / 2 + (px - mw / 2) * s + pan[0]
         y = self.height / 2 + (py - mh / 2) * s + pan[1]
-        R = max(dp(7), self.me[2] * s)
+        R = max(dp(6), self.me[2] * s)
         halo, ring, white, dot = self._me_ins
         halo.pos, halo.size = (x - R, y - R), (2 * R, 2 * R)
         ring.circle = (x, y, R)
-        white.pos = (x - dp(8), y - dp(8))
-        dot.pos = (x - dp(6), y - dp(6))
+        white.pos = (x - dp(6), y - dp(6))
+        dot.pos = (x - dp(4.5), y - dp(4.5))
         return True
 
     def _overlay(self, ts):
@@ -122,36 +124,37 @@ class GpsMap(TrialMap):
             Line(circle=(x, y, dp(11)), width=dp(1.6), dash_length=dp(4), dash_offset=dp(3))
             Line(points=[x - dp(6), y, x + dp(6), y], width=dp(1.2))
             Line(points=[x, y - dp(6), x, y + dp(6)], width=dp(1.2))
-        for lat, lon, text, col, sel in self.mks:
+        if self.me:
+            lat, lon, acc = self.me
             x, y = P(lat, lon)
-            r = dp(8) if sel else dp(6)
-            Color(0, 0, 0, .35)
-            Ellipse(pos=(x - r - dp(1), y - r - dp(2)), size=(2 * r + dp(2), 2 * r + dp(2)))
+            R = max(dp(6), acc * s)
+            Color(*c(BLUE, .12))
+            halo = Ellipse(pos=(x - R, y - R), size=(2 * R, 2 * R))
+            Color(*c(BLUE, .55))
+            ring = Line(circle=(x, y, R), width=dp(.8))
+            Color(1, 1, 1, .85)
+            white = Ellipse(pos=(x - dp(6), y - dp(6)), size=(dp(12), dp(12)))
+            Color(*c(BLUE, .9))
+            dot = Ellipse(pos=(x - dp(4.5), y - dp(4.5)), size=(dp(9), dp(9)))
+            self._me_ins = (halo, ring, white, dot)
+        for lat, lon, text, col, sel in self.mks:
+            # puntos chicos, para no manchar el dibujo; el nombre solo del elegido o con mucho zoom (si no, se amontonan)
+            x, y = P(lat, lon)
+            r = dp(4.5) if sel else dp(2.6)
+            Color(0, 0, 0, .45)
+            Ellipse(pos=(x - r - dp(.8), y - r - dp(.8)), size=(2 * r + dp(1.6), 2 * r + dp(1.6)))
             Color(*c(col))
             Ellipse(pos=(x - r, y - r), size=(2 * r, 2 * r))
-            Color(1, 1, 1, 1)
-            Line(circle=(x, y, r), width=dp(1.6 if sel else 1.1))
-            if text:
-                tex = self._tex(text, 10)
-                Color(0, 0, 0, .55)
+            Color(1, 1, 1, .9)
+            Line(circle=(x, y, r), width=dp(1 if sel else .6))
+            if text and (sel or self.zoom >= 4):
+                tex = self._tex(text, 9)
+                Color(0, 0, 0, .5)
                 from kivy.graphics import Rectangle, RoundedRectangle
                 RoundedRectangle(pos=(x + r + dp(2), y - tex.height / 2), size=(tex.width + dp(6), tex.height),
                                  radius=[dp(4)])
                 Color(1, 1, 1, 1)
                 Rectangle(texture=tex, size=tex.size, pos=(x + r + dp(5), y - tex.height / 2))
-        if self.me:
-            lat, lon, acc = self.me
-            x, y = P(lat, lon)
-            R = max(dp(7), acc * s)
-            Color(*c(BLUE, .18))
-            halo = Ellipse(pos=(x - R, y - R), size=(2 * R, 2 * R))
-            Color(*c(BLUE, .7))
-            ring = Line(circle=(x, y, R), width=dp(1))
-            Color(1, 1, 1, 1)
-            white = Ellipse(pos=(x - dp(8), y - dp(8)), size=(dp(16), dp(16)))
-            Color(*c(BLUE))
-            dot = Ellipse(pos=(x - dp(6), y - dp(6)), size=(dp(12), dp(12)))
-            self._me_ins = (halo, ring, white, dot)
 
 
 # ============================================================================ pantalla
@@ -323,8 +326,8 @@ class GpsTrackScreen(PlScreen):
         if t and p:
             dist = G.distance_m(lat, lon, *p)
             br = G.bearing_deg(lat, lon, *p)
-            arrow = "↑↗→↘↓↙←↖"[int((br + 22.5) % 360 // 45)]
-            txt += f"  ·  {t['label']}: a {_fmt_m(dist)} {arrow}"
+            rumbo = ("norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste")[int((br + 22.5) % 360 // 45)]
+            txt += f"  ·  {t['label']}: a {_fmt_m(dist)} al {rumbo}"          # Roboto no trae flechas: salían cuadros
         w.markup = True
         w.text = txt
 
@@ -645,7 +648,7 @@ class GpsTrackScreen(PlScreen):
         if arrow is not None and m > W.NEAR_M:
             arrow.bearing = br                 # el mapa tiene el norte arriba
             arrow.opacity = 1
-        lbl_w.text = (f"a {_fmt_m(m)} · ±{self.me[2]:.0f} m de precisión" if m > W.NEAR_M
+        lbl_w.text = (f"a {_fmt_m(m)} al {W.rumbo(br)} · ±{self.me[2]:.0f} m" if m > W.NEAR_M
                       else f"[b]Ya casi: está a {_fmt_m(m)}[/b] · marque al pasar el punto")
         if m <= W.NEAR_M and self._near != nxt["key"]:
             self._near = nxt["key"]

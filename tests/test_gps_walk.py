@@ -75,9 +75,9 @@ def test_guiar_hacia_el_punto_propuesto():
     pt = W.predicted(d["geo"], t)
     lat, lon = pt
     m, br = W.guide((lat - 10 / T.M_LAT, lon), pt)                    # 10 m al sur del punto
-    assert abs(m - 10) < .2 and W.arrow(br) == "↑"
+    assert abs(m - 10) < .2 and W.rumbo(br) == "norte"
     m, br = W.guide((lat, lon + 10 / (T.M_LAT * math.cos(math.radians(lat)))), pt)   # 10 m al este: hay que ir al oeste
-    assert W.arrow(br) == "←"
+    assert W.rumbo(br) == "oeste"
     assert W.predicted(None, t) is None
 
 
