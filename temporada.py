@@ -94,7 +94,8 @@ def week_ref(db, season: int) -> _dt.date:
 def set_start(db, season: int, day: _dt.date | None) -> None:
     """Mueve el marcador de la temporada (None: vuelve al sugerido del cultivo)."""
     if day is None:
-        db.execute("DELETE FROM settings WHERE key=?", (f"{KEY}{season}",))
+        # Nulo y no borrado: un ajuste borrado no viaja, y la fecha movida volvería de otro equipo.
+        db.set_setting(f"{KEY}{season}", None)
     elif day.year != season:
         raise ValueError(f"El inicio de la {ph.season_title(season).lower()} debe ser un día de {season}.")
     else:

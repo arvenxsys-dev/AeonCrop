@@ -11,6 +11,7 @@ import degree_days as gd
 import phenology as ph
 import rendimiento as R
 import season_compare as sc
+from reporter import ReportGenerator
 from database import Database
 from tests.test_core import synthetic_photo
 from workspaces import Workspaces
@@ -162,6 +163,27 @@ def test_cada_cultivo_usa_su_base_y_su_inicio(monkeypatch):
     crops.activate("arandano")
     s = gd.Series([{"day": "2026-10-14", "tmean": 30}, {"day": "2026-10-15", "tmean": 12}], 2026)
     assert (s.total, s.tbase, gd.start_txt(), gd.season_end(2026)) == (2, 10, "15 de octubre", dt.date(2027, 5, 31))
+
+
+# ---------------------------------------------------------------- tope de calor
+def test_tope_de_29_4_a_la_maxima(cran, tmp_path):
+    dias = [{"day": "2026-09-01", "tmin": 2, "tmax": 33},          # (29,4 + 5) / 2 − 5 = 12,2
+            {"day": "2026-09-02", "tmin": 10, "tmax": 20},         # sin recorte: 10
+            {"day": "2026-09-03", "tmin": -3, "tmax": 4},          # (4 + 5) / 2 − 5 < 0: 0
+            {"day": "2026-09-05", "tmean": 35}]                    # solo la media: 35 → 29,4 − 5
+    s = gd.Series(dias, 2026)
+    assert [round(d["gdd"], 2) for d in s.days] == [12.2, 10, 0, 11.95, 24.4]   # el 4: entre 4,5 y 29,4
+    assert s.days[0]["tmean"] == 17.5                                         # el gráfico, la media real
+    db = Database(str(tmp_path / "c.sqlite3"))
+    html = open(ReportGenerator(db, str(tmp_path / "h")).degree_days(2026, dias).path, encoding="utf-8").read()
+    assert "como mucho 29,4 °C" in html
+
+
+@pytest.mark.parametrize("crop", ["frambuesa", "arandano"])
+def test_sin_tope_en_los_otros(crop):
+    crops.activate(crop)
+    s = gd.Series([{"day": "2026-09-01", "tmin": 2, "tmax": 33}], 2026)
+    assert s.days[0]["gdd"] == 17.5 - crops.current().growth.tbase and "media menos" in gd.method_txt()
 
 
 # ---------------------------------------------------------------- escala

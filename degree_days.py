@@ -57,6 +57,16 @@ def tbase_txt(value: float | None = None) -> str:
     return f"{fmt(value)} °C" + (" (provisional)" if g.tbase_provisional and value == g.tbase else "")
 
 
+def method_txt() -> str:
+    """Cómo suma cada día, para los informes."""
+    g = crops.current().growth
+    base = fmt(g.tbase)
+    if g.ttop is None:
+        return f"Cada día suma la temperatura media menos {base} °C (si es menor, suma 0)."
+    return (f"Cada día suma el promedio de la máxima (como mucho {fmt(g.ttop)} °C) y la mínima (como poco "
+            f"{base} °C), menos {base} °C: el calor sobre {fmt(g.ttop)} °C no cuenta.")
+
+
 def start_txt() -> str:
     """«1 de septiembre»."""
     month, day = crops.current().growth.gdd_start
@@ -532,6 +542,18 @@ def delete_day(db, day: str) -> None:
     db.execute("DELETE FROM weather_days WHERE day=?", (day,))
 
 
+def heat_of(row: dict, tbase: float, ttop: float | None) -> float | None:
+    """Temperatura que cuenta para los días grado. Sin tope, la media. Con tope (crops.Growth.ttop):
+    la máxima cortada en el tope y la mínima subida a la base, promediadas. Si el día solo trae la
+    media, la media cortada en el tope."""
+    if ttop is None:
+        return tmean_of(row)
+    if row.get("tmin") not in (None, "") and row.get("tmax") not in (None, ""):
+        return (min(float(row["tmax"]), ttop) + max(float(row["tmin"]), tbase)) / 2
+    t = tmean_of(row)
+    return None if t is None else min(t, ttop)
+
+
 def tmean_of(row: dict) -> float | None:
     if row.get("tmean") is not None:
         return float(row["tmean"])
@@ -547,15 +569,16 @@ class Series:
 
     def __init__(self, rows: list[dict], season: int, tbase: float | None = None,
                  end: _dt.date | None = None):
-        self.season, self.tbase = season, crops.current().growth.tbase if tbase is None else tbase
+        g = crops.current().growth
+        self.season, self.tbase, self.ttop = season, g.tbase if tbase is None else tbase, g.ttop
         self.start = biofix(season)
         end = end or season_end(season)
         known = {}
         for r in rows:
             d = _dt.date.fromisoformat(str(r["day"])[:10])
-            t = tmean_of(r)
-            if self.start <= d <= end and t is not None:
-                known[d] = t
+            t, h = tmean_of(r), heat_of(r, self.tbase, self.ttop)
+            if self.start <= d <= end and t is not None and h is not None:
+                known[d] = (t, h)
         self.days: list[dict] = []
         if not known:
             self.last = None
@@ -565,17 +588,18 @@ class Series:
         dates = sorted(known)
         for i in range(n):
             d = self.start + _dt.timedelta(days=i)
-            t, filled = known.get(d), False
-            if t is None:                                   # sin dato: recta entre vecinos
+            th, filled = known.get(d), False
+            if th is None:                                  # sin dato: recta entre vecinos
                 prev = max((x for x in dates if x < d), default=None)
                 nxt = min((x for x in dates if x > d), default=None)
                 if prev and nxt:
                     f = (d - prev).days / (nxt - prev).days
-                    t = known[prev] + f * (known[nxt] - known[prev])
+                    th = tuple(a + f * (b - a) for a, b in zip(known[prev], known[nxt]))
                 else:
-                    t = known[nxt] if nxt else known[prev]
+                    th = known[nxt] if nxt else known[prev]
                 filled = True
-            g = max(0.0, t - self.tbase)
+            t, h = th
+            g = max(0.0, h - self.tbase)
             acc += g
             self.days.append({"day": d, "tmean": t, "gdd": g, "acc": acc, "filled": filled})
         self._idx = {r["day"]: r for r in self.days}

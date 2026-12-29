@@ -33,7 +33,7 @@ table.gdd td.na { color: var(--muted); }
 </section>
 {% if has_weather %}
 <h2>1 · Temperatura media diaria y días grado acumulados</h2>
-<p class="lead">Cada día suma la temperatura media menos {{ tbase_txt.split(" (")[0] }} (si es menor, suma 0). La curva es el calor acumulado desde el {{ start_txt }}.</p>
+<p class="lead">{{ method_txt }} La curva es el calor acumulado desde el {{ start_txt }}.</p>
 <div class="card" style="padding:10px">{{ svg_temp|safe }}
 <div class="gdd-leg"><span><i style="background:#7FB3D5"></i>T media diaria (°C)</span><span><i style="background:#C9D1D3"></i>bajo la T base</span><span><i class="ln" style="background:var(--berry)"></i>°C·día acumulados</span>{% if has_prev_weather %}<span><i class="ln" style="background:var(--muted)"></i>temporada anterior</span>{% endif %}</div></div>
 <h2>2 · Avance fenológico según días grado</h2>
