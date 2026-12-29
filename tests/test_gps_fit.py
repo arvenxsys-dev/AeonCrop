@@ -475,3 +475,94 @@ def test_tramos_por_parcela_iguales_en_la_web(tmp_path):
             assert w == pytest.approx(list(T.warp(g, r, u, v)), abs=1e-12), (r, u, v)
             assert G.distance_m(*T.to_latlon(g, *T.warp(g, r, u, v)), *ll) < 1e-6
     assert out[0] == out[2]                                   # sin pw (o vacío): idéntico al de hoy
+
+
+# ------------------------------------------------------------------ marca en movimiento
+def _gps(rnd, n, acc=3.0):
+    """Error del GPS de teléfono: un desvío que cambia lento (~2 m) más ruido de cada lectura."""
+    be = bn = 0.0
+    out = []
+    for _ in range(n):
+        be = .9 * be + rnd.gauss(0, .8)
+        bn = .9 * bn + rnd.gauss(0, .8)
+        out.append((be + rnd.gauss(0, .8), bn + rnd.gauss(0, .8), acc + rnd.uniform(-.5, .5)))
+    return out
+
+
+def _track(speed, sense, rnd, ts, bearing=25.0):
+    """Lecturas de un recorrido a `speed` m/s por la hilera (sense +1 o -1); el toque en t = 0."""
+    lat0, lon0 = -39.8, -73.2
+    kx = G.M_LAT * math.cos(math.radians(lat0))
+    b = math.radians(bearing)
+    noise = _gps(rnd, len(ts))
+    fx = []
+    for t, (ne, nn, acc) in zip(ts, noise):
+        s = sense * speed * t
+        e, n = s * math.sin(b) + ne, s * math.cos(b) + nn
+        fx.append((lat0 + n / G.M_LAT, lon0 + e / kx, acc, 1000 + t))
+    return fx, (lat0, lon0), noise
+
+
+@pytest.mark.parametrize("speed", [.5, 1.4, 3.0, 8.0])
+@pytest.mark.parametrize("sense", [1, -1])
+@pytest.mark.parametrize("ventana", ["antes", "alrededor"])
+def test_marca_en_movimiento(speed, sense, ventana):
+    ts = [i * 1.0 for i in range(-6, 1)] if ventana == "antes" else [i * 1.0 for i in range(-4, 4)]
+    err_mov, err_prom, honesto, n = [], [], 0, 60
+    for seed in range(n):
+        rnd = random.Random(seed * 7 + int(speed * 10) + sense)
+        fx, real, noise = _track(speed, sense, rnd, ts)
+        m = G.average_moving(fx, 1000)
+        a = G.average(fx)
+        e = G.distance_m(m["lat"], m["lon"], *real)
+        err_mov.append(e)
+        err_prom.append(G.distance_m(a["lat"], a["lon"], *real))
+        honesto += e <= 2.5 * m["acc"]
+        assert abs(m["speed"] - speed) < 2.0
+        # nunca más preciso que una marca quieta con el mismo GPS
+        quieto = G.average([(real[0] + nn / G.M_LAT, real[1] + ne / (G.M_LAT * math.cos(math.radians(real[0]))),
+                             acc, 1000 + t) for t, (ne, nn, acc) in zip(ts, noise)])
+        assert m["acc"] >= quieto["acc"] - 1e-9
+    media = lambda xs: sum(xs) / len(xs)  # noqa: E731
+    assert honesto >= .85 * n
+    if speed >= 1.4:
+        assert media(err_mov) < media(err_prom)
+    assert media(err_mov) < 4.5
+
+
+def test_marca_en_movimiento_sin_lecturas_suficientes():
+    assert G.average_moving([(-39.8, -73.2, 3, 1000)], 1000) is None
+    assert G.average_moving([(-39.8, -73.2, 3, 1000 + i * .2) for i in range(3)], 1000) is None
+    lejos = [(-39.8, -73.2, 3, 900 + i) for i in range(10)]
+    assert G.average_moving(lejos, 1000) is None                       # lecturas de otro momento
+
+
+# ------------------------------------------------------------------ recorrido
+def test_siguiente_punto_y_error_de_cada_marca():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    tg = G.targets(d, plots=True)
+    row0 = [t["key"] for t in tg if t["row"] == 0]
+    row1 = [t["key"] for t in tg if t["row"] == 1]
+    assert G.next_target(d, {})["key"] == "0:head"
+    ms, t = {}, 0
+    for k in row0[:3]:                                        # de la cabecera hacia el pie
+        t += 1
+        ms[k] = {"key": k, "lat": 0, "lon": 0, "acc": 1, "t": f"2026-12-29T10:00:{t:02d}"}
+    assert G.next_target(d, ms)["key"] == row0[3]
+    for k in row0[3:]:
+        t += 1
+        ms[k] = {"key": k, "lat": 0, "lon": 0, "acc": 1, "t": f"2026-12-29T10:00:{t:02d}"}
+    assert G.next_target(d, ms)["key"] == "1:tail"            # ida y vuelta: la vecina desde el pie
+    t += 1
+    ms["1:tail"] = {"key": "1:tail", "lat": 0, "lon": 0, "acc": 1, "t": f"2026-12-29T10:00:{t:02d}"}
+    assert G.next_target(d, ms)["key"] == row1[-2]            # ahora hacia la cabecera
+    # una marca con la clave «also» (fin de A) cuenta como el punto compartido
+    assert G.next_target(d, {"0:head": ms["0:head"], "0:p:A|0#0:b": dict(ms[row0[1]], key="0:p:A|0#0:b")},
+                         row=0)["key"] == "0:p:B|0#0:b"
+    assert G.next_target(d, {k: {"key": k, "t": "x"} for t_ in tg for k in [t_["key"]]}) is None
+    # predicted y current_ends con las claves de parcela; error de cada marca en res
+    assert set(G.current_ends(d, plots=True)) >= {"0:p:B|0#0:a", "0:p:A|0#0:b"}
+    assert G.predicted(d, "0:p:A|0#0:b") == G.predicted(d, "0:p:B|0#0:a")
+    walk = _walk(d, TRUTH, _stretch(d), noise=.3, seed=2)
+    r = G.fit_rows(d, walk)
+    assert set(r["res"]) == set(walk) and all(v < 2 for v in r["res"].values())
