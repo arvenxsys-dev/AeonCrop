@@ -2,6 +2,8 @@ import json
 import math
 import random
 
+import pytest
+
 import gps_fit as G
 import trial_design as T
 
@@ -244,3 +246,25 @@ def test_whole_trial_with_one_end_only_moves_without_turning():
     r = G.fit(d, ms, move_only=True)
     assert r["solved"] == ["posición"] and r["row_gap"] == d["row_gap"]
     assert abs(r["geo"]["bearing"] - 7.5) < 1e-6 and r["geo"]["k"] == d["geo"]["k"]
+
+
+def test_lado_de_las_hileras_igual_en_la_web(tmp_path):
+    """web/trialmap.js decide el lado como trial_design.default_side, en todos los rumbos."""
+    import math
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("sin Node.js")
+    # Regla de la persona: manda la componente este; de sur a norte solo con hileras casi E-O (< 5°).
+    if T.default_side({}, 60) != 1:
+        pytest.skip("falta unir la regla nueva de trial_design.default_side (Datos)")
+    src = open("web/trialmap.js", encoding="utf-8").read()
+    fn = src[src.index("export function defaultSide"):src.index("export function offset")].replace("export ", "")
+    rumbos = [i / 4 for i in range(360 * 4)] + [84.9, 85.1, 94.9, 95.1, 264.9, 265.1, 274.9, 275.1]
+    js = tmp_path / "s.mjs"
+    js.write_text(fn + f"console.log(JSON.stringify({json.dumps(rumbos)}.map(defaultSide)));")
+    out = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
+    assert out == [T.default_side({}, b) for b in rumbos]
+    for b, s in zip(rumbos, out):                    # la Hilera 1 al oeste: la siguiente queda más al este
+        east = math.cos(math.radians(b)) * s
+        assert east > 0 or (abs(math.cos(math.radians(b))) < math.sin(math.radians(5)) and -math.sin(math.radians(b)) * s > 0), b

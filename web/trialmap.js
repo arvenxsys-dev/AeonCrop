@@ -193,6 +193,13 @@ async function plantasTrials(code) {
 const allEntries = () => [...X.entries(), ...extra];
 
 // ------------------------------------------------------------------ geometría (= trial_design.py)
+// Hacia dónde siguen las hileras (= trial_design.default_side): con el norte arriba, la Hilera 1 es
+// la más al oeste. Manda la componente este; solo si las hileras corren casi exactamente de este a
+// oeste (menos de 5°) se numeran de sur a norte. 1 = a la derecha mirando hacia el pie.
+export function defaultSide(bearing) {
+  const t = bearing * Math.PI / 180, east = Math.cos(t), north = -Math.sin(t);
+  return (Math.abs(east) >= Math.sin(5 * Math.PI / 180) ? east : north) >= 0 ? 1 : -1;
+}
 export function offset(geo, u, v) {
   const t = geo.bearing * Math.PI / 180, s = Math.sin(t), c = Math.cos(t), side = geo.side || 1;
   u *= geo.k || 1;                       // largo real / largo del diseño (lo mide el GPS)
@@ -753,7 +760,7 @@ async function startPlace(e) {
     const c = sectorCenter(predio.plan, where(d)) || [map.getCenter().lat, map.getCenter().lng];
     geo = centered(fp, c[0], c[1], fp.bearing, fp.side);
   }
-  placing = { entry: e, geo, rowGap: d.row_gap || fp.row_gap };
+  placing = { entry: e, geo, rowGap: d.row_gap || fp.row_gap, manual: false };     // la ubicación guardada no se recalcula
   sel = d.uid;
   if (!layers.has(d.uid)) draw(e);
   paintAll();
@@ -776,15 +783,21 @@ function placeUi() {
       <button class="ghost" data-mv="-1,0">←</button><button class="ghost" data-mv="1,0">→</button><span class="muted small">1 m</span></div>
     <div class="dsadd"><label class="muted small">Entre hileras <input id="dsmapgap" class="short" value="${fmt(p.rowGap)}"> m</label>
       <button class="ghost" id="dsmapside">⇄ Hileras al otro lado</button></div>
+    <p id="dsmapside1" class="warn small"></p>
     <div class="dsadd"><button class="ghost" id="dsmapcancel">Cancelar</button><button class="primary" id="dsmapsave">Guardar ubicación</button></div>`;
-  const redraw = () => { draw(p.entry); $("dsmaprot").textContent = `${Math.round(p.geo.bearing)}°`; $("dsmaprotr").value = Math.round(p.geo.bearing); };
+  const redraw = () => {
+    draw(p.entry); $("dsmaprot").textContent = `${Math.round(p.geo.bearing)}°`; $("dsmaprotr").value = Math.round(p.geo.bearing);
+    $("dsmapside1").textContent = sideNote(p.geo);
+  };
+  redraw();
   document.querySelectorAll("#dsmapinfo [data-rot]").forEach((b) => (b.onclick = () => rotate(+b.dataset.rot, redraw)));
   $("dsmaprotr").oninput = (ev) => rotate(+ev.target.value - p.geo.bearing, redraw);
   document.querySelectorAll("#dsmapinfo [data-mv]").forEach((b) => (b.onclick = () => {
     const [de, dn] = b.dataset.mv.split(",").map(Number);
     p.geo.lat += dn / M_LAT; p.geo.lon += de / (M_LAT * Math.cos(p.geo.lat * Math.PI / 180)); redraw();
   }));
-  $("dsmapside").onclick = () => { p.geo.side = -(p.geo.side || 1); redraw(); };
+  // A mano, excepción a la regla: girar la conserva mientras se ubica.
+  $("dsmapside").onclick = () => { p.geo.side = -(p.geo.side || 1); p.manual = true; redraw(); };
   $("dsmapgap").onchange = async (ev) => {
     const v = parseFloat(String(ev.target.value).replace(",", "."));
     if (!(v > 0)) return;
@@ -805,12 +818,21 @@ function placeUi() {
   };
 }
 
-// girar alrededor del centro del ensayo (no de la cabecera)
+// Aviso si la Hilera 1 no queda al oeste (o al sur, con hileras de este a oeste).
+function sideNote(geo) {
+  if ((geo.side || 1) === defaultSide(geo.bearing)) return "";
+  const t = geo.bearing * Math.PI / 180;
+  return Math.abs(Math.cos(t)) >= Math.sin(5 * Math.PI / 180) ? "La Hilera 1 queda al este." : "La Hilera 1 queda al norte.";
+}
+
+// girar alrededor del centro del ensayo (no de la cabecera); el lado sigue la regla, salvo que se
+// haya cambiado a mano con «⇄ Hileras al otro lado»
 function rotate(deg, redraw) {
   const p = placing, fp = fps.get(p.entry.d.uid);
   const cu = (fp.extent[0] + fp.extent[2]) / 2, cv = (fp.extent[1] + fp.extent[3]) / 2;
   const [cLat, cLon] = toLatLon(p.geo, cu, cv);
-  p.geo = centered(fp, cLat, cLon, ((p.geo.bearing + deg) % 360 + 360) % 360, p.geo.side);
+  const bearing = ((p.geo.bearing + deg) % 360 + 360) % 360;
+  p.geo = centered(fp, cLat, cLon, bearing, p.manual ? p.geo.side : defaultSide(bearing));
   redraw();
 }
 
