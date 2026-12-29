@@ -76,6 +76,12 @@ class ZoneTracker:
         self.candidata, self.n = None, 0
         self.ultimo = 0.0
 
+    def seguir(self, otro) -> None:
+        """Sigue donde iba `otro` (el mismo ensayo vuelto a dibujar, p. ej. después de marcar): sin esto
+        avisaría de nuevo «Entras al ensayo» sin haber salido."""
+        if otro:
+            self.actual, self.fila, self.sin_dato, self.ultimo = otro.actual, otro.fila, otro.sin_dato, otro.ultimo
+
     @staticmethod
     def clave(sh: dict):
         return ("plot", sh.get("code", ""), sh.get("rep", 0)) if sh.get("kind") == "plot" else (sh.get("kind"),)

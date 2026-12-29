@@ -159,3 +159,22 @@ def test_cruzar_a_otra_repeticion_del_mismo_tratamiento_tambien_avisa():
         x, y = xy(lat, lon)
         avisos += [a for a in (tr.actualizar(x, y, 3, ahora=len(avisos) * 10 + j) for j in range(2)) if a]
     assert [a["tipo"] for a in avisos] == ["entra", "cambia"] and "Rep." in avisos[1]["texto"]
+
+
+def test_volver_a_dibujar_el_ensayo_no_avisa_de_nuevo():
+    """Después de marcar se rearma el mapa: si se sigue en la misma parcela, no hay otro aviso, y al
+    pasar a la siguiente dice de cuál se viene."""
+    from ui import zone_alerts as Z
+    d = {"treatments": [], "reps": []}
+    shapes = [({"kind": "plot", "code": c, "rep": 0, "row": 0}, [(0, y), (2, y), (2, y + 20), (0, y + 20)])
+              for c, y in (("T1", 0), ("T2", 20))]
+    a = Z.ZoneTracker(shapes, d)
+    assert [bool(a.actualizar(1, 8, 3, ahora=t)) for t in (10, 11)] == [False, True]
+    b = Z.ZoneTracker(shapes, d)
+    b.seguir(a)
+    assert not any(b.actualizar(1, 9, 3, ahora=t) for t in (20, 21, 22))
+    b.actualizar(1, 32, 3, ahora=30)
+    assert b.actualizar(1, 33, 3, ahora=31)["texto"] == "Pasas de T1 a T2"
+    nuevo = Z.ZoneTracker(shapes, d)
+    nuevo.seguir(None)                       # otro ensayo: parte de cero
+    assert nuevo.sin_dato

@@ -246,6 +246,8 @@ class GpsTrackScreen(PlScreen):
         if getattr(self, "_zones", None) is None:
             shapes = [(sh, poly) for uid, sh, poly, _d in self.map._shapes if uid == self.uid]
             self._zones = Z.ZoneTracker(shapes, T.normalize(self.d)) if shapes else False
+            if self._zones:
+                self._zones.seguir(getattr(self, "_zones_prev", None))
         if not self._zones:
             return
         x, y = to_plan(self.p["plan"], lat, lon)
@@ -398,7 +400,7 @@ class GpsTrackScreen(PlScreen):
         body.add_widget(self.map)
         self.gps_lbl = lbl("Buscando satélites…", 13.5, True, GREEN)
         body.add_widget(self.gps_lbl)
-        self._zones = None
+        self._zones = self._zones_prev = None
         self._zone_box = MDBoxLayout(orientation="vertical", adaptive_height=True)
         self.zone_lbl = None
         body.add_widget(self._zone_box)
@@ -445,6 +447,7 @@ class GpsTrackScreen(PlScreen):
             mks.append((m["lat"], m["lon"], short, _acc_color(m.get("acc") or 9), k == self.sel))
         goal = self._ends().get(self.sel) if self.sel and self.sel not in G.marks(self.d) else None
         self.map.set_gps(mks=mks, goal=goal)
+        self._zones_prev = getattr(self, "_zones", None) or getattr(self, "_zones_prev", None)
         self._zones = None                   # el dibujo cambió: se vuelve a armar en la próxima lectura
         self.fill_panel(res)
         self.gps_state()
@@ -598,7 +601,7 @@ class GpsTrackScreen(PlScreen):
             self.walk_lbl = None
             self.walk_arrow = None
             k.add_widget(lbl("Hilera completa. Pase a la siguiente o termine para ajustar el ensayo.", 13, False, theme.MUTED))
-        z = getattr(self, "_zones", None)      # nunca vacía: una etiqueta sin texto deja un hueco hasta la próxima lectura
+        z = getattr(self, "_zones", None) or getattr(self, "_zones_prev", None)      # nunca vacía: una etiqueta sin texto deja un hueco hasta la próxima lectura
         donde = ("Estás en: [b]" + z.nombre(z.actual) + "[/b]") if z and not z.sin_dato else "Buscando en qué parcela estás…"
         self.walk_zone = lbl(donde + (f"\n{self._walk_msg}" if self._walk_msg else ""), 12.5, False, theme.MUTED)
         self.walk_zone.markup = True
