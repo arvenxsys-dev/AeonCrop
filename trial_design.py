@@ -82,6 +82,17 @@ def _row_adj(g: dict, n: int) -> dict:
     return {"adj": adj} if adj and len(adj) == n and all(len(a) == 4 for a in adj) else {}
 
 
+def _row_pw(g: dict, n: int) -> dict:
+    """geo["pw"] (tramos de cada hilera entre marcas GPS de las parcelas, ver warp) si calza con
+    las n hileras; si no, sin él (gps_fit.refresh lo vuelve a calcular desde las marcas)."""
+    try:
+        pw = [sorted([float(x) for x in k] for k in row) for row in g.get("pw") or []]
+    except (TypeError, ValueError):
+        return {}
+    ok = pw and len(pw) == n and all(len(k) == 3 for row in pw for k in row) and any(pw)
+    return {"pw": pw} if ok else {}
+
+
 def normalize(d: dict) -> dict:
     """Completa lo que falte (diseños viejos o armados a mano)."""
     d = dict(d or {})
@@ -103,7 +114,7 @@ def normalize(d: dict) -> dict:
     d["geo"] = ({"lat": float(g["lat"]), "lon": float(g["lon"]), "bearing": float(g.get("bearing", 0)) % 360,
                  "side": -1 if g.get("side", 1) in (-1, "-1") else 1,
                  **({"k": min(2.0, max(.5, float(g["k"])))} if g.get("k") not in (None, "", 1, 1.0) else {}),
-                 **_row_adj(g, len(d.get("rows") or []))}
+                 **_row_adj(g, len(d.get("rows") or [])), **_row_pw(g, len(d.get("rows") or []))}
                 if isinstance(g, dict) and g.get("lat") is not None and g.get("lon") is not None else None)
     trs = []
     for i, t in enumerate(d.get("treatments") or []):
@@ -566,14 +577,35 @@ def offset(geo: dict, u: float, v: float) -> tuple[float, float]:
 
 
 def warp(geo: dict, row: int, u: float, v: float) -> tuple[float, float]:
-    """(u, v) de un punto de la hilera `row` con el ajuste propio de esa hilera (marcas GPS de
-    inicio y fin): geo["adj"][row] = [corrimiento, estiramiento, desvío, giro]. Es lineal a lo
-    largo de la hilera: las parcelas conservan sus proporciones. Igual en web/trialmap.js."""
+    """(u, v) de un punto de la hilera `row` con el ajuste propio de esa hilera. Igual en
+    web/trialmap.js.
+
+    1. geo["adj"][row] = [corrimiento, estiramiento, desvío, giro] (marcas de inicio y fin): lineal
+       a lo largo de la hilera, las parcelas conservan sus proporciones.
+    2. geo["pw"][row] = [[u, du, dv], …] (marcas de inicio y fin de parcelas, gps_fit): nodos por u
+       del diseño, el primero y el último con du = dv = 0; entre nodos, la corrección se interpola
+       en línea recta: cada tramo se estira por separado. Fuera de los nodos, 0."""
+    _u0 = u
     adj = geo.get("adj") or []
-    if not 0 <= row < len(adj):
-        return u, v
-    a, b, c_, e = adj[row]
-    return a + u * (1 + b), v + c_ + e * u
+    if 0 <= row < len(adj):
+        a, b, c_, e = adj[row]
+        u, v = a + u * (1 + b), v + c_ + e * u
+    pw = geo.get("pw") or []
+    if 0 <= row < len(pw) and pw[row]:
+        du, dv = _pw_at(pw[row], _u0)
+        u, v = u + du, v + dv
+    return u, v
+
+
+def _pw_at(knots: list, u: float) -> tuple[float, float]:
+    """Corrección (du, dv) en u, interpolada entre los nodos de geo["pw"][hilera]."""
+    if not knots or u <= knots[0][0] or u >= knots[-1][0]:
+        return 0.0, 0.0
+    for (u0, a0, b0), (u1, a1, b1) in zip(knots, knots[1:]):
+        if u0 <= u <= u1:
+            f = (u - u0) / (u1 - u0) if u1 > u0 else 0.0
+            return a0 + (a1 - a0) * f, b0 + (b1 - b0) * f
+    return 0.0, 0.0
 
 
 def to_latlon(geo: dict, u: float, v: float) -> tuple[float, float]:
@@ -597,8 +629,9 @@ def default_geo(d: dict, lat: float, lon: float) -> dict:
     geo = {"lat": lat, "lon": lon, "bearing": b, "side": default_side(d, b)}
     if (d.get("geo") or {}).get("k"):          # conserva el largo real medido con GPS
         geo["k"] = d["geo"]["k"]
-    if (d.get("geo") or {}).get("adj"):        # y el ajuste de cada hilera
-        geo["adj"] = d["geo"]["adj"]
+    for k in ("adj", "pw"):                    # y el ajuste de cada hilera y de sus tramos
+        if (d.get("geo") or {}).get(k):
+            geo[k] = d["geo"][k]
     u0, v0, u1, v1 = extent(d)
     e, n = offset(geo, (u0 + u1) / 2, (v0 + v1) / 2)
     geo["lat"] -= n / M_LAT
@@ -609,7 +642,10 @@ def default_geo(d: dict, lat: float, lon: float) -> dict:
 def footprint_geo(d: dict, geo: dict | None = None) -> list[dict]:
     """Los rectángulos en lat/lon (esquinas: cabecera-izq, pie-izq, pie-der, cabecera-der)."""
     d = normalize(d)
-    geo = geo or d["geo"]
+    if geo is None:
+        import gps_fit                        # ajuste por tramos perdido (versión anterior): se recalcula
+        gps_fit.refresh(d)
+        geo = d["geo"]
     out = []
     for sh in footprint(d):
         sh = dict(sh)
@@ -622,6 +658,8 @@ def footprint_geo(d: dict, geo: dict | None = None) -> list[dict]:
 def footprint_json(design_json: str) -> str:
     """Para la web (Pyodide): los rectángulos en metros (la web los ubica y los mueve en vivo)."""
     d = normalize(json.loads(design_json))
+    import gps_fit
+    gps_fit.refresh(d)
     return json.dumps({"shapes": footprint(d), "bearing": default_bearing(d),
                        "side": default_side(d, default_bearing(d)), "geo": d["geo"], "row_gap": d["row_gap"],
                        "extent": extent(d)}, ensure_ascii=False)

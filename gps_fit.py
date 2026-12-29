@@ -10,6 +10,10 @@ de verdad las hileras (k = largo real / largo del diseño) y la distancia entre 
 
 Dos formas: `fit` mueve el ensayo parejo (todas las hileras iguales; las marcas se promedian)
 y `fit_rows` además estira o acorta CADA hilera para que empiece y termine justo en sus marcas.
+
+Marcas de parcela (targets(d, plots=True)): el inicio y el fin de cada parcela. Con ellas
+`fit_rows` estira cada TRAMO de la hilera por separado (geo["pw"], ver trial_design.warp). Solo
+cambia dónde se dibuja: largos, hoyos, plantas y tratamientos del diseño no se tocan.
 """
 from __future__ import annotations
 
@@ -57,18 +61,73 @@ def average(fixes: list[tuple]) -> dict | None:
 
 
 # ------------------------------------------------------------------ marcas del diseño
-def targets(d: dict) -> list[dict]:
-    """Los puntos que se pueden marcar: inicio y fin de cada hilera (u, v en metros)."""
+def plot_key(row: int, code: str, rep: int, occ: int, end: str) -> str:
+    """Clave de la marca de inicio («a») o fin («b») de una parcela: «3:p:T2|1#0:a» (hilera 3,
+    tratamiento T2, repetición 1, primera vez en la hilera). No choca con «3:head» ni «3:tail»."""
+    return f"{row}:p:{code}|{rep}#{occ}:{end}"
+
+
+def targets(d: dict, plots: bool = False) -> list[dict]:
+    """Los puntos que se pueden marcar: inicio y fin de cada hilera (u, v en metros) y, con
+    plots, el inicio y fin de cada parcela (una parcela cortada por un drenaje o chicote es una).
+
+    Un mismo punto es una sola marca: si una parcela termina donde empieza la siguiente, la marca
+    lleva la clave del inicio de la siguiente y «also» con la del fin de la anterior; si empieza o
+    termina en el extremo de la hilera, vale la marca de ese extremo. end: head | tail | plot."""
     d = T.normalize(d)
     out = []
     for i, row in enumerate(d["rows"]):
         L = T.row_length(row, d["spacing"])
         if L <= 0:
             continue
-        for end in ENDS:
-            out.append({"key": f"{i}:{end}", "row": i, "end": end, "row_name": row["name"],
-                        "label": f"{END_NAME[end]} · {row['name']}", "u": 0.0 if end == "head" else L,
-                        "v": i * d["row_gap"]})
+        v = i * d["row_gap"]
+        head = {"key": f"{i}:head", "row": i, "end": "head", "row_name": row["name"], "also": [],
+                "label": f"{END_NAME['head']} · {row['name']}", "u": 0.0, "v": v}
+        tail = {"key": f"{i}:tail", "row": i, "end": "tail", "row_name": row["name"], "also": [],
+                "label": f"{END_NAME['tail']} · {row['name']}", "u": L, "v": v}
+        mid: list[dict] = []
+        if plots:
+            pos, seen = T.positions(row, d["spacing"]), {}
+            for g in T.groups(row):
+                occ = seen[(g["code"], g["rep"])] = seen.get((g["code"], g["rep"]), -1) + 1
+                name = _plot_name(d, g)
+                for end, u in (("a", pos[g["parts"][0]][0]), ("b", pos[g["parts"][-1]][1])):
+                    key = plot_key(i, g["code"], g["rep"], occ, end)
+                    text = f"{'Inicio' if end == 'a' else 'Fin'} de {name}"
+                    at = head if u <= 1e-6 else tail if u >= L - 1e-6 else next(
+                        (t for t in mid if abs(t["u"] - u) < 1e-6), None)
+                    if at is None:
+                        at = {"key": key, "row": i, "end": "plot", "row_name": row["name"], "also": [],
+                              "texts": [text], "u": round(u, 4), "v": v}
+                        mid.append(at)
+                    elif at["end"] == "plot" and end == "a":     # fin de una e inicio de la otra
+                        at["also"].append(at["key"])
+                        at["key"] = key
+                        at["texts"].append(text)
+                    else:
+                        at["also"].append(key)
+                        if at["end"] == "plot":
+                            at["texts"].append(text)
+        for t in mid:                          # «Fin de A · Rep. I / inicio de B · Rep. I · Hilera 3»
+            texts = t.pop("texts")
+            t["label"] = " / ".join([texts[0]] + [x[0].lower() + x[1:] for x in texts[1:]]) + f" · {row['name']}"
+        out += [head] + sorted(mid, key=lambda t: t["u"]) + [tail]
+    return out
+
+
+def _plot_name(d: dict, g: dict) -> str:
+    reps = d.get("reps") or []
+    rep = reps[g["rep"]]["name"] if g["rep"] < len(reps) else f"R{g['rep'] + 1}"
+    return f"{g['code']} · {rep}"
+
+
+def _target_map(d: dict, plots: bool = False) -> dict:
+    """{clave: target}, también con las claves de «also» (la misma marca sirve para las dos)."""
+    out = {}
+    for t in targets(d, plots):
+        out[t["key"]] = t
+        for k in t["also"]:
+            out.setdefault(k, t)
     return out
 
 
@@ -238,9 +297,14 @@ def fit_rows(d: dict, ms: dict | None = None, ends: dict | None = None) -> dict 
     """
     d = T.normalize(d)
     tg = {t["key"]: t for t in targets(d)}
-    ms = {k: m for k, m in (ms if ms is not None else marks(d)).items() if k in tg}
+    every = ms if ms is not None else marks(d)
+    ms = {k: m for k, m in every.items() if k in tg}
     if not ms:
-        return None
+        if not d["geo"] or not _plot_marks(d, every):
+            return None
+        # solo marcas de parcelas: el ensayo queda donde está y se ajustan sus tramos
+        r = {"geo": dict(d["geo"]), "row_gap": d["row_gap"], "rms": 0.0, "res": {}, "solved": []}
+        return _with_pieces(d, r, every)
     ends = {k: p for k, p in (ends or current_ends(d)).items() if k in tg}
     strong = dict(ms)
     for end in ENDS:
@@ -281,7 +345,116 @@ def fit_rows(d: dict, ms: dict | None = None, ends: dict | None = None) -> dict 
     r.update(rows=info, res={k: 0.0 for k in ms}, rms=round(math.sqrt(sum(x * x for x in off) / len(off)), 2),
              solved=["posición", "rumbo", "largo de cada hilera"]
              + (["distancia entre hileras"] if len(d["rows"]) > 1 else []))
+    return _with_pieces(d, r, every)
+
+
+# ------------------------------------------------------------------ tramos entre parcelas
+PIECE_S = 1.5        # m: cuánto puede diferir de verdad un límite de parcela de lo que da el
+#                      diseño estirado (supuesto). Pondera cada marca: con precisión ±acc se usa
+#                      PIECE_S² / (PIECE_S² + acc²) de la corrección (RTK ≈ toda; teléfono, menos)
+PIECE_RATIO = (.5, 2.0)    # un tramo no puede quedar a menos de la mitad ni a más del doble…
+PIECE_MIN = .1             # …ni medir menos que esto (m), salvo que la precisión lo explique
+
+
+def _plot_marks(d: dict, ms: dict) -> dict:
+    tg = _target_map(d, plots=True)
+    out = {}
+    for k, m in ms.items():
+        t = tg.get(k)
+        if t and t["end"] == "plot" and m.get("lat") is not None:
+            prev = out.get(t["key"])
+            if prev is None or float(m.get("acc") or 3) < float(prev[1].get("acc") or 3):
+                out[t["key"]] = (t, m)          # dos marcas del mismo punto: la más precisa
+    return out
+
+
+def pieces(d: dict, geo: dict, ms: dict | None = None) -> tuple[list, list]:
+    """(geo["pw"], avisos) para `geo` (con su adj) y las marcas de parcelas.
+
+    Cada marca corre su punto de la hilera hacia donde se midió, ponderada por su precisión. Una
+    marca que deja un tramo dado vuelta o un estiramiento que la precisión del GPS no explica no
+    se usa: va a los avisos [{"key", "label", "text"}]."""
+    d = T.normalize(d)
+    ms = _plot_marks(d, ms if ms is not None else marks(d))
+    gap = d["row_gap"]
+    pw: list = [[] for _ in d["rows"]]
+    warns = []
+    k = geo.get("k", 1.0)
+    for i, row in enumerate(d["rows"]):
+        L = T.row_length(row, d["spacing"])
+        lin = dict(geo, pw=None)
+        mine = []
+        for t, m in ms.values():
+            if t["row"] == i:
+                U, V = _uv(geo, m["lat"], m["lon"])
+                Ul, Vl = T.warp(lin, i, t["u"], t["v"])
+                mine.append((abs(U - Ul), float(m.get("acc") or 3), t, U, V, Ul, Vl))
+        if L <= 0 or not mine:
+            continue
+        # Primero las que menos se alejan del diseño (y las más precisas): si dos quedaron cambiadas,
+        # ninguna de las dos se usa, en vez de aceptar la primera y culpar a las que siguen.
+        mine.sort(key=lambda x: (round(x[0], 2), x[1]))
+        knots: list = []                       # [u, du, dv, acc]
+        for _d, acc, t, U, V, Ul, Vl in mine:
+            off = (V - Vl) * k
+            if abs(off) > gap / 2 + 2 * acc:
+                warns.append({"key": t["key"], "label": t["label"],
+                              "text": f"quedó a {abs(off):.1f} m de su hilera: ¿es de otra hilera? No se usó."})
+                continue
+            f = PIECE_S ** 2 / (PIECE_S ** 2 + acc ** 2)
+            cand = sorted(knots + [[t["u"], (U - Ul) * f, (V - Vl) * f, acc]])
+            bad = _bad_piece(lin, i, L, cand)
+            if bad:
+                warns.append({"key": t["key"], "label": t["label"], "text": bad + " No se usó; revise la marca."})
+                continue
+            knots = cand
+        if knots:
+            pw[i] = [[0.0, 0.0, 0.0]] + [[round(u, 4), round(a, 4), round(b, 4)] for u, a, b, _acc in knots] \
+                + [[round(L, 4), 0.0, 0.0]]
+    return (pw if any(pw) else []), warns
+
+
+def _bad_piece(lin: dict, row: int, L: float, knots: list) -> str:
+    """Texto del problema si los nodos dejan un tramo dado vuelta o con un largo increíble."""
+    k = lin.get("k", 1.0)
+    pts = [(0.0, T.warp(lin, row, 0.0, 0)[0], .5)] + [
+        (u, T.warp(lin, row, u, 0)[0] + du, acc) for u, du, _dv, acc in knots] + [(L, T.warp(lin, row, L, 0)[0], .5)]
+    for (u0, p0, a0), (u1, p1, a1) in zip(pts, pts[1:]):
+        design, real = (u1 - u0) * k, (p1 - p0) * k
+        if design <= 0:
+            continue
+        noise = 2 * math.hypot(a0, a1)
+        if real <= PIECE_MIN:
+            return (f"queda {'antes' if real < 0 else 'encima'} de la marca anterior en la hilera "
+                    f"(el tramo de {design:.1f} m se daría vuelta).")
+        if not PIECE_RATIO[0] <= real / design <= PIECE_RATIO[1] and abs(real - design) > noise:
+            return (f"dejaría un tramo de {design:.1f} m en {real:.1f} m, más de lo que explica la "
+                    f"precisión del GPS (±{noise / 2:.1f} m).")
+    return ""
+
+
+def _with_pieces(d: dict, r: dict, ms: dict) -> dict:
+    pw, warns = pieces(dict(d, row_gap=r["row_gap"]), r["geo"], ms)
+    if pw:
+        r["geo"]["pw"] = pw
+        r["solved"] = r["solved"] + ["largo de cada tramo"]
+    if warns:
+        r["marks_warn"] = warns
     return r
+
+
+def refresh(d: dict) -> bool:
+    """Si el diseño tiene marcas de parcelas pero su ubicación perdió el ajuste por tramos (una
+    versión anterior de la app lo descarta al guardar), lo vuelve a calcular desde las marcas.
+    No mueve nada más. True si cambió d["geo"]."""
+    geo = d.get("geo")
+    if not geo or geo.get("pw") or not any(":p:" in k for k in marks(d)) \
+            or not _plot_marks(T.normalize(d), marks(d)):
+        return False
+    pw, _w = pieces(d, geo)
+    if pw:
+        d["geo"] = dict(geo, pw=pw)
+    return bool(pw)
 
 
 def apply(d: dict, result: dict) -> None:
