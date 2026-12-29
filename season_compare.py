@@ -35,7 +35,7 @@ def available_seasons(db, season: int, limit: int = 5) -> list[int]:
     """Temporadas anteriores con estados BBCH en este ensayo (la más reciente primero)."""
     rows = db.query("SELECT DISTINCT w.start_date FROM observations o JOIN sampling_weeks w ON w.id = o.week_id "
                     "WHERE o.bbch_code IS NOT NULL")
-    found = {gd.season_for(_dt.date.fromisoformat(r["start_date"][:10])) for r in rows}
+    found = {db.season_for(_dt.date.fromisoformat(r["start_date"][:10])) for r in rows}
     return sorted((s for s in found if s < season), reverse=True)[:limit]
 
 
@@ -120,7 +120,7 @@ def compare(db, season: int, weather: dict[int, list[dict]], refs: list[int], gr
     milestones = milestones or ph.milestones()
     if groups is None:
         groups = gd.groups_for(db)[0]
-    series = {s: gd.Series(weather.get(s) or [], s, tbase) for s in [season] + list(refs)}
+    series = {s: gd.Series(weather.get(s) or [], s, tbase, gd.season_end(s, db)) for s in [season] + list(refs)}
     pts = {s: gd.unit_points(gd.observations(db, s), series[s], groups) for s in series}
     names = [n for n in dict.fromkeys(groups.values()) if any(n in pts[s] for s in pts)]
     cur = series[season]
