@@ -26,7 +26,9 @@ export function todayUTC() {
   return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()));
 }
 
-// Temporada abril-marzo, decidida por el lunes de la semana (= phenology.season_of).
+// Temporada INTERNA abril-marzo, decidida por el lunes de la semana (= phenology.season_of): la que
+// se guarda (sampling_weeks, carpetas de fotos), igual en todas las versiones de la app. Para
+// mostrar o agrupar se usa la visible: seasonFor.
 export function seasonFirstMonday(season) {
   return mondayOf(new Date(Date.UTC(season, 3, 1)));
 }
@@ -37,6 +39,44 @@ export function seasonOf(d) {
 }
 export function seasonTitle(s) {
   return `Temporada ${s}-${s + 1}`;
+}
+
+// Temporada VISIBLE (= temporada.py): va del marcador de inicio de un año al del siguiente, por
+// semanas completas, y se calcula por fecha al leer. El marcador es el sugerido del cultivo
+// (crops.Growth, viene en bbch.json) o el que movió la persona: ajuste «trial_season_start:AAAA».
+let cropStart = [4, 1];
+export function setSeasonStart(monthDay) { cropStart = monthDay || [4, 1]; }     // al abrir un cultivo
+const SEASON_KEY = "trial_season_start:";
+export function calendar(state) {          // = temporada.Calendar
+  const marks = new Map();
+  for (const k of Object.keys(state.settings)) {
+    const y = k.startsWith(SEASON_KEY) && k.slice(SEASON_KEY.length), day = y && setting(state, k);
+    if (!/^\d{4}$/.test(y || "") || !/^\d{4}-\d\d-\d\d$/.test(day || "") || !day.startsWith(y)) continue;
+    const d = parseDate(day);
+    if (!isNaN(d) && iso(d) === day) marks.set(Number(y), d);        // los que no sirven se ignoran
+  }
+  const suggested = (season) => new Date(Date.UTC(season, cropStart[0] - 1, cropStart[1]));
+  const start = (season) => marks.get(season) || suggested(season);
+  const monday = (season) => mondayOf(start(season));
+  const seasonFor = (d) => {
+    const m = mondayOf(d);
+    let s = m.getUTCFullYear() + 1;
+    while (m < monday(s)) s--;
+    return s;
+  };
+  return { marks, suggested, start, monday, seasonFor };
+}
+export const seasonFor = (state, d) => calendar(state).seasonFor(d);
+export function seasonWindow(state, season) {        // [marcador, último día] (= Database.season_window)
+  const cal = calendar(state);
+  return [iso(cal.start(season)), iso(addDays(cal.start(season + 1), -1))];
+}
+// Mueve el inicio de la temporada (null = vuelve al sugerido del cultivo). Ningún registro cambia.
+export function seasonStartSettings(season, day) {
+  if (day && !(day.startsWith(`${season}-`) && iso(parseDate(day)) === day)) {
+    throw new Error(`El inicio de la ${seasonTitle(season).toLowerCase()} debe ser un día de ${season}.`);
+  }
+  return { [`${SEASON_KEY}${season}`]: JSON.stringify(day || null) };
 }
 
 // Semana ISO-8601 (= phenology.iso_week): [semana, año].
@@ -429,8 +469,9 @@ export function lengthStats(vals) {
 // Largo máximo de la temporada de esa variedad/parcela (= Database.primo_max_lengths).
 export function primoSeasonMax(state, varietyUid, season) {
   let best = null;
+  const cal = calendar(state);
   for (const p of rows(state, "primo_obs")) {
-    if (p.variety_id !== varietyUid || seasonOf(parseDate(p.week_id)) !== season) continue;
+    if (p.variety_id !== varietyUid || cal.seasonFor(parseDate(p.week_id)) !== season) continue;
     for (const v of primoLengths(p)) best = best === null ? v : Math.max(best, v);
   }
   return best;
@@ -623,11 +664,22 @@ export function zipStore(files, when = new Date()) {
 }
 
 export function seasonWeeks(state, season) {
+  const cal = calendar(state);
+  const lo = iso(cal.monday(season)), hi = iso(cal.monday(season + 1));
+  // Primera semana fija en Ajustes (= report_first_week): desde ahí, sin borrar las anteriores.
+  // Si quedó fuera de la temporada al mover su inicio, no cuenta.
+  const fixed = setting(state, `first_week:${season}`);
+  return weeksIn(state, lo, hi, fixed && fixed >= lo && fixed < hi ? fixed : null);
+}
+// Semanas completas entre dos fechas, aunque crucen temporadas (= temporada.by_dates).
+export function dateWeeks(state, a, b) {
+  const [first, last] = [a, b].sort();
+  return weeksIn(state, iso(mondayOf(parseDate(first))), iso(addDays(mondayOf(parseDate(last)), 7)));
+}
+function weeksIn(state, lo, hi, fixed = null) {       // de la primera a la última con datos en [lo, hi)
   const skipped = new Set(rows(state, "sampling_weeks").filter((w) => w.skipped).map((w) => w.start_date || w.uid));
   const withData = new Set(rows(state, "observations").filter((o) => hasData(state, o)).map((o) => o.week_id));
-  // Primera semana fija en Ajustes (= report_first_week): desde ahí, sin borrar las anteriores.
-  const fixed = setting(state, `first_week:${season}`);
-  const starts = [...withData].filter((s) => seasonOf(parseDate(s)) === season && !skipped.has(s)
+  const starts = [...withData].filter((s) => s >= lo && s < hi && !skipped.has(s)
     && (!fixed || s >= fixed)).sort();
   if (!starts.length) return [];
   const out = [];
@@ -636,12 +688,13 @@ export function seasonWeeks(state, season) {
     if (!skipped.has(iso(d)) && !EXTRA.has(iso(d))) out.push(iso(d));
   }
   // Muestreos extra (42.5) de la temporada, entre sus semanas.
-  for (const x of EXTRA) if (seasonOf(parseDate(x)) === season && !skipped.has(x) && x >= out[0] && x <= iso(addDays(parseDate(last), 6))) out.push(x);
+  for (const x of EXTRA) if (x >= lo && x < hi && !skipped.has(x) && x >= out[0] && x <= iso(addDays(parseDate(last), 6))) out.push(x);
   return out.sort();
 }
 export function seasons(state) {
-  const s = new Set(rows(state, "observations").filter((o) => hasData(state, o)).map((o) => seasonOf(parseDate(o.week_id))));
-  s.add(seasonOf(todayUTC()));
+  const cal = calendar(state);
+  const s = new Set(rows(state, "observations").filter((o) => hasData(state, o)).map((o) => cal.seasonFor(parseDate(o.week_id))));
+  s.add(cal.seasonFor(todayUTC()));
   return [...s].sort((a, b) => b - a);
 }
 
@@ -738,10 +791,11 @@ export function photoLocations(state, season, weekStart = null) {
   const count = new Map();
   for (const p of rows(state, "photos")) count.set(p.observation_id, (count.get(p.observation_id) || 0) + 1);
   const out = [];
+  const cal = calendar(state);
   let missing = 0;
   for (const o of rows(state, "observations")) {
     const n = count.get(o.uid) || 0;
-    if (!n || skipped.has(o.week_id) || seasonOf(parseDate(o.week_id)) !== season) continue;
+    if (!n || skipped.has(o.week_id) || cal.seasonFor(parseDate(o.week_id)) !== season) continue;
     if (weekStart && o.week_id !== weekStart) continue;
     if (o.latitude == null || o.longitude == null) { missing += n; continue; }
     out.push({ uid: o.uid, lat: Number(o.latitude), lon: Number(o.longitude), weight: n,

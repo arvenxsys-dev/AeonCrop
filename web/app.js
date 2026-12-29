@@ -506,6 +506,7 @@ async function loadWorkspaces() {
 
 // Abre el ensayo al instante con lo guardado en el navegador; Drive se consulta después.
 async function openCached(code) {
+  S.setSeason = null; delete $("rfrom").dataset.touched;
   S.ws = S.workspaces.find((w) => w.code === code) || S.workspaces[0];
   store.set(K("ac_ws"), S.ws.code);
   store.set(K(`ac_ws_${profileOf(S.ws)}`), S.ws.code);
@@ -702,7 +703,7 @@ async function addPhotos(v, files, kind) {
   }
   const taken = new Set(C.rows(S.state, "photos").map((p) => base(p.path)));
   const dir = await weekFolderId(S.week, unitFolder(v));
-  const season = C.seasonOf(C.parseDate(S.week));
+  const season = C.seasonOf(C.parseDate(S.week));      // la interna: va en la ruta guardada
   // Sin ubicación: la toma del GPS de la primera foto que lo traiga (como la app).
   if (obs.latitude == null || obs.longitude == null) {
     for (const f of files) {
@@ -757,12 +758,12 @@ function seasonOptions(sel, current) {
 }
 
 function goSeason(season) {                 // la semana actual o la última con datos
-  if (season === C.seasonOf(C.todayUTC())) S.week = C.iso(C.mondayOf(C.todayUTC()));
-  else { const ws = C.seasonWeeks(S.state, season); S.week = ws.length ? ws[ws.length - 1] : C.iso(C.seasonFirstMonday(season)); }
+  if (season === C.seasonFor(S.state, C.todayUTC())) S.week = C.iso(C.mondayOf(C.todayUTC()));
+  else { const ws = C.seasonWeeks(S.state, season); S.week = ws.length ? ws[ws.length - 1] : C.iso(C.calendar(S.state).monday(season)); }
 }
 
 function renderWeek() {
-  const season = C.seasonOf(C.parseDate(S.week));
+  const season = C.seasonFor(S.state, C.parseDate(S.week));
   seasonOptions($("season"), season);
   const extra = C.isExtra(S.week);
   document.querySelector(".weekbar").classList.toggle("extra", extra);
@@ -1132,7 +1133,7 @@ function renderPrimo(v) {
       out.innerHTML = st ? `<b>n = ${st.n}</b><br>Promedio <b>${lenStr(st.mean)} cm</b><br>Máximo <b>${lenStr(st.max)} cm</b>`
         : `<span class="muted">Escriba el largo de cada primocaña medida.</span>`;
     } catch (e) { out.innerHTML = `<span class="err"></span>`; out.firstChild.textContent = e.message; }
-    const mx = C.primoSeasonMax(S.state, v.uid, C.seasonOf(C.parseDate(S.week)));
+    const mx = C.primoSeasonMax(S.state, v.uid, C.seasonFor(S.state, C.parseDate(S.week)));
     card.querySelector(".pmax").textContent = mx != null ? `Máximo de la temporada: ${lenStr(mx)} cm` : "";
   };
   lens.oninput = stats;
@@ -1199,7 +1200,7 @@ async function uploadPrimo(v, files, zone) {
     const { p, changes } = await ensurePrimo(v);
     const taken = new Set([...C.rows(S.state, "photos"), ...C.rows(S.state, "primo_photos")].map((x) => base(x.path)));
     const dir = await weekFolderId(S.week, [unitFolder(v), "Primocaña"].filter(Boolean).join("/"));
-    const season = C.seasonOf(C.parseDate(S.week));
+    const season = C.seasonOf(C.parseDate(S.week));      // la interna: va en la ruta guardada
     for (const f of files) {
       let seq = 1, name;
       do { name = `${C.photoBasename(v, S.week, "canopy", seq++, S.ws.code)}-PRIMO.jpg`; } while (taken.has(name));
@@ -2062,7 +2063,7 @@ function askUnit(n) {
 
 async function addMeasureImages(files, vid = "") {
   const M = S.meas;
-  const season = C.seasonOf(C.parseDate(S.week));
+  const season = C.seasonOf(C.parseDate(S.week));      // la interna: va en la ruta guardada
   const stem = `${S.week.replaceAll("-", "")}-${S.ws.code ? S.ws.code + "-" : ""}${C.slugify(M.m.name).slice(0, 40) || "medicion"}`;
   const taken = new Set([...C.rows(S.state, "measure_entries"), ...C.rows(S.state, "photos")].map((r) => base(r.path)).filter(Boolean));
   let dir = await weekFolderId();
@@ -2245,13 +2246,21 @@ function renderSettings() {
     }
     renderUnified(nt > 0 || parcels.length > 0);
   }
-  // Primera semana
-  const season = C.seasonOf(C.parseDate(S.week));
-  $("fwseason").textContent = C.seasonTitle(season).replace("Temporada", "temporada");
+  // Inicio de la temporada y primera semana
+  const season = S.setSeason ?? C.seasonFor(S.state, C.parseDate(S.week));
+  seasonOptions($("fseason"), season);
+  const cal = C.calendar(S.state), moved = cal.marks.has(season);
+  const dayTxt = (d) => `${d.getUTCDate()} de ${C.MESES[d.getUTCMonth()]}`;
+  const [from, to] = C.seasonWindow(S.state, season).map(C.parseDate);
+  $("sstart").value = C.iso(from);
+  $("sstart").min = `${season}-01-01`; $("sstart").max = `${season}-12-31`;
+  $("sreset").hidden = !moved;
+  $("sinfo").textContent = `Va del ${dayTxt(from)} de ${from.getUTCFullYear()} al ${dayTxt(to)} de ${to.getUTCFullYear()}. `
+    + (moved ? `Inicio elegido; el sugerido para ${CROP.toLowerCase()} es el ${dayTxt(cal.suggested(season))}.` : `Es el inicio sugerido para ${CROP.toLowerCase()}.`);
   const sel = $("fweek");
   const fixed = C.setting(S.state, `first_week:${season}`);
   sel.innerHTML = `<option value="">Automática (la primera con registros)</option>`;
-  for (let d = C.seasonFirstMonday(season), i = 0; i < 53 && C.seasonOf(d) === season; d = C.addDays(d, 7), i++) {
+  for (let d = cal.monday(season), i = 0; i < 105 && cal.seasonFor(d) === season; d = C.addDays(d, 7), i++) {
     const o = document.createElement("option");
     o.value = C.iso(d); o.textContent = `${C.weekTitle(C.iso(d))} · ${C.weekLabel(C.iso(d))}`;
     sel.appendChild(o);
@@ -2373,6 +2382,20 @@ async function applyTrial() {
     $("tmsg").textContent = `Listo: ${r.added} parcela(s) nuevas, ${r.restored} restaurada(s), ${r.archived} archivada(s).`;
     render();
   } catch (e) { $("tmsg").textContent = e.message; }
+}
+
+// Mueve el inicio de la temporada (day null: el sugerido). Solo cambia cómo se agrupa por fecha.
+async function setSeasonStart(day) {
+  const season = Number($("fseason").value);
+  try {
+    if (day === "") throw new Error("Elija la fecha de inicio.");
+    const settings = C.seasonStartSettings(season, day);
+    Object.assign(S, { setSeason: season, mSeason: null, mMonth: null, rSeason: null });
+    delete $("rfrom").dataset.touched;
+    await send([], settings);
+    render();
+    $("smsg").textContent = day ? "Inicio cambiado. Los registros siguen iguales." : "Se volvió al inicio sugerido. Los registros siguen iguales.";
+  } catch (e) { $("smsg").textContent = e.message; }
 }
 
 async function setFirstWeek() {
@@ -2515,7 +2538,7 @@ async function doMoveWeek() {
 
 // ================================================================== matriz y plano
 function renderMatrix() {
-  const season = S.mSeason ?? C.seasonOf(C.parseDate(S.week));
+  const season = S.mSeason ?? C.seasonFor(S.state, C.parseDate(S.week));
   seasonOptions($("mseason"), season);
   const all = C.seasonWeeks(S.state, season);
   const months = [...new Set(all.map((w) => w.slice(0, 7)))];
@@ -2771,7 +2794,7 @@ function sectorInfo(plan, obs, inSector) {
 
 // ================================================================== informes
 function renderReports() {
-  const season = S.rSeason ?? C.seasonOf(C.parseDate(S.week));
+  const season = S.rSeason ?? C.seasonFor(S.state, C.parseDate(S.week));
   seasonOptions($("rseason"), season);
   const weeks = C.seasonWeeks(S.state, season);
   const fill = (sel, items) => {
@@ -2784,15 +2807,22 @@ function renderReports() {
   $("rzipn").textContent = nz ? `${nz} semana(s)` : "sin semanas con datos";
   $("rzip").disabled = !nz;
   if (weeks.includes(S.week) && !$("rweek").dataset.touched) $("rweek").value = S.week;
-  const wopts = weeks.map((w) => [w, `${C.weekTitle(w)} · ${C.weekLabel(w)}`]);
-  const hadFrom = $("rfrom").value;
-  fill($("rfrom"), wopts); fill($("rto"), wopts);
-  if (!hadFrom && weeks.length) { $("rfrom").value = weeks[Math.max(0, weeks.length - 4)]; $("rto").value = weeks[weeks.length - 1]; }
+  if (!$("rfrom").dataset.touched) {         // por defecto, las últimas 4 semanas con datos
+    const mon = weeks.map(C.regularOf);
+    $("rfrom").value = mon.length ? mon[Math.max(0, mon.length - 4)] : "";
+    $("rto").value = mon.length ? C.iso(C.addDays(C.parseDate(mon[mon.length - 1]), 6)) : "";
+  }
   $("rxls").hidden = !C.measures(S.state).length;
   fill($("rmonth"), [...new Set(weeks.map((w) => w.slice(0, 7)))].map((m) => [m, `${C.MESES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`]));
   $("rtrt").hidden = !C.treatments(S.state).length;
   $("rcfgsum").textContent = RC.summary(rcfg());
   fill($("rvar"), C.phenoUnits(S.state).map((v) => [v.uid, C.unitMain(v) + (C.unitPlace(v) ? ` · ${C.unitPlace(v)}` : "")]));
+}
+
+function periodDates() {                     // «desde / hasta» del informe por período
+  const ds = [$("rfrom").value, $("rto").value];
+  if (!ds[0] || !ds[1]) throw new Error("Elija las dos fechas del período.");
+  return ds.sort();
 }
 
 async function runReport(kind) {
@@ -2812,9 +2842,10 @@ async function runReport(kind) {
       await rep.variety(C.phenoUnits(S.state).find((v) => v.uid === $("rvar").value), season);
     } else if (kind === "treatments") await rep.treatments(season);
     else if (kind === "period") {
-      const [a, b] = [$("rfrom").value, $("rto").value].sort();
-      await rep.matrix(season, C.seasonWeeks(S.state, season).filter((w) => w >= a && w <= b),
-        `Evolución · Semanas ${C.isoWeek(C.parseDate(a))[0]}–${C.isoWeek(C.parseDate(b))[0]}`, true);
+      const weeks = C.dateWeeks(S.state, ...periodDates());
+      if (!weeks.length) throw new Error("No hay registros entre esas fechas.");
+      await rep.matrix(season, weeks,
+        `Evolución · Semanas ${C.isoWeek(C.parseDate(weeks[0]))[0]}–${C.isoWeek(C.parseDate(weeks[weeks.length - 1]))[0]}`, true, "fechas elegidas");
     }
     $("rmsg").textContent = "Informe listo (pestaña nueva).";
   } catch (e) {
@@ -2843,6 +2874,7 @@ async function runPdf(kind) {
   const btns = document.querySelectorAll("[data-pdf]");
   btns.forEach((b) => (b.disabled = true));
   try {
+    if (kind === "period") periodDates();
     if (temps && !pr) throw new Error("No hay predio: cree uno en la app (perfil Predio) y elíjalo en el ensayo.");
     const extra = temps && pr.code !== S.ws.code ? [{ ws: pr, bundles: await bundlesOf(pr.code, (t) => { $("rmsg").textContent = t; }) }] : [];
     let labels = null;
@@ -2927,7 +2959,7 @@ async function renderWeather() {
   if (!pr) { info.textContent = "No hay predios: cree uno en la app (perfil Predio) para cargar sus temperaturas."; $("wcard").classList.add("off"); return; }
   info.textContent = `Predio ${pr.name || pr.code}: leyendo…`;
   try {
-    const season = Number($("rseason").value) || C.seasonOf(C.parseDate(S.week));
+    const season = Number($("rseason").value) || C.seasonFor(S.state, C.parseDate(S.week));
     const r = await callPy("weather_info", [S.ws.code, season, pr.code], { extra: await weatherExtra(pr), crop: CROP,
       progress: (t) => { info.textContent = t; } });
     if (r.error) { info.textContent = r.error; return; }
@@ -3363,6 +3395,7 @@ async function openCrop(mod) {
   CROP = crop.mod;
   store.set("ac_crop", CROP);
   S.bbch = BBCH.crops?.[CROP] || BBCH;
+  useSeason();
   document.documentElement.style.setProperty("--crop", crop.color);
   $("cropbtn").textContent = `${crop.name} ▾`;
   $("cropbtn").hidden = false;
@@ -3470,10 +3503,16 @@ function switchProfile(p) {                // al último ensayo/predio usado en 
 }
 
 let BBCH = null;            // escalas de los tres cultivos (bbch.json, generado desde la app)
+function useSeason() {        // inicio sugerido de la temporada y de los días grado del cultivo (crops.Growth)
+  C.setSeasonStart(S.bbch.season_start);
+  const [m, d] = S.bbch.gdd_start;
+  $("gddtxt").textContent = `°C·día desde el ${d} de ${C.MESES[m - 1]} (T base ${String(S.bbch.tbase).replace(".", ",")} °C)`;
+}
 async function boot() {
   S.device = device();
   BBCH = await (await fetch("bbch.json")).json();
   S.bbch = BBCH.crops?.[CROP] || BBCH;
+  useSeason();
   $("signin").onclick = async () => {
     $("login-msg").textContent = "";
     try { await signIn(""); await start(); } catch (e) { $("login-msg").textContent = e.message; $("login").hidden = false; $("app").hidden = true; }
@@ -3504,7 +3543,8 @@ async function boot() {
   }));
   $("season").onchange = (e) => { goSeason(Number(e.target.value)); render(); };
   $("mseason").onchange = (e) => { S.mSeason = Number(e.target.value); S.mMonth = null; renderMatrix(); };
-  $("rseason").onchange = (e) => { S.rSeason = Number(e.target.value); renderReports(); };
+  $("rseason").onchange = (e) => { S.rSeason = Number(e.target.value); delete $("rfrom").dataset.touched; renderReports(); };
+  for (const id of ["rfrom", "rto"]) $(id).onchange = () => { $("rfrom").dataset.touched = "1"; };
   $("rweek").onchange = (e) => { e.target.dataset.touched = "1"; };
   document.querySelectorAll("[data-rep]").forEach((b) => (b.onclick = () => runReport(b.dataset.rep)));
   document.querySelectorAll("[data-pdf]").forEach((b) => (b.onclick = () => runPdf(b.dataset.pdf)));
@@ -3574,6 +3614,9 @@ async function boot() {
   }));
   $("uon").onchange = () => $("uopts").classList.toggle("off", !$("uon").checked);
   $("fweek").onchange = setFirstWeek;
+  $("fseason").onchange = (e) => { S.setSeason = Number(e.target.value); $("smsg").textContent = ""; renderSettings(); };
+  $("ssave").onclick = () => setSeasonStart($("sstart").value);
+  $("sreset").onclick = () => setSeasonStart(null);
   $("mdelweek").onclick = () => deleteMeasure(false);
   $("mmove").onclick = () => openMoveWeek(S.meas.m.uid);
   $("mdelall").onclick = () => deleteMeasure(true);
@@ -3596,7 +3639,7 @@ async function boot() {
     S.hScope = b.dataset.scope;
     S.hKeep = true;                       // misma vista al cambiar temporada ↔ semana
     document.querySelectorAll("#hscope button").forEach((x) => x.classList.toggle("on", x === b));
-    renderHeat(S.mSeason ?? C.seasonOf(C.parseDate(S.week)));
+    renderHeat(S.mSeason ?? C.seasonFor(S.state, C.parseDate(S.week)));
   }));
   $("dlocdel").onclick = () => setLocation(null, null, null, null).then(() => { $("dmsg").textContent = "Ubicación quitada."; });
   $("dselnone").onclick = () => { S.photoSel.clear(); renderPhotos(S.current); };

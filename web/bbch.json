@@ -1,5 +1,14 @@
 {
  "version": 6,
+ "season_start": [
+  4,
+  1
+ ],
+ "gdd_start": [
+  9,
+  1
+ ],
+ "tbase": 5.0,
  "stages": [
   {
    "code": 0,
@@ -408,6 +417,15 @@
  },
  "crops": {
   "Arándano": {
+   "season_start": [
+    4,
+    1
+   ],
+   "gdd_start": [
+    9,
+    1
+   ],
+   "tbase": 5.0,
    "stages": [
     {
      "code": 0,
@@ -594,6 +612,15 @@
    }
   },
   "Cranberry": {
+   "season_start": [
+    7,
+    1
+   ],
+   "gdd_start": [
+    9,
+    1
+   ],
+   "tbase": 5.0,
    "stages": [
     {
      "code": 0,
@@ -768,6 +795,15 @@
    }
   },
   "Frambuesa": {
+   "season_start": [
+    4,
+    1
+   ],
+   "gdd_start": [
+    9,
+    1
+   ],
+   "tbase": 5.0,
    "stages": [
     {
      "code": 0,

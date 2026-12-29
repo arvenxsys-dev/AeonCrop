@@ -89,11 +89,15 @@ def _week_id(db, start: str) -> int:
     return row["id"]
 
 
-def _week_number(db, start: str) -> int:
-    row = db.query_one("SELECT week_number FROM sampling_weeks WHERE start_date=?", (start,))
-    if not row:
-        raise ValueError("No hay registros en esa semana.")
-    return row["week_number"]
+def _dates(arg: str) -> list:
+    """«2027-03-01|2027-07-18» -> las dos fechas, en orden."""
+    import datetime as _dt
+    return sorted(_dt.date.fromisoformat(x) for x in arg.split("|"))
+
+
+def _by_dates(db, arg: str):
+    import temporada
+    return temporada.by_dates(db, *_dates(arg))
 
 
 def _cfg(db, cfg_json: str = "") -> dict:
@@ -111,11 +115,14 @@ def photos(code: str, kind: str, arg: str, season: int, cfg_json: str = "") -> s
     db, _ = _dbs[_key(code)]
     cfg = _cfg(db, cfg_json)
     sec = set(cfg["sections"])
+    import temporada
+    view = _by_dates(db, arg) if kind == "period" else db
+    cond, params = temporada.sql(view, view.date_range[0].year if kind == "period" else season)
     q = ("SELECT p.path FROM photos p JOIN observations o ON o.id = p.observation_id "
-         "JOIN sampling_weeks w ON w.id = o.week_id WHERE w.season = ?")
+         "JOIN sampling_weeks w ON w.id = o.week_id WHERE " + cond)
     if not (kind == "weekly" and cfg["all_photos"]):
         q += " AND p.is_primary = 1"
-    params: list = [season]
+    params = list(params)
     if kind == "weekly":
         if "gallery" in sec:      # galería paralela: las semanas hasta esta
             q += " AND w.start_date <= ?"
@@ -125,19 +132,17 @@ def photos(code: str, kind: str, arg: str, season: int, cfg_json: str = "") -> s
     elif kind == "month":
         q += " AND substr(w.start_date, 1, 7) = ?"
         params.append(arg)
-    elif kind == "period":
-        a, b = sorted(arg.split("|"))
-        q += " AND w.start_date BETWEEN ? AND ?"
-        params += [a, b]
     elif kind == "variety":
         q += " AND o.variety_id = (SELECT id FROM varieties WHERE uid = ?)"
         params.append(arg)
     if kind in ("excel", "degree_days"):
         return "[]"
     if kind == "season_compare":     # fotos de detalle de esta temporada y de las de referencia
+        spans = [temporada.sql(db, s) for s in range(season - 5, season + 1)]
         return json.dumps([os.path.relpath(r["path"], DATA) if os.path.isabs(r["path"]) else r["path"] for r in db.query(
             "SELECT p.path FROM photos p JOIN observations o ON o.id = p.observation_id JOIN sampling_weeks w "
-            "ON w.id = o.week_id WHERE p.is_primary = 1 AND w.season BETWEEN ? AND ?", (season - 5, season))])
+            "ON w.id = o.week_id WHERE p.is_primary = 1 AND (" + " OR ".join(c for c, _p in spans) + ")",
+            tuple(x for _c, p in spans for x in p))])
     paths = [r["path"] for r in db.query(q, params)]
     if kind == "weekly":
         wid = _week_id(db, arg)
@@ -225,7 +230,8 @@ def _rows(code: str, seasons: list[int], predio_code: str = "") -> dict:
         get = lambda a, b: cache.rows(a, b)   # noqa: E731
     else:
         get = lambda a, b: gd.own_days(pdb, a, b)   # noqa: E731
-    return {s: get(gd.biofix(s), gd.season_end(s)) for s in seasons}
+    db = _dbs[_key(code)][0]           # hasta el fin de la temporada del ensayo, con sus marcadores
+    return {s: get(gd.biofix(s), gd.season_end(s, db)) for s in seasons}
 
 
 def weather_info(code: str, season: int, predio_code: str = "") -> str:
@@ -269,8 +275,7 @@ def report(code: str, kind: str, arg: str, season: int, plain: bool = False, cfg
         row = db.query_one("SELECT id FROM varieties WHERE uid=?", (arg,))
         res = r.variety(row["id"], season, "pdf")
     elif kind == "period":
-        a, b = sorted(arg.split("|"))
-        res = r.period(season, _week_number(db, a), _week_number(db, b), "pdf")
+        res = r.period_dates(*_dates(arg), package="pdf")
     elif kind == "treatments":
         res = r.treatments(season, "pdf")
     elif kind == "degree_days":
@@ -278,7 +283,7 @@ def report(code: str, kind: str, arg: str, season: int, plain: bool = False, cfg
         _pdb, p = _predio(code, arg)
         w = _rows(code, [season, season - 1], arg)
         if not w[season]:
-            raise ValueError(f"No hay temperaturas de {p.get('name')} desde el 1 de septiembre.")
+            raise ValueError(f"No hay temperaturas de {p.get('name')} desde el {gd.start_txt()}.")
         res = r.degree_days(season, w[season], w[season - 1], predio=p.get("name", ""), package="pdf")
     elif kind == "season_compare":
         import season_compare as sc
@@ -290,7 +295,7 @@ def report(code: str, kind: str, arg: str, season: int, plain: bool = False, cfg
         _pdb, p = _predio(code, pc)
         w = _rows(code, [season] + refs, pc)
         if not w[season]:
-            raise ValueError(f"No hay temperaturas de {p.get('name')} desde el 1 de septiembre.")
+            raise ValueError(f"No hay temperaturas de {p.get('name')} desde el {gd.start_txt()}.")
         res = r.season_compare(season, w, refs, predio=p.get("name", ""), package="pdf")
     elif kind == "excel":
         import training_labels

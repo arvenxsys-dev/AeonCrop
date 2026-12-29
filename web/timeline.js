@@ -47,7 +47,7 @@ async function img(el, path) {                         // la foto, cuando llega 
 
 export function render(box) {
   const { C, S } = X;
-  if (T.season === null) T.season = C.seasons(S.state)[0];
+  if (!C.seasons(S.state).includes(T.season)) T.season = C.seasons(S.state)[0];
   const vs = vars();
   if (!vs.some((v) => v.uid === T.a)) T.a = vs[0]?.uid || null;
   if (T.b && !vs.some((v) => v.uid === T.b)) T.b = "";
