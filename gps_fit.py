@@ -121,7 +121,9 @@ def fit(d: dict, ms: dict | None = None, side: int | None = None, move_only: boo
     """Ajusta el ensayo a sus marcas GPS.
 
     Devuelve {"geo": {lat, lon, bearing, side, k}, "row_gap", "rms", "res": {clave: m},
-    "solved": [...qué se pudo calcular]} o None sin marcas.
+    "solved": [...qué se pudo calcular], "al_reves": bool} o None sin marcas. «al_reves»: con las
+    marcas, la Hilera 1 quedó al este (las hileras se numeran de oeste a este); no se corrige,
+    porque las marcas son mediciones: la pantalla lo avisa.
     Con 1 marca: solo se traslada (rumbo actual). Con 2+ en una hilera: también el rumbo
     y el largo real. Con hileras distintas: también la distancia entre hileras y el lado.
     move_only: solo trasladar (ensayo ya ubicado con marcas de un solo extremo: si la cabecera
@@ -187,6 +189,8 @@ def fit(d: dict, ms: dict | None = None, side: int | None = None, move_only: boo
                     "row_gap": round(gg, 3), "rms": round(rms, 2), "res": res,
                     "solved": ["posición"] + (["rumbo"] if solve_rot else []) + (["largo real"] if solve_k else [])
                     + (["distancia entre hileras"] if solve_gap else [])}
+    if best is not None:
+        best["al_reves"] = T.side_reversed(best["geo"])
     return best
 
 

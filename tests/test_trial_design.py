@@ -318,3 +318,24 @@ def test_variety_trial_links_plantas_design_by_numbers_and_names():
     m = DT.parcel_map(d, "NV", vs, {})
     assert {k[0] for k in m} == {t["code"] for t in d["treatments"]}
     assert DT.find_design([dict(d, name="Otro nombre", **{"from": "asset:NV"})], "NV", "Nuevas variedades")
+
+
+def test_hilera_1_siempre_al_oeste():
+    """Con todos los rumbos: la última hilera queda al este de la primera (o al norte, si corren
+    casi exactamente de este a oeste)."""
+    import math
+    import trial_design as T
+    d = T.new_design("Rumbos", rows=4)
+    for b in [x / 2 for x in range(720)]:
+        side = T.default_side(d, b)
+        east, north = T.offset({"bearing": b, "side": side}, 50, 3 * d["row_gap"])
+        e0, n0 = T.offset({"bearing": b, "side": side}, 50, 0)
+        de, dn = east - e0, north - n0
+        if abs(math.cos(math.radians(b))) < math.sin(math.radians(T.EW_TOLERANCE)):
+            assert dn > 0, b
+        else:
+            assert de > 0, b
+        assert not T.side_reversed({"bearing": b, "side": side})
+        assert T.side_reversed({"bearing": b, "side": -side})
+    assert T.default_side(d, 60) == 1 and T.default_side(d, 240) == -1     # el caso que fallaba
+    assert T.side_reversed(None) is False

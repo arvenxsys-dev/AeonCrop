@@ -533,12 +533,26 @@ def default_bearing(d: dict) -> float:
     return {"N": 180.0, "S": 0.0, "E": 270.0, "O": 90.0}.get(d.get("head") or "", 180.0)
 
 
+EW_TOLERANCE = 5.0     # grados: hileras que corren de este a oeste con menos desvío que esto
+
+
 def default_side(d: dict, bearing: float) -> int:
-    """Hacia dónde siguen las hileras: de oeste a este (o de sur a norte si corren de E a O)."""
+    """Hacia dónde siguen las hileras: la Hilera 1 lo más al oeste y la última lo más al este,
+    con cualquier rumbo. Solo si las hileras corren casi exactamente de este a oeste (menos de
+    EW_TOLERANCE grados), donde ninguna queda al oeste de otra, siguen de sur a norte."""
     import math
     t = math.radians(bearing)
     east, north = math.cos(t), -math.sin(t)         # «a la derecha» mirando hacia el pie
-    return 1 if (east if abs(east) >= abs(north) else north) >= 0 else -1
+    if abs(east) < math.sin(math.radians(EW_TOLERANCE)):
+        return 1 if north >= 0 else -1
+    return 1 if east > 0 else -1
+
+
+def side_reversed(geo: dict | None) -> bool:
+    """¿La Hilera 1 quedó al este de las demás (o al norte, si corren de este a oeste)?"""
+    if not geo or geo.get("bearing") is None:
+        return False
+    return int(geo.get("side", 1)) != default_side({}, float(geo["bearing"]))
 
 
 def offset(geo: dict, u: float, v: float) -> tuple[float, float]:
