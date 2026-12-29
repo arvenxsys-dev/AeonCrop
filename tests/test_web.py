@@ -430,3 +430,33 @@ def test_cosecha_web_matches_app(tmp_path):
     pl = K.plants_of(ms, None)
     assert pl["total"] == 62 and pl["trat"] == {"T0": 33, "T1": 29} and pl["parcela"]["T1|1"] == 9
     assert "Urea;T0;Testigo;Rep. 1;10;2,5;1166,5" in K.parcels_csv(ms, None)
+
+
+def test_milestones_and_scale_per_crop_match_python(tmp_path):
+    """Hitos y escala BBCH de la web iguales a los de phenology.py en los tres cultivos."""
+    import crops
+    from tools.make_web_data import scale
+    db = Database(str(tmp_path / "a.sqlite3"))
+    v = db.list_varieties()[0]["id"]
+    db.set_season_start(2026, dt.date(2026, 9, 7))
+    regs = {"2026-10-12": 51, "2026-11-09": 65, "2027-03-15": 81, "2027-03-22": 85, "2027-04-05": 89}
+    for day, code in regs.items():
+        o = db.get_or_create_observation(v, db.week_for_date(dt.date.fromisoformat(day))["id"])
+        db.update_observation(o["id"], bbch_code=code)
+    apps = {c.app: c.id for c in crops.CROPS.values()}
+    res = _node("milestones", {"bundle": sync.export_changes(db, str(tmp_path)), "crops": list(apps), "weeks": list(regs)}, tmp_path)
+    with open(os.path.join(ROOT, "web", "bbch.json"), encoding="utf-8") as fh:
+        web = json.load(fh)
+    assert web["version"] == ph.BBCH_SCALE_VERSION
+    for app, crop in apps.items():
+        assert web["crops"][app] == json.loads(json.dumps(scale(crop))), app
+        ph.set_crop(crop)
+        try:
+            marks = ph.milestones(short=True)
+        finally:
+            ph.set_crop("frambuesa")
+        assert [tuple(m) for m in res[app]["marks"]] == marks, app
+        hits = [next((d for d, c in regs.items() if ph.bbch_value(c) >= ph.bbch_value(code)), None) for code, _n in marks]
+        assert res[app]["rows"] == [hits], app
+    cran = {s["code"] for s in web["crops"]["Cranberry"]["stages"]}
+    assert {c for c, _n in res["Cranberry"]["marks"]} | {8, 93, 99} <= cran       # 93 y 99 siguen para elegir a mano

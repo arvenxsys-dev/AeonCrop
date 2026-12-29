@@ -552,8 +552,14 @@ export function seqColor(code) {          // [fondo, texto] (= reporter.seq_colo
   const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
   return ["#" + rgb.map((x) => x.toString(16).padStart(2, "0")).join(""), lum < 0.5 ? "#ffffff" : "#1f2413"];
 }
-export const MILESTONES = [[51, "Botón floral"], [61, "Inicio floración"], [65, "50 % de flores"],
-  [71, "Cuajado"], [81, "Inicio coloración"], [891, "Inicio cosecha"]];
+// Hitos por cultivo (= phenology.MILESTONES, nombres cortos); sin lista propia, los de frambuesa.
+export const MILESTONES = {
+  Frambuesa: [[51, "Botón floral"], [61, "Inicio floración"], [65, "50 % de flores"],
+    [71, "Cuajado"], [81, "Inicio coloración"], [891, "Inicio cosecha"]],
+  Cranberry: [[51, "Cuello rugoso"], [61, "Inicio floración"], [65, "Plena flor"], [71, "Cabeza de alfiler"],
+    [81, "Inicio de color"], [85, "Más de la mitad roja"], [89, "Cosecha"]],
+};
+export const milestones = (crop) => MILESTONES[crop] || MILESTONES.Frambuesa;
 
 // Semanas con registros de una temporada (de la primera a la última con datos, sin las
 // marcadas «no muestreada»), como la matriz y los informes de la app.
@@ -640,7 +646,7 @@ export function seasons(state) {
 }
 
 // Matriz: filas por variedad con su código BBCH en cada semana + precocidad e hitos.
-export function matrix(state, weeks) {
+export function matrix(state, weeks, crop) {
   const vs = phenoUnits(state);
   const obsBy = new Map(rows(state, "observations").map((o) => [`${o.variety_id}|${o.week_id}`, o]));
   const heat = vs.map((v) => ({ variety: v,
@@ -655,7 +661,7 @@ export function matrix(state, weeks) {
     r.delta = deltas.length ? Math.round((deltas.reduce((a, b) => a + b, 0) / deltas.length) * 10) / 10 + 0 : null;
     r.last = pts.length ? pts[pts.length - 1][1] : null;
     r.pts = pts;
-    r.hits = MILESTONES.map(([code]) => {
+    r.hits = milestones(crop).map(([code]) => {
       const hit = pts.find(([, c]) => bbchValue(c) >= bbchValue(code));
       return hit ? weeks[hit[0]] : null;
     });
