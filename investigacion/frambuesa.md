@@ -79,6 +79,8 @@ Se pueden conservar, pero al comparar con otros estudios hay que usar el estado 
 El artículo también nombra dos plagas europeas, la mosquita de la caña (*Resseliella theobaldi*) y el escarabajo del
 frambueso (*Byturus tomentosus*). Ningún documento chileno leído las menciona: no cargarlas.
 
+**Decidido el 2026-12-29:** 08, 82, 83 y 87 dejan de ofrecerse al anotar. Lo ya guardado se conserva y se sigue mostrando.
+
 **Ningún cambio obliga a convertir códigos guardados**: ver la sección 10.
 
 **Hitos para informes:** 07 brotación, 51 botón visible, 61 inicio de flor, 65 plena flor, 71 cuaja, 81 inicio de color, 89
