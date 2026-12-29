@@ -160,7 +160,7 @@ como provisional y separar, más adelante, Maule-Ñuble de La Araucanía-Los Lag
 | Temperatura óptima de raíces | 18 a 22 °C | F1 | Alta |
 | Daño por calor en fruta | sobre 29 °C | F2 | Alta |
 
-**Propuesta:** probar 7 °C como base provisional, por ser la citada para desarrollo de la planta. La de
+**Decidido el 2026-12-29:** usar 7 °C como base provisional, por ser la citada para desarrollo de la planta. La de
 10 °C aparece en comparaciones de rendimiento entre zonas. Es un **supuesto**: conviene decidirlo con los
 registros propios de la app, eligiendo la base que dé totales más parejos entre temporadas.
 
