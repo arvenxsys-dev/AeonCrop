@@ -7,14 +7,15 @@ empresas, predios o personas.
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
-  Hay nueve: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
+  Hay diez: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
   [`manzano.md`](manzano.md), [`vid.md`](vid.md), [`frutilla.md`](frutilla.md), [`nogal.md`](nogal.md),
-  [`papa.md`](papa.md) y [`trigo.md`](trigo.md), con sus escalas en
+  [`papa.md`](papa.md), [`trigo.md`](trigo.md) y [`maiz.md`](maiz.md), con sus escalas en
   [`arandano_bbch.csv`](arandano_bbch.csv),
   [`cerezo_bbch.csv`](cerezo_bbch.csv), [`avellano_estados.csv`](avellano_estados.csv),
   [`manzano_bbch.csv`](manzano_bbch.csv), [`vid_bbch.csv`](vid_bbch.csv),
   [`frutilla_bbch.csv`](frutilla_bbch.csv), [`nogal_estados.csv`](nogal_estados.csv),
-  [`papa_bbch.csv`](papa_bbch.csv) y [`trigo_bbch.csv`](trigo_bbch.csv).
+  [`papa_bbch.csv`](papa_bbch.csv), [`trigo_bbch.csv`](trigo_bbch.csv) y
+  [`maiz_bbch.csv`](maiz_bbch.csv).
 
 ## Qué tiene hoy cada cultivo en la app
 
@@ -36,7 +37,7 @@ Que un dato esté en la app no significa que esté respaldado: ver «Datos sin f
 | Avellano europeo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](avellano.md) |
 | Frutilla | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](frutilla.md) |
 | Trigo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](trigo.md) |
-| Maíz | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
+| Maíz | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](maiz.md) |
 | Tomate | Falta | Falta | Falta | Falta | Falta | Falta | Falta | Por hacer |
 | Papa | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](papa.md) |
 
@@ -62,6 +63,7 @@ buscarles respaldo al hacer cada ficha.
 Avance: la ficha de [arándano](arandano.md) respalda su peso de fruto (1,8 g, el de Brigitta) y pone en
 duda la cuaja del 80 %. La temperatura base y el calendario siguen sin respaldo suficiente en los tres.
 En [trigo](trigo.md), INIA sí validó la base de 5 °C, pero contada desde la siembra.
+En [maíz](maiz.md) la base es 10 °C.
 
 Las escalas citan sus fuentes (Meier 2001; Wichura et al. 2024; Villata y Ribera 2019). Solo se ha
 leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinciden con ella.
@@ -80,17 +82,18 @@ leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinc
    avellano y nogal hay que seguir por separado la flor femenina y la masculina (ver [avellano](avellano.md) y
    [nogal](nogal.md)). En
    frutilla hay flores y frutos maduros a la vez durante meses (ver [frutilla](frutilla.md)).
-4. **El código de cosecha cambia según el cultivo:** 87 en cerezo y manzano, 89 en vid. Conviene definirlo por
+4. **El código de cosecha cambia según el cultivo:** 87 en cerezo y manzano, 89 en vid, y en maíz depende del destino. Conviene definirlo por
    cultivo, junto con la temperatura base y el inicio de temporada.
 5. **Los cultivos anuales parten el día de plantación, no en una fecha fija.** En papa hay cuarteles plantados en
    junio y otros en enero, y después puede venir otro cultivo (ver [papa](papa.md)). En trigo se cuenta desde la
-   siembra (ver [trigo](trigo.md)).
+   siembra (ver [trigo](trigo.md)), y en maíz además hay que pedir el destino: choclo, ensilaje o grano se
+   cosechan en estados distintos (ver [maíz](maiz.md)).
 
 ## Escalas ya ubicadas para los próximos cultivos
 
 La [monografía BBCH en inglés](https://www.masaf.gov.it/flex/AppData/WebLive/Agrometeo/MIEPFY800/BBCHengl2001.pdf)
-(Meier, 2001; consultada el 2026-12-27) trae las escalas de cerezo, manzano, vid, frutilla, papa y trigo, ya usadas,
-y también las de **maíz y tomate**. No se encontró en ella la de nogal ni la de avellano europeo.
+(Meier, 2001; consultada el 2026-12-27) trae las escalas de cerezo, manzano, vid, frutilla, papa, trigo y
+maíz, ya usadas, y también la de **tomate**. No se encontró en ella la de nogal ni la de avellano europeo.
 Para avellano hay una de Paradinas et al. (2022) y para nogal una de Robin et al. (2024), de acceso abierto; ambas
 siguen sin leer y, mientras tanto, esas fichas usan los estados de INIA.
 
