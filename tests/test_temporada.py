@@ -120,7 +120,12 @@ def test_cada_semana_cae_en_una_sola_temporada(tmp_path, crop, mark):
 
 
 @pytest.mark.parametrize("crop", ["frambuesa", "arandano"])
-def test_sin_mover_el_marcador_los_otros_siguen_igual(tmp_path, crop):
+def test_con_inicio_en_abril_se_usa_lo_guardado(tmp_path, crop, monkeypatch):
+    """Un cultivo que parte en abril (o quien no use otra fecha) sigue por el camino de siempre."""
+    import dataclasses
+    cr = crops.CROPS[crop]
+    monkeypatch.setitem(crops.CROPS, crop, dataclasses.replace(
+        cr, growth=dataclasses.replace(cr.growth, season_start=(4, 1))))
     crops.activate(crop)
     db = Database(str(tmp_path / "x.sqlite3"))
     _llenar(db)
@@ -140,8 +145,37 @@ def test_frambuesa_con_marcador_movido(tmp_path):
     db = Database(str(tmp_path / "x.sqlite3"))
     v = _llenar(db)
     db.set_season_mark(2027, dt.date(2027, 5, 17))
-    assert [o["bbch_code"] for o in db.variety_timeline(v, 2026)] == [89, 55, 65, 81, 85]
+    assert [o["bbch_code"] for o in db.variety_timeline(v, 2026)] == [55, 65, 81, 85]
     assert [o["bbch_code"] for o in db.variety_timeline(v, 2027)] == [89, 0]
+
+
+@pytest.mark.parametrize("crop", ["frambuesa", "arandano"])
+def test_inicio_sugerido_1_de_junio(tmp_path, crop):
+    crops.activate(crop)
+    db = Database(str(tmp_path / "x.sqlite3"))
+    v = _llenar(db)
+    antes = _guardado(db)
+    assert db.season_window(2026) == (dt.date(2026, 6, 1), dt.date(2027, 5, 31))
+    assert [o["bbch_code"] for o in db.variety_timeline(v, 2026)] == [55, 65, 81, 85]    # abril incluido
+    assert [o["bbch_code"] for o in db.variety_timeline(v, 2027)] == [89, 0]
+    assert db.season_for(dt.date(2026, 5, 20)) == 2025 and gd.season_end(2026) == dt.date(2027, 5, 31)
+    assert _guardado(db) == antes
+
+
+def test_base_de_arandano_provisional(tmp_path):
+    clima = [{"day": "2026-09-01", "tmean": 12}, {"day": "2026-09-02", "tmean": 6}]
+    assert gd.Series(clima, 2026).total == 8 and gd.tbase_txt() == "5 °C"
+    crops.activate("arandano")
+    s = gd.Series(clima, 2026)
+    assert (s.tbase, s.total) == (7, 5) and gd.tbase_txt() == "7 °C (provisional)"
+    db = Database(str(tmp_path / "x.sqlite3"))
+    _llenar(db)
+    anterior = [{"day": "2025-09-01", "tmean": 12}, {"day": "2025-09-02", "tmean": 7}]
+    assert gd.analyze(db, 2026, clima, anterior)["vs_prev"]["prev"] == 5     # la anterior, con la misma base
+    for package in ("html", "pdf"):
+        r = ReportGenerator(db, str(tmp_path / package)).degree_days(2026, clima, anterior, package=package)
+        if package == "html":
+            assert "7 °C (provisional)" in open(r.path, encoding="utf-8").read()
 
 
 def test_informes_de_cranberry(cran, tmp_path):
@@ -252,7 +286,7 @@ def test_abrir_una_temporada_vacia_no_cae_en_la_anterior(crop, tmp_path):
             week = db.first_week_of(season)
             assert week["season"] == season
         if crop == "frambuesa":
-            assert db.first_week_of(2026)["id"] == db.ensure_week(2026, 1)["id"]     # como siempre
+            assert db.first_week_of(2026)["start_date"][:10] == "2026-06-01"
         else:
             db.set_season_mark(2026, dt.date(2026, 8, 13))                           # jueves
             assert db.first_week_of(2026)["season"] == 2026
