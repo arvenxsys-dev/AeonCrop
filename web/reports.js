@@ -131,7 +131,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
     const trs = vs.map((v) => {
       const cells = lw.map((w) => C.lengthStats(C.primoLengths(rowsP.find((p) => p.variety_id === v.uid && p.week_id === w))));
       if (!cells.some(Boolean)) return "";
-      const mx = C.primoSeasonMax(ctx.state, v.uid, C.seasonOf(C.parseDate(weeks[weeks.length - 1])));
+      const mx = C.primoSeasonMax(ctx.state, v.uid, C.seasonFor(ctx.state, C.parseDate(weeks[weeks.length - 1])));
       return `<tr><td><strong>${vname(v)}</strong></td>${cells.map((c) => `<td style="text-align:center">${c ? `<strong>${lenStr(c.mean)}</strong> / ${lenStr(c.max)}<br><span class="muted small">n = ${c.n}</span>` : `<span class="muted">—</span>`}</td>`).join("")}<td style="text-align:center"><strong>${mx != null ? lenStr(mx) + " cm" : "—"}</strong></td></tr>`;
     }).join("");
     if (trs) html += `<h3 style="margin-top:14px">Largo de primocañas (cm)</h3><p class="small muted">Cada celda: promedio / máximo de las primocañas medidas (n = cantidad).</p>
@@ -171,7 +171,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
     html += "</div>";
     html += await measuresBlock(week);
     const photos = need.length;
-    await open(`Reporte semanal · ${C.weekTitle(week)}`, `${C.weekLabel(week)} · ${C.weekRange(week)} · ${C.seasonTitle(C.seasonOf(C.parseDate(week)))}`,
+    await open(`Reporte semanal · ${C.weekTitle(week)}`, `${C.weekLabel(week)} · ${C.weekRange(week)} · ${C.seasonTitle(C.seasonFor(ctx.state, C.parseDate(week)))}`,
       [`${done}/${cards.length} con estado BBCH`, `${photos} fotos`], html);
   }
 
@@ -209,7 +209,8 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
     let weeks = C.seasonWeeks(ctx.state, season);
     const bbchAt = (p, w) => { const o = C.observationFor(ctx.state, p.uid, w); return o && o.bbch_code != null ? C.bbchValue(o.bbch_code) : null; };
     const tables = C.measures(ctx.state).filter((m) => m.kind === "table");
-    const mEntries = tables.map((m) => ({ m, es: C.entriesFor(ctx.state, m.uid).filter((e) => where.has(e.variety_id) && C.seasonOf(C.parseDate(e.week_id)) === season) }));
+    const cal = C.calendar(ctx.state);
+    const mEntries = tables.map((m) => ({ m, es: C.entriesFor(ctx.state, m.uid).filter((e) => where.has(e.variety_id) && cal.seasonFor(C.parseDate(e.week_id)) === season) }));
     const used = weeks.filter((w) => bParcels.some((p) => bbchAt(p, w) !== null) || mEntries.some(({ es }) => es.some((e) => e.week_id === w)));
     if (used.length) weeks = weeks.filter((w) => w >= used[0] && w <= used[used.length - 1]);
     if (!weeks.length) throw new Error("No hay semanas con registros de las parcelas en esa temporada.");
@@ -326,7 +327,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
   }
 
   // ------------------------------------------------------------ 2. matriz / período
-  async function matrix(season, weeks, title, withStrips = false) {
+  async function matrix(season, weeks, title, withStrips = false, period = C.seasonTitle(season)) {
     if (!weeks.length) throw new Error("No hay semanas con registros en ese rango.");
     const all = C.matrix(ctx.state, weeks, ctx.crop);
     const heat = all.filter((r) => r.pts.length);
@@ -363,7 +364,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
       html += `</div></td></tr>`;
     }
     html += "</tbody></table></div>";
-    await open(title, `Avance fenológico relativo · ${C.seasonTitle(season)} · Semanas ${wkShort(weeks[0]).slice(1)}–${wkShort(weeks[weeks.length - 1]).slice(1)}`,
+    await open(title, `Avance fenológico relativo · ${period} · Semanas ${wkShort(weeks[0]).slice(1)}–${wkShort(weeks[weeks.length - 1]).slice(1)}`,
       [`${heat.length} variedades/sectores`, `${weeks.length} semanas`], html);
   }
 
