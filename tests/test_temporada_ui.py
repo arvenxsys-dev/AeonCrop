@@ -105,13 +105,13 @@ def test_el_texto_de_dias_grado_sigue_al_cultivo(monkeypatch):
     from ui import degree_days_ui
     monkeypatch.setattr(degree_days_ui, "predio_of", lambda ws: None)
     out = {}
-    for crop in ("frambuesa", "cranberry"):
+    for crop in ("frambuesa", "arandano"):
         crops.activate(crop)
         reports_ui.ReportsTab._gdd_label(tab)
         out[crop] = ids.gdd_item.desc
         assert gd.tbase_txt() in out[crop] and gd.start_txt() in out[crop]
     crops.activate("frambuesa")
-    assert "provisional" in out["cranberry"] and "provisional" not in out["frambuesa"]
+    assert "provisional" in out["arandano"] and "provisional" not in out["frambuesa"]
 
 
 def test_descartar_el_aviso_no_mueve_nada_y_no_vuelve(cran, monkeypatch):
