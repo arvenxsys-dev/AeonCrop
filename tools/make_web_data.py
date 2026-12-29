@@ -25,19 +25,22 @@ def scale(crop_id: str) -> dict:
     """Escala BBCH, estadios principales y colores de un cultivo (phenology.set_crop), con el
     inicio sugerido de su temporada y sus días grado (crops.Growth)."""
     import crops
-    growth = crops.get(crop_id).growth
+    import degree_days as gd
+    growth, before = crops.get(crop_id).growth, crops._current
+    crops._current = crop_id               # solo para los textos (sin cambiar carpetas)
     ph.set_crop(crop_id)
     try:
         return {
-            "season_start": growth.season_start, "gdd_start": growth.gdd_start, "tbase": growth.tbase,
-            "tbase_provisional": growth.tbase_provisional,
+            "season_start": growth.season_start, "gdd_start": growth.gdd_start, "tbase_txt": gd.tbase_txt(),
             "stages": [{"code": c, "label": label, "macro": ph.macro_of(c), "text": ph.code_str(c)}
                        for c, label, _desc, _kw in ph.BBCH_SCALE],
+            "not_offered": sorted(ph.NOT_OFFERED),
             "macros": {str(k): v for k, v in ph.MACRO_STAGES.items()},
             "colors": {str(k): v for k, v in ph.MACRO_COLORS.items()},
         }
     finally:
         ph.set_crop("frambuesa")
+        crops._current = before
 
 
 def main():

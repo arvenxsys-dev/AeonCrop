@@ -8,8 +8,7 @@
   9,
   1
  ],
- "tbase": 5.0,
- "tbase_provisional": false,
+ "tbase_txt": "5 °C",
  "stages": [
   {
    "code": 0,
@@ -396,6 +395,11 @@
    "text": "99"
   }
  ],
+ "not_offered": [
+  82,
+  83,
+  87
+ ],
  "macros": {
   "0": "Brotación",
   "1": "Desarrollo de las hojas",
@@ -426,8 +430,7 @@
     9,
     1
    ],
-   "tbase": 7.0,
-   "tbase_provisional": true,
+   "tbase_txt": "7 °C (provisional)",
    "stages": [
     {
      "code": 0,
@@ -592,6 +595,7 @@
      "text": "89"
     }
    ],
+   "not_offered": [],
    "macros": {
     "0": "Desarrollo de yemas (brotación)",
     "1": "Desarrollo de las hojas",
@@ -622,8 +626,7 @@
     9,
     1
    ],
-   "tbase": 5.0,
-   "tbase_provisional": false,
+   "tbase_txt": "5 °C",
    "stages": [
     {
      "code": 0,
@@ -776,6 +779,7 @@
      "text": "99"
     }
    ],
+   "not_offered": [],
    "macros": {
     "0": "Desarrollo de yemas",
     "1": "Desarrollo de las hojas",
@@ -806,8 +810,7 @@
     9,
     1
    ],
-   "tbase": 5.0,
-   "tbase_provisional": false,
+   "tbase_txt": "5 °C",
    "stages": [
     {
      "code": 0,
@@ -1193,6 +1196,11 @@
      "macro": 9,
      "text": "99"
     }
+   ],
+   "not_offered": [
+    82,
+    83,
+    87
    ],
    "macros": {
     "0": "Brotación",

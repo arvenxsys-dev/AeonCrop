@@ -907,8 +907,9 @@ function renderSampling() {
 
 function fillBbch(sel, code, min = null) {
   sel.innerHTML = `<option value="">— Sin estado —</option>`;
+  const offered = C.offeredStages(S.bbch, code, min);
   for (const [m, title] of Object.entries(S.bbch.macros)) {
-    const stages = S.bbch.stages.filter((x) => String(x.macro) === m && (min === null || x.code >= min));
+    const stages = offered.filter((x) => String(x.macro) === m);
     if (!stages.length) continue;
     const g = document.createElement("optgroup");
     g.label = `${m} · ${title}`;
@@ -3506,7 +3507,7 @@ let BBCH = null;            // escalas de los tres cultivos (bbch.json, generado
 function useSeason() {        // inicio sugerido de la temporada y de los días grado del cultivo (crops.Growth)
   C.setSeasonStart(S.bbch.season_start);
   const [m, d] = S.bbch.gdd_start;
-  $("gddtxt").textContent = `°C·día desde el ${d} de ${C.MESES[m - 1]} (T base ${String(S.bbch.tbase).replace(".", ",")} °C${S.bbch.tbase_provisional ? ", provisional" : ""})`;
+  $("gddtxt").textContent = `°C·día desde el ${d} de ${C.MESES[m - 1]}, T base ${S.bbch.tbase_txt}`;
 }
 async function boot() {
   S.device = device();

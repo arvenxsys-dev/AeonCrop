@@ -460,3 +460,19 @@ def test_milestones_and_scale_per_crop_match_python(tmp_path):
         assert res[app]["rows"] == [hits], app
     cran = {s["code"] for s in web["crops"]["Cranberry"]["stages"]}
     assert {c for c, _n in res["Cranberry"]["marks"]} | {8, 93, 99} <= cran       # 93 y 99 siguen para elegir a mano
+
+
+def test_offered_stages_match_app(tmp_path):
+    """El selector de la web ofrece los mismos estados que la app; uno ya registrado sigue visible."""
+    import crops
+    cases = [(c, cur) for c in crops.CROPS.values() for cur in (None, 65, 82, 83, 87)]
+    res = _node("offered", [[c.app, cur] for c, cur in cases], tmp_path)
+    try:
+        for (c, cur), web in zip(cases, res):
+            crops.activate(c.id)
+            db = Database(str(tmp_path / f"{c.id}.sqlite3"), seed_crop=c.id)
+            assert web == [r["code"] for r in db.offered_bbch(cur)], (c.id, cur)
+            assert not ph.NOT_OFFERED & set(web) - {cur}
+            db.close()
+    finally:
+        crops.activate("frambuesa")

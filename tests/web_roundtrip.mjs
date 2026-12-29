@@ -33,6 +33,9 @@ if (mode === "stats") {
   });
   let bad = ""; try { C.seasonStartSettings(2027, "2028-01-01"); } catch (e) { bad = e.message; }
   writeFileSync(output, JSON.stringify({ out, bad }));
+} else if (mode === "offered") {           // estados que ofrece el selector: [cultivo, el ya registrado]
+  const bbch = JSON.parse(readFileSync(new URL("../web/bbch.json", import.meta.url), "utf-8")).crops;
+  writeFileSync(output, JSON.stringify(data.map(([app, cur]) => C.offeredStages(bbch[app], cur).map((s) => s.code))));
 } else if (mode === "helpers") {
   const out = data.dates.map((d) => {
     const dt = C.parseDate(d);
