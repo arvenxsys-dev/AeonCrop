@@ -22,10 +22,15 @@ import phenology as ph  # noqa: E402
 
 
 def scale(crop_id: str) -> dict:
-    """Escala BBCH, estadios principales y colores de un cultivo (phenology.set_crop)."""
+    """Escala BBCH, estadios principales y colores de un cultivo (phenology.set_crop), con el
+    inicio sugerido de su temporada y sus días grado (crops.Growth)."""
+    import crops
+    growth = crops.get(crop_id).growth
     ph.set_crop(crop_id)
     try:
         return {
+            "season_start": growth.season_start, "gdd_start": growth.gdd_start, "tbase": growth.tbase,
+            "tbase_provisional": growth.tbase_provisional,
             "stages": [{"code": c, "label": label, "macro": ph.macro_of(c), "text": ph.code_str(c)}
                        for c, label, _desc, _kw in ph.BBCH_SCALE],
             "macros": {str(k): v for k, v in ph.MACRO_STAGES.items()},

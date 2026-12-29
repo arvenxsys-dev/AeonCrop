@@ -18,6 +18,21 @@ if (mode === "stats") {
   C.applyBundle(st, "p.json", data.bundle);
   writeFileSync(output, JSON.stringify(Object.fromEntries(data.crops.map((c) => [c, { marks: C.milestones(c),
     rows: C.matrix(st, data.weeks, c).filter((r) => r.pts.length).map((r) => r.hits) }]))));
+} else if (mode === "season") {            // temporada visible por fecha y lo que se guarda (la interna)
+  const out = data.cases.map((k) => {
+    C.setSeasonStart(k.start);
+    const st = C.emptyState();
+    C.applyBundle(st, "p.json", k.bundle);
+    const cal = C.calendar(st);
+    return { of: data.dates.map((d) => cal.seasonFor(C.parseDate(d))), windows: data.seasons.map((s) => C.seasonWindow(st, s)),
+      weeks: Object.fromEntries(data.seasons.map((s) => [s, C.seasonWeeks(st, s)])), list: C.seasons(st),
+      range: C.dateWeeks(st, ...data.range),
+      saved: data.save.map((w) => C.observationChanges(st, k.variety, w, { bbch_code: 89 }, "x").changes),
+      move: C.bundle("webtest", "AM", [], C.seasonStartSettings(2027, "2027-08-02")),
+      reset: C.bundle("webtest", "AM", [], C.seasonStartSettings(2027, null)) };
+  });
+  let bad = ""; try { C.seasonStartSettings(2027, "2028-01-01"); } catch (e) { bad = e.message; }
+  writeFileSync(output, JSON.stringify({ out, bad }));
 } else if (mode === "helpers") {
   const out = data.dates.map((d) => {
     const dt = C.parseDate(d);
