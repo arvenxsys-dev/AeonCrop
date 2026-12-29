@@ -452,31 +452,6 @@ def test_version_anterior_y_sincronizacion(tmp_path):
     assert "pw" not in T.normalize(dict(d, rows=d["rows"][:-1]))["geo"]
 
 
-def test_tramos_por_parcela_iguales_en_la_web(tmp_path):
-    """warp con geo["pw"] (marcas de parcelas) igual en web/trialmap.js; sin pw, como siempre."""
-    import shutil
-    import subprocess
-    if not shutil.which("node"):
-        pytest.skip("sin Node.js")
-    base = {"lat": -39.8, "lon": -73.2, "bearing": 37.0, "side": -1, "k": 1.03,
-            "adj": [[0.4, 0.01, -0.2, 0.003], [0, 0, 0, 0], [-0.3, -0.02, 0.1, -0.001]]}
-    pw = [[[0.0, 0, 0], [12.5, 0.6, -0.15], [20.0, -0.2, 0.3], [41.0, 0, 0]], [],
-          [[0.0, 0, 0], [10.0, 0.0, 0.5], [10.0, 0.4, 0.2], [33.0, 0, 0]]]
-    geos = [base, dict(base, pw=pw), dict(base, pw=[]), dict(base, adj=None, pw=pw), dict(base, pw=pw[:1])]
-    pts = [(r, u, v) for r in (0, 1, 2, 3) for u in (-2, 0, 5, 10, 12.5, 16, 20, 30, 33, 41, 45) for v in (0, 1.5)]
-    src = open("web/trialmap.js", encoding="utf-8").read()
-    fns = src[src.index("export function offset"):src.index("function centered")].replace("export ", "")
-    js = tmp_path / "pw.mjs"
-    js.write_text("const M_LAT = 111320;\n" + fns + f"const G = {json.dumps(geos)}, P = {json.dumps(pts)};\n"
-                  "console.log(JSON.stringify(G.map((g) => P.map(([r, u, v]) => [warp(g, r, u, v), toLatLon(g, ...warp(g, r, u, v))]))));")
-    out = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
-    for g, res in zip(geos, out):
-        for (r, u, v), (w, ll) in zip(pts, res):
-            assert w == pytest.approx(list(T.warp(g, r, u, v)), abs=1e-12), (r, u, v)
-            assert G.distance_m(*T.to_latlon(g, *T.warp(g, r, u, v)), *ll) < 1e-6
-    assert out[0] == out[2]                                   # sin pw (o vacío): idéntico al de hoy
-
-
 # ------------------------------------------------------------------ marca en movimiento
 def _gps(rnd, n, acc=3.0):
     """Error del GPS de teléfono: un desvío que cambia lento (~2 m) más ruido de cada lectura."""
@@ -566,3 +541,63 @@ def test_siguiente_punto_y_error_de_cada_marca():
     walk = _walk(d, TRUTH, _stretch(d), noise=.3, seed=2)
     r = G.fit_rows(d, walk)
     assert set(r["res"]) == set(walk) and all(v < 2 for v in r["res"].values())
+
+
+def test_tramos_por_parcela_iguales_en_la_web(tmp_path):
+    """warp con geo["pw"] (marcas de parcelas) igual en web/trialmap.js; sin pw, como siempre."""
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("sin Node.js")
+    base = {"lat": -39.8, "lon": -73.2, "bearing": 37.0, "side": -1, "k": 1.03,
+            "adj": [[0.4, 0.01, -0.2, 0.003], [0, 0, 0, 0], [-0.3, -0.02, 0.1, -0.001]]}
+    pw = [[[0.0, 0, 0], [12.5, 0.6, -0.15], [20.0, -0.2, 0.3], [41.0, 0, 0]], [],
+          [[0.0, 0, 0], [10.0, 0.0, 0.5], [10.0, 0.4, 0.2], [33.0, 0, 0]]]
+    geos = [base, dict(base, pw=pw), dict(base, pw=[]), dict(base, adj=None, pw=pw), dict(base, pw=pw[:1])]
+    pts = [(r, u, v) for r in (0, 1, 2, 3) for u in (-2, 0, 5, 10, 12.5, 16, 20, 30, 33, 41, 45) for v in (0, 1.5)]
+    src = open("web/trialmap.js", encoding="utf-8").read()
+    fns = src[src.index("export function offset"):src.index("function centered")].replace("export ", "")
+    js = tmp_path / "pw.mjs"
+    js.write_text("const M_LAT = 111320;\n" + fns + f"const G = {json.dumps(geos)}, P = {json.dumps(pts)};\n"
+                  "console.log(JSON.stringify(G.map((g) => P.map(([r, u, v]) => [warp(g, r, u, v), toLatLon(g, ...warp(g, r, u, v))]))));")
+    out = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
+    for g, res in zip(geos, out):
+        for (r, u, v), (w, ll) in zip(pts, res):
+            assert w == pytest.approx(list(T.warp(g, r, u, v)), abs=1e-12), (r, u, v)
+            assert G.distance_m(*T.to_latlon(g, *T.warp(g, r, u, v)), *ll) < 1e-6
+    assert out[0] == out[2]                                   # sin pw (o vacío): idéntico al de hoy
+
+
+def test_marcas_tal_cual_con_los_mismos_resguardos():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    st = _stretch(d)
+    # una marca de teléfono (±4 m) del fin de A, que está 2 m más allá que en el diseño
+    m = _walk(d, TRUTH, st, only=lambda t: t["key"] == "0:p:B|0#0:a", acc=4.0)
+    pond = G.fit_rows(d, m)
+    p, = pond["pieces"]
+    assert pond["pieces_full"] is False and p["used"] and abs(p["asked"] - 2.0) < .05
+    assert abs(p["applied"] - p["asked"] * 1.5 ** 2 / (1.5 ** 2 + 16)) < .02          # 12 %
+    G.set_full(d, True)
+    assert G.is_full(d) and d["gps"][G.FULL_KEY] is True
+    tal = G.fit_rows(d, m)
+    q, = tal["pieces"]
+    assert tal["pieces_full"] is True and q["applied"] == q["asked"]
+    assert tal["res"]["0:p:B|0#0:a"] < .05 < 1.5 < pond["res"]["0:p:B|0#0:a"]     # el punto marcado
+    # los resguardos siguen: tramo dado vuelta o increíble, y marca de otra hilera
+    far = T.to_latlon(TRUTH, 44, 0)
+    bad = G.fit_rows(d, {"0:p:B|0#0:b": {"key": "0:p:B|0#0:b", "lat": far[0], "lon": far[1], "acc": .2}})
+    assert bad["marks_warn"] and "pw" not in bad["geo"]
+    b, = bad["pieces"]
+    assert not b["used"] and b["applied"] == 0 and b["asked"] > 15
+    # refresh y la web (footprint_json) dan lo mismo con la opción guardada
+    for k, x in m.items():
+        G.set_mark(d, k, x)
+    G.apply(d, tal)
+    vieja = dict(d, geo={k: v for k, v in d["geo"].items() if k != "pw"})
+    cerca = lambda a, b: all(x == pytest.approx(y, abs=1e-3) for ra, rb in zip(a, b)  # noqa: E731
+                             for ka, kb in zip(ra, rb) for x, y in zip(ka, kb))        # marcas guardadas: 8 decimales
+    assert G.refresh(vieja) and cerca(vieja["geo"]["pw"], tal["geo"]["pw"])
+    web = json.loads(T.footprint_json(json.dumps(dict(vieja, geo={k: v for k, v in vieja["geo"].items() if k != "pw"}))))
+    assert web["geo"]["pw"] == vieja["geo"]["pw"]
+    G.set_full(d, False)
+    assert G.FULL_KEY not in d["gps"] and not G.is_full(d)
