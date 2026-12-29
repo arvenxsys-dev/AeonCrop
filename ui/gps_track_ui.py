@@ -148,6 +148,7 @@ class GpsTrackScreen(PlScreen):
         self.marking = None      # clave de la marca en curso
         self.preview = None      # resultado del ajuste aún sin guardar
         self.walk_lbl = None
+        self._pending = {}       # marcas del recorrido a las que aún faltan lecturas de después
         self.walk = None         # recorrido por tratamientos en curso: {"row", "skip", "hist"}
         self.recent = []         # lecturas de los últimos segundos (para marcar en movimiento)
         self.sel = ""
@@ -160,6 +161,7 @@ class GpsTrackScreen(PlScreen):
             Z.keep_awake(True)               # con la pantalla apagada no hay avisos
 
     def on_leave(self, *_):
+        self._walk_flush()
         self.stop_gps()
         Z.keep_awake(False)
 
@@ -503,7 +505,7 @@ class GpsTrackScreen(PlScreen):
     def _plot_lines(self, r) -> list[str]:
         """Cuánto corrigió el ajuste a los límites de parcela marcados (nada si no hay)."""
         try:
-            txt = W.pieces_text(r) or W.moved_text(W.moved(self.d, r["geo"]))
+            txt = W.pieces_text(r)
         except Exception as exc:  # noqa: BLE001 (es información: nunca debe romper la pantalla)
             import crashguard
             crashguard.quiet(exc, "recorrido: cuánto se corrió")
@@ -616,15 +618,27 @@ class GpsTrackScreen(PlScreen):
         self.save()
         key = nxt["key"]
         # las lecturas que llegan en los segundos siguientes completan la marca (ubicarla en el instante del toque)
-        Clock.schedule_once(lambda *_: self._walk_after(key, tap), W.DESPUES_S + .6)
+        self._pending[key] = Clock.schedule_once(lambda *_: self._walk_after(key), W.DESPUES_S + .6)
         pr = Z.prefs()
         if pr["on"]:
             self._alerts.fire("marca", pr["sound"], pr["vibrate"])
         self.refresh()
 
-    def _walk_after(self, key, tap):
-        if W.add_after(self.d, key, tap, self.recent):
+    def _walk_after(self, key):
+        """Ubica la marca en el instante del toque con las lecturas de antes y de después."""
+        ev = self._pending.pop(key, None)
+        if ev:
+            ev.cancel()
+        res = W.finish_mark(self.d, key, self.recent)
+        if res:
             self.save()
+        if res == "quieta":
+            app().toast("Pocas lecturas para ubicar la marca en movimiento: quedó el promedio. Si necesita precisión, marque quieto.")
+
+    def _walk_flush(self):
+        """Al terminar o salir: las marcas que esperaban lecturas se calculan con lo que haya."""
+        for key in list(self._pending):
+            self._walk_after(key)
 
     def walk_skip(self):
         w = self.walk
@@ -648,6 +662,7 @@ class GpsTrackScreen(PlScreen):
         self.refresh()
 
     def walk_finish(self):
+        self._walk_flush()
         self.walk = None
         self.walk_lbl = None
         if G.marks(self.d):

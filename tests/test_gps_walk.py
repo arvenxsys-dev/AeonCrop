@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import random
 
 import gps_fit as G
 import trial_design as T
@@ -59,17 +60,6 @@ def test_saltar_y_deshacer():
     assert not W.remove_mark(d, b)
 
 
-def test_la_marca_guarda_el_toque_y_las_lecturas_de_alrededor():
-    d = _d()
-    nxt = W.next_target(d, 0, {})
-    fx = _fixes(d, 100.0, n=8) + [(a, b, c, 101.0 + i) for i, (a, b, c, _t) in enumerate(_fixes(d, 100.0, n=3))]
-    m = W.mark_from(d, nxt["key"], fx, 100.0)
-    assert m["tap"] == 100.0 and 0 < len(m["fx"]) <= W.ANTES and all(f[0] <= 100.0 for f in m["fx"])
-    assert W.add_after(d, nxt["key"], 100.0, fx)
-    assert len(G.marks(d)[nxt["key"]]["fx"]) > len(m["fx"]) - 1
-    assert not W.add_after(d, nxt["key"], 99.0, fx)                  # otra marca: no se toca
-    json.dumps(d["gps"])                                             # se guarda en el diseño
-
 
 def test_sin_lecturas_no_hay_marca():
     d = _d()
@@ -91,27 +81,6 @@ def test_guiar_hacia_el_punto_propuesto():
     assert W.predicted(None, t) is None
 
 
-def test_hilera_pendiente_y_ajuste_con_marcas_de_parcela():
-    d = _d()
-    assert W.first_row_pending(d, {}) == 0
-    # marca todos los límites de la hilera 0, corridos 1,5 m a lo largo (el diseño real mide más)
-    for t in W.row_targets(d, 0):
-        lat, lon = T.to_latlon(d["geo"], t["u"] * 1.03, 0)
-        G.set_mark(d, t["key"], {"lat": lat, "lon": lon, "acc": 1.0, "n": 20})
-    assert W.first_row_pending(d, G.marks(d)) == 1
-    r = G.fit_rows(d)
-    assert r and r["geo"]
-    rows = W.moved(d, r["geo"])
-    assert rows and all(x["movido"] >= 0 and x["medido"] >= 0 for x in rows)
-    txt = W.moved_text(rows)
-    assert "límite" in txt and "m" in txt
-    assert W.moved_text([]) == ""
-
-
-def test_confianza_segun_la_precision():
-    assert W.trust(1.0) > W.trust(4.0) > W.trust(10.0) > 0
-    assert abs(W.trust(4.0) - 0.12) < .02                              # ±4 m del teléfono: ~12 %
-
 
 def test_los_avisos_en_terreno_siguen_los_limites_ajustados():
     """Con marcas de parcela el dibujo (y por tanto las zonas de los avisos) cambia de largo por tramos."""
@@ -130,23 +99,6 @@ def test_los_avisos_en_terreno_siguen_los_limites_ajustados():
     tr = Z.ZoneTracker(despues, d)
     assert tr.nombre is not None
 
-
-def test_en_movimiento_la_marca_se_ubica_en_el_instante_del_toque():
-    """Caminando a 1,5 m/s el promedio de 3 s queda ~2 m atrás; con las lecturas de después se corrige."""
-    d = _d()
-    nxt = W.next_target(d, 0, {})
-    fx = []
-    for i in range(-8, 5):                                           # una lectura por segundo, 10 s: u = 20 + 1,5·t
-        la, lo = T.to_latlon(d["geo"], 20 + 1.5 * i, 0)
-        fx.append((la, lo, 3.0, 100.0 + i))
-    antes = [f for f in fx if f[3] <= 100.0]
-    W.mark_from(d, nxt["key"], antes, 100.0)
-    quieta = G.marks(d)[nxt["key"]]
-    real = T.to_latlon(d["geo"], 20, 0)
-    e0 = G.distance_m(quieta["lat"], quieta["lon"], *real)
-    assert W.add_after(d, nxt["key"], 100.0, fx)
-    m = G.marks(d)[nxt["key"]]
-    assert m.get("mov") and G.distance_m(m["lat"], m["lon"], *real) < e0
 
 
 def test_resumen_de_lo_que_corrio_el_ajuste_y_marcas_tal_cual():
@@ -170,3 +122,98 @@ def test_al_completar_la_hilera_sigue_la_vecina():
         G.set_mark(d, t["key"], {"lat": LAT, "lon": LON, "acc": 1.0, "n": 5})
     assert W.advance_row(d, 0, G.marks(d)) == 1
     assert W.advance_row(d, 1, G.marks(d)) == 1
+
+
+def test_la_marca_en_movimiento_se_ubica_en_el_toque_y_no_guarda_lecturas_sueltas():
+    d = _d()
+    nxt = W.next_target(d, 0, {})
+    fx = [(*T.to_latlon(d["geo"], 20 + 1.5 * i, 0), 3.0, 100.0 + i) for i in range(-8, 5)]
+    W.mark_from(d, nxt["key"], [f for f in fx if f[3] <= 100.0], 100.0)
+    real = T.to_latlon(d["geo"], 20, 0)
+    m = G.marks(d)[nxt["key"]]
+    e0 = G.distance_m(m["lat"], m["lon"], *real)
+    assert W.finish_mark(d, nxt["key"], fx) == "mov"
+    m = G.marks(d)[nxt["key"]]
+    assert m["mov"] and "fx" not in m and "tap" not in m
+    assert G.distance_m(m["lat"], m["lon"], *real) < e0
+    assert W.finish_mark(d, nxt["key"], fx) == ""                       # ya está hecha
+
+
+def test_con_pocas_lecturas_queda_el_promedio_y_se_avisa():
+    d = _d()
+    nxt = W.next_target(d, 0, {})
+    W.mark_from(d, nxt["key"], _fixes(d, 100.0, n=2, dt=0.2), 100.0)
+    assert W.finish_mark(d, nxt["key"], _fixes(d, 100.0, n=2, dt=0.2)) == "quieta"
+    assert G.marks(d)[nxt["key"]] and "tap" not in G.marks(d)[nxt["key"]]
+
+
+def test_resumen_de_lo_que_corrio_el_ajuste_y_marcas_tal_cual():
+    d = _d()
+    for t in W.row_targets(d, 0):
+        la, lo = T.to_latlon(d["geo"], t["u"] + (0.8 if t["end"] == "plot" else 0), t["v"])
+        G.set_mark(d, t["key"], {"lat": la, "lon": lo, "acc": 3.0, "n": 10})
+    r = G.fit_rows(d)
+    assert "límite" in W.pieces_text(r) and "precisión" in W.pieces_text(r)
+    G.set_full(d, True)
+    assert "tal cual" in W.pieces_text(G.fit_rows(d))
+    assert W.pieces_text({}) == ""
+
+
+def test_saltar_respeta_el_sentido_de_avance_y_avanza_a_la_vecina():
+    d = _d()
+    ts = W.row_targets(d, 0)
+    G.set_mark(d, ts[0]["key"], {"lat": LAT, "lon": LON, "acc": 1.0, "n": 5, "t": "2026-01-01T00:00:01"})
+    a = W.next_target(d, 0, G.marks(d))
+    b = W.next_target(d, 0, G.marks(d), skipped={a["key"]})
+    assert a["u"] > ts[0]["u"] and b["u"] > a["u"]
+    for t in ts:
+        G.set_mark(d, t["key"], {"lat": LAT, "lon": LON, "acc": 1.0, "n": 5})
+    assert W.advance_row(d, 0, G.marks(d)) == 1
+
+
+def test_caminata_de_ida_y_vuelta_por_dos_hileras_con_ruido():
+    """Marca cada límite al pasar (1,4 m/s, GPS de ±3 m con ruido) en la hilera 0 de ida y en la 1 de vuelta;
+    el ajuste con las marcas acerca los límites dibujados a los reales."""
+    rnd = random.Random(7)
+    d = _d()
+    real = dict(d["geo"], k=1.0)
+    d_real = dict(d, geo=real)
+    # la realidad: el ensayo está 2 % más largo que el dibujado y 1,5 m más al este
+    real = dict(real, k=1.02)
+    pos = lambda row, u: T.to_latlon(real, *T.warp(real, row, u, 0.0))           # noqa: E731
+    ms, now = {}, 1000.0
+    orden = []
+    for row in (0, 1):
+        ts = W.row_targets(d, row)
+        for t in (ts if row == 0 else reversed(ts)):
+            orden.append(t)
+    marcados = []
+    for t in orden:
+        nxt = W.next_target(d, t["row"], G.marks(d))
+        assert nxt is not None
+        t = nxt
+        lat0, lon0 = pos(t["row"], t["u"] * 1.0)
+        fx = []
+        for i in range(-8, 6):
+            la, lo = pos(t["row"], t["u"] + 1.4 * i)
+            fx.append((la + rnd.gauss(0, 1.2) / T.M_LAT, lo + rnd.gauss(0, 1.2) / (T.M_LAT * math.cos(math.radians(LAT))), 3.0, now + i))
+        W.mark_from(d, t["key"], [f for f in fx if f[3] <= now], now)
+        W.finish_mark(d, t["key"], fx)
+        marcados.append(t)
+        now += 30
+    ms = G.marks(d)
+    assert len(ms) == len({m["key"] for m in marcados})
+    r = G.fit_rows(d)
+    assert r and r["geo"]
+
+    def error(geo):
+        e = []
+        for t in marcados:
+            if t["end"] == "plot":
+                p = T.to_latlon(geo, *T.warp(geo, t["row"], t["u"], t["v"]))
+                e.append(G.distance_m(*p, *pos(t["row"], t["u"])))
+        return sum(e) / len(e)
+    antes = error(d["geo"])
+    G.apply(d, r)
+    despues = error(d["geo"])
+    assert despues < antes and despues < 3.0, (antes, despues)

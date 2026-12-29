@@ -6,10 +6,9 @@ marcar con un toque dónde empieza y termina cada parcela. La pantalla propone e
 lo va guiando; aquí está lo que no es pantalla (y se prueba sin Kivy):
 
 * qué límites tiene una hilera y cuál toca marcar ahora (`next_target`),
-* la marca que sale de las últimas lecturas del GPS (`mark_from`), con la hora exacta del toque y las
-  lecturas de alrededor, que Datos usa para ubicar la marca en el instante del toque (el teléfono
-  informa la posición con atraso y, en movimiento, 3 s de promedio la dejan ~2 m atrás),
-* cuánto corrigió el ajuste a cada límite (`moved`).
+* la marca que sale de las últimas lecturas del GPS (`mark_from`), y su ubicación en el instante del toque con
+  las lecturas de ambos lados (en movimiento, 3 s de promedio la dejan ~2 m atrás),
+* cuánto corrigió el ajuste a cada límite (`pieces_text`, con lo que trae fit_rows).
 
 Las marcas se guardan con gps_fit.set_mark como las de cabecera y pie: una por punto, aunque el fin de
 una parcela sea el inicio de la siguiente. Una marca tomada en movimiento tiene más error que una
@@ -23,8 +22,7 @@ import trial_design as T
 NEAR_M = 6.0         # a esta distancia del punto propuesto, el teléfono vibra una vez («ya casi»)
 WINDOW_S = 3.0       # una marca promedia las lecturas de estos últimos segundos (en movimiento no se puede esperar 30 s)
 KEEP_S = 25.0        # lecturas recientes que se guardan
-ANTES, DESPUES = 4, 4          # lecturas de alrededor del toque que se guardan en la marca (peso de la base: ~100 B c/u)
-DESPUES_S = 5.0                # las de después: las que lleguen en estos segundos
+DESPUES_S = 5.0                # se esperan estos segundos de lecturas después del toque para ubicar la marca
 
 
 # ------------------------------------------------------------------ qué límite toca
@@ -44,18 +42,17 @@ def is_marked(ms: dict, t: dict) -> bool:
 
 def next_target(d: dict, row: int, ms: dict, skipped=()) -> dict | None:
     """El siguiente límite sin marcar de la hilera (en el orden en que se recorre), o None."""
-    if not skipped:                      # el orden lo da Datos: en el sentido en que se avanza, de ida y vuelta
-        g = G.next_target(d, ms, row)
-        if g and g["row"] == row:
-            return g
-    return next((t for t in row_targets(d, row) if not is_marked(ms, t) and t["key"] not in skipped), None)
+    # el orden lo da Datos: en el sentido en que se avanza (de ida y vuelta); lo saltado cuenta como hecho
+    ms2 = dict(ms, **{k: {"key": k, "t": ""} for k in skipped if k not in ms})
+    g = G.next_target(d, ms2, row)
+    return g if g and g["row"] == row else None
 
 
 def advance_row(d: dict, row: int, ms: dict, skipped=()) -> int:
     """La hilera en que seguir: la misma mientras le quede algo; al completarla, la vecina que propone Datos."""
     if next_target(d, row, ms, skipped):
         return row
-    g = G.next_target(d, ms)
+    g = G.next_target(d, dict(ms, **{k: {"key": k, "t": ""} for k in skipped if k not in ms}))
     return g["row"] if g else row
 
 
@@ -108,34 +105,31 @@ def _fx(f) -> list:
 
 def mark_from(d: dict, key: str, fixes: list, tap: float) -> dict | None:
     """Guarda la marca `key` con las lecturas de los últimos segundos y devuelve la marca guardada.
-    Además de lo de siempre lleva «tap» (hora exacta del toque, segundos epoch) y «fx» (lecturas de
-    alrededor: [t, lat, lon, precisión]), para ubicarla en el instante del toque. None sin lecturas."""
-    mine = recent_window(fixes, tap)
-    avg = G.average(mine)
+    Lleva «tap» (hora exacta del toque) hasta que `finish_mark` la ubica en ese instante con las lecturas
+    de después. None sin lecturas."""
+    avg = G.average(recent_window(fixes, tap))
     if not avg:
         return None
     G.set_mark(d, key, avg)
     m = G.marks(d)[key]
     m["tap"] = round(tap, 3)
-    m["fx"] = [_fx(f) for f in sorted(fixes, key=lambda f: f[3]) if f[3] <= tap][-ANTES:]
     return m
 
 
-def add_after(d: dict, key: str, tap: float, fixes: list) -> bool:
-    """Suma a la marca las lecturas que llegaron después del toque (si sigue siendo la misma marca)."""
+def finish_mark(d: dict, key: str, fixes: list) -> str:
+    """Ubica la marca en el instante del toque con las lecturas de ambos lados (G.average_moving) y deja de
+    guardar el tiempo del toque: la marca queda como cualquiera (sin lecturas sueltas que viajen al sincronizar).
+    Devuelve «mov» (ubicada), «quieta» (faltan lecturas: queda el promedio, conviene marcar quieto) o «» (no hay marca)."""
     m = G.marks(d).get(key)
-    if not m or m.get("tap") != round(tap, 3):
-        return False
-    after = [f for f in sorted(fixes, key=lambda f: f[3]) if tap < f[3] <= tap + DESPUES_S][:DESPUES]
-    if not after:
-        return False
-    m["fx"] = list(m.get("fx") or []) + [_fx(f) for f in after]
-    # con lecturas a los dos lados del toque, la posición en ese instante (no el promedio, que en movimiento queda atrás)
+    if not m or "tap" not in m:
+        return ""
+    tap = m.pop("tap")
     mov = G.average_moving(fixes, tap)
-    if mov:
-        m.update(lat=round(mov["lat"], 8), lon=round(mov["lon"], 8), acc=mov.get("acc", m.get("acc")), n=mov.get("n", m.get("n")))
-        m["mov"] = True
-    return True
+    if not mov:
+        return "quieta"
+    m.update(lat=round(mov["lat"], 8), lon=round(mov["lon"], 8), acc=mov.get("acc", m.get("acc")), n=mov.get("n", m.get("n")))
+    m["mov"] = True
+    return "mov"
 
 
 def remove_mark(d: dict, t: dict) -> bool:
@@ -147,32 +141,6 @@ def remove_mark(d: dict, t: dict) -> bool:
 
 
 # ------------------------------------------------------------------ cuánto corrigió el ajuste
-def trust(acc: float) -> float:
-    """Qué fracción de lo medido usa el ajuste de una marca de precisión ±acc (gps_fit.PIECE_S)."""
-    return G.PIECE_S ** 2 / (G.PIECE_S ** 2 + float(acc or 3) ** 2)
-
-
-def moved(d: dict, geo: dict, ms: dict | None = None) -> list[dict]:
-    """Por cada límite de parcela marcado: cuánto se alejó lo medido del diseño («medido», m) y cuánto
-    lo corrió el ajuste («movido», m), con `geo` (con su ajuste por tramos) frente al mismo sin él."""
-    d = T.normalize(d)
-    ms = ms if ms is not None else G.marks(d)
-    lin = dict(geo)
-    lin.pop("pw", None)
-    out = []
-    for t in G.targets(d, plots=True):
-        if t["end"] != "plot":
-            continue
-        k = next((k for k in keys_of(t) if k in ms), None)
-        if k is None:
-            continue
-        before, after = predicted(lin, t), predicted(geo, t)
-        out.append({"key": t["key"], "label": t["label"], "acc": ms[k].get("acc"),
-                    "medido": G.distance_m(ms[k]["lat"], ms[k]["lon"], *before),
-                    "movido": G.distance_m(*before, *after)})
-    return out
-
-
 def pieces_text(r: dict) -> str:
     """Resumen de fit_rows()["pieces"]: cuántos metros pedían correr las marcas y cuántos se corrieron."""
     ps = [p for p in (r.get("pieces") or []) if p.get("used", True)]
@@ -187,17 +155,3 @@ def pieces_text(r: dict) -> str:
             else "según la precisión de cada marca (por prudencia, el GPS del teléfono se equivoca más que el diseño)")
     return (f"{n} límite{'s' if n != 1 else ''} de parcela: las marcas pedían correr {f(pid)} m en promedio y se corrieron "
             f"{f(apl)} m (máx. {f(mx)} m), {modo}.")
-
-
-def moved_text(rows: list[dict]) -> str:
-    """Resumen para mostrar: «14 límites de parcela: el ajuste los corrió 0,4 m en promedio (máx. 0,9 m)…»."""
-    if not rows:
-        return ""
-    mv = [r["movido"] for r in rows]
-    md = [r["medido"] for r in rows]
-    f = lambda v: f"{v:.1f}".replace(".", ",")          # noqa: E731
-    n = len(rows)
-    acc = sorted(float(r["acc"] or 3) for r in rows)[n // 2]
-    return (f"{n} límite{'s' if n != 1 else ''} de parcela: lo medido se alejó del diseño {f(sum(md) / n)} m en "
-            f"promedio y el ajuste los corrió {f(sum(mv) / n)} m (máx. {f(max(mv))} m). Con ±{f(acc)} m de "
-            f"precisión se usa el {round(trust(acc) * 100)} % de lo medido, por prudencia.")
