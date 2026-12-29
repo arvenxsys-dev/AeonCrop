@@ -92,6 +92,11 @@ def apply() -> None:
         if path not in done:
             Builder.load_file(path)
     _state["applied"] = True
+    try:               # anota en Tiempos las pausas de la pantalla (ui/stall.py)
+        from ui import stall
+        stall.start()
+    except Exception:  # noqa: BLE001
+        pass
     try:
         import perf
         perf.record("apertura.diseño (en segundo plano)", _state["ms"])
