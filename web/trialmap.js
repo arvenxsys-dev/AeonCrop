@@ -768,7 +768,9 @@ async function startPlace(e) {
     const c = sectorCenter(predio.plan, where(d)) || [map.getCenter().lat, map.getCenter().lng];
     geo = centered(fp, c[0], c[1], fp.bearing, fp.side);
   }
-  placing = { entry: e, geo, rowGap: d.row_gap || fp.row_gap, manual: false };     // la ubicación guardada no se recalcula
+  // Una ubicación guardada no se recalcula: si tiene la Hilera 1 al este (a mano o medida con el
+  // GPS), conserva su lado al girar y se avisa; «⇄» la corrige.
+  placing = { entry: e, geo, rowGap: d.row_gap || fp.row_gap, manual: !!d.geo && sideReversed(geo) };
   sel = d.uid;
   if (!layers.has(d.uid)) draw(e);
   paintAll();
@@ -805,7 +807,7 @@ function placeUi() {
     p.geo.lat += dn / M_LAT; p.geo.lon += de / (M_LAT * Math.cos(p.geo.lat * Math.PI / 180)); redraw();
   }));
   // A mano, excepción a la regla: girar la conserva mientras se ubica.
-  $("dsmapside").onclick = () => { p.geo.side = -(p.geo.side || 1); p.manual = true; redraw(); };
+  $("dsmapside").onclick = () => { p.geo.side = -(p.geo.side || 1); p.manual = sideReversed(p.geo); redraw(); };
   $("dsmapgap").onchange = async (ev) => {
     const v = parseFloat(String(ev.target.value).replace(",", "."));
     if (!(v > 0)) return;
