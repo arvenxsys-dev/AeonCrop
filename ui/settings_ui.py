@@ -12,6 +12,7 @@ from kivy.clock import Clock
 from kivymd.uix.button import MDRectangleFlatButton
 from kivymd.uix.screen import MDScreen
 import phenology as ph
+import temporada
 from android_bridge import request_runtime_permissions
 from notifications import FREQUENCIES, can_schedule_exact, request_exact_alarm_permission
 from platform_utils import IS_ANDROID, app_version
@@ -19,6 +20,48 @@ from ui import theme
 from ui.theme import c
 from ui.common import (_crop, app, confirm, fast_clear, form_dialog, list_dialog, pick_dialog,
     show_error_log, text_dialog)
+
+
+def _long_date(d: _dt.date) -> str:
+    return f"{d.day} de {ph.MESES[d.month - 1]} de {d.year}"
+
+
+def optional_button(box, on: bool, icon: str, text: str, action) -> None:
+    """Un botón que solo existe cuando corresponde (escondido dejaba el hueco)."""
+    from kivy.factory import Factory
+    fast_clear(box)
+    if on:
+        b = Factory.GhostButton(icon=icon, text=text)
+        b.bind(on_release=lambda *_: action())
+        box.add_widget(b)
+
+
+def annual_dialog(variety_id: int | None, on_done=None) -> None:
+    """Datos por año (parámetros, campos propios y adjuntos) escritos dentro de la temporada abierta
+    pero guardados en la siguiente: se pasan solo si la persona lo confirma."""
+    a = app()
+    season = a.season
+    n = len(temporada.annual_pending(a.db, season, variety_id))
+    if not n:
+        return
+    here, there = ph.season_title(season), ph.season_title(season + 1)
+
+    def go():
+        moved, kept = temporada.move_annual(a.db, season, variety_id)
+        if on_done:
+            on_done()
+        text = f"{moved} dato{'' if moved == 1 else 's'} en la {here.lower()}"
+        if kept:
+            confirm("Algunos datos no se pasaron",
+                    f"Pasaron {moved}. Otros {kept} quedaron en la {there.lower()}, porque aquí ya hay un valor para "
+                    "lo mismo y no se reemplaza. Revíselos a mano.", [])
+        else:
+            a.toast(text)
+    confirm(f"Pasar a la {here.lower()}",
+            f"{n} dato{'' if n == 1 else 's'} (parámetros, campos propios o adjuntos) se escribi{'ó' if n == 1 else 'eron'} "
+            f"dentro de la {here.lower()}, pero est{'á' if n == 1 else 'án'} guardado{'' if n == 1 else 's'} en la {there.lower()}. "
+            f"¿Pasarlo{'' if n == 1 else 's'} a la {here.lower()}? Lo que ya exista ahí no se reemplaza.",
+            [("PASAR", go)])
 
 
 # ===========================================================================
@@ -44,7 +87,7 @@ class SettingsTab(MDScreen):
     def refresh(self):
         a = app()
         home = getattr(a, "_settings_return", None) == "crops"
-        for key in ("card_season", "card_share"):
+        for key in ("card_mark", "card_season", "card_share"):
             self._card(key, not home)
         name, desc = theme.STYLES[theme.style]
         self.ids.style_text.text = f"[b]Colores: {name}[/b] · {desc}"
@@ -81,6 +124,7 @@ class SettingsTab(MDScreen):
         self.ids.season_text.text = (f"{ph.season_title(a.season)} · semana en curso: "
                                      f"{ph.week_title(a.week)} ({a.week['label']})")
         self.ids.first_week_text.text = self._first_week_text(a)
+        self._season_mark(a)
         self._share_status()
         n = sum(a.db.reference_counts().values())
         # Sin instanciar el clasificador (evita cargar numpy solo por abrir Ajustes).
@@ -309,6 +353,53 @@ class SettingsTab(MDScreen):
         start = ph.week_start(a.db.season_start(a.season), n)
         return f"Primera semana de muestreo: automática ({ph.week_title(start.isoformat())})"
 
+    # ------------------------------------------------ inicio de la temporada (temporada.py)
+    def _season_mark(self, a):
+        first, last = a.db.season_window(a.season)
+        moved = a.season in temporada.marks(a.db)
+        title = ph.season_title(a.season)
+        self.ids.mark_text.text = (f"{title}: del {_long_date(first)} al {_long_date(last)}"
+                                   + (" · inicio movido" if moved else " · inicio sugerido"))
+        optional_button(self.ids.mark_reset, moved, "calendar-refresh", "Volver al inicio sugerido", self.reset_mark)
+        self.ids.season_note.text = (f"La temporada va del {first.day} de {ph.MESES[first.month - 1]} al {last.day} de "
+                                     f"{ph.MESES[last.month - 1]} (p. ej. «{title}»); para ver otra, toque la semana "
+                                     "en Muestreo.")
+        n = len(temporada.annual_pending(a.db, a.season))
+        optional_button(self.ids.annual_box, bool(n), "calendar-arrow-left",
+                        f"{n} dato{'' if n == 1 else 's'} de esta temporada en la siguiente", self.move_annual)
+
+    def pick_mark(self):
+        a = app()
+        season = a.season
+        from android_bridge import pick_date
+        pick_date(a.db.season_window(season)[0], lambda day: self._set_mark(season, day),
+                  f"Inicio de la {ph.season_title(season).lower()}",
+                  min_day=_dt.date(season, 1, 1), max_day=_dt.date(season, 12, 31))
+
+    def reset_mark(self):
+        self._set_mark(app().season, None)
+
+    def _set_mark(self, season: int, day):
+        a = app()
+        try:
+            a.db.set_season_mark(season, day)
+        except ValueError as exc:
+            a.toast(str(exc))
+            return
+        # La semana abierta sigue siendo la misma; puede haber quedado en otra temporada visible.
+        a.week = a.db.get_week(a.week["id"]) or a.db.current_week()
+        a.season = a.week["season"]
+        self.refresh()
+        if a.home is not None:
+            a.home.ids.preview._season = None      # los meses elegidos eran de la ventana anterior
+            a.refresh_home()
+        first = a.db.season_window(season)[0]
+        a.toast(f"La {ph.season_title(season).lower()} parte el {_long_date(first)}"
+                + (f". La semana abierta quedó en la {ph.season_title(a.season).lower()}" if a.season != season else ""))
+
+    def move_annual(self):
+        annual_dialog(None, self.refresh)
+
     def pick_start(self):
         """Fija desde qué semana parten matriz e informes (no cambia ningún registro)."""
         a = app()
@@ -328,7 +419,7 @@ class SettingsTab(MDScreen):
 
     def _set_first_week(self, value: _dt.date):
         a = app()
-        season = ph.season_of(value)
+        season = a.db.season_for(value)
         if season != a.season:
             a.toast(f"Esa fecha es de la {ph.season_title(season)}; elija una de la "
                     f"{ph.season_title(a.season)}.")

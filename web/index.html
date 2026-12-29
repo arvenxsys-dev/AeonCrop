@@ -361,8 +361,8 @@
           <select id="rmonth" class="pill"></select><span class="btns"><button class="ghost" data-rep="month" title="Ver en una pestaña nueva">Ver</button><button class="primary" data-pdf="month">PDF</button></span>
         </div>
         <div class="rep">
-          <div><b>Por período</b><div class="muted small">Evolución entre dos semanas: matriz, avance y fotos.</div></div>
-          <span class="range"><select id="rfrom" class="pill"></select><select id="rto" class="pill"></select></span>
+          <div><b>Por período</b><div class="muted small">Evolución entre dos fechas, aunque crucen temporadas: matriz, avance y fotos. Toma semanas completas.</div></div>
+          <span class="range"><input id="rfrom" type="date" class="pill" aria-label="Desde"><input id="rto" type="date" class="pill" aria-label="Hasta"></span>
           <span class="btns"><button class="ghost" data-rep="period" title="Ver en una pestaña nueva">Ver</button><button class="primary" data-pdf="period">PDF</button></span>
         </div>
         <div class="rep">
@@ -378,7 +378,7 @@
           <span></span><span class="btns"><button class="primary" data-pdf="excel">Excel</button></span>
         </div>
         <div class="rep">
-          <div><b>Fenología y días grado</b><div class="muted small">°C·día desde el 1 de septiembre (T base 5 °C), hitos BBCH, pronóstico y temporada anterior. Usa las temperaturas del predio (abajo).</div></div>
+          <div><b>Fenología y días grado</b><div class="muted small"><span id="gddtxt"></span>, hitos BBCH, pronóstico y temporada anterior. Usa las temperaturas del predio (abajo).</div></div>
           <span></span><span class="btns"><button class="primary" data-pdf="degree_days">PDF</button></span>
         </div>
         <div class="rep">
@@ -444,7 +444,14 @@
       </section>
       <section class="card">
         <div class="label">TEMPORADA</div>
-        <label class="field">Primera semana de la <span id="fwseason"></span>
+        <label class="field">Temporada <select id="fseason"></select></label>
+        <label class="field">Inicio de la temporada <input id="sstart" type="date"></label>
+        <div class="actions sactions"><button id="sreset" class="ghost">Volver al sugerido</button><button id="ssave" class="primary">Cambiar el inicio</button></div>
+        <p id="sinfo" class="small"></p>
+        <p class="muted small">Es una guía para agrupar los registros por fecha en la matriz, los gráficos y los informes, por semanas
+          completas: no borra ni mueve ningún registro, y se puede anotar en cualquier fecha. Vale para este ensayo o predio, también en la app.</p>
+        <p id="smsg" class="small" role="status"></p>
+        <label class="field">Primera semana en los informes
           <select id="fweek"></select>
         </label>
         <p class="muted small">La matriz y los informes parten desde esa semana. No se borra ningún registro.</p>

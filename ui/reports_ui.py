@@ -258,6 +258,7 @@ class ReportsTab(MDScreen):
     sel_to = ObjectProperty(None, allownone=True)
     sel_variety = ObjectProperty(None, allownone=True)
     sel_month = ObjectProperty(None, allownone=True)
+    sel_dates = ObjectProperty(None, allownone=True)     # (desde, hasta) por fechas libres
 
     def open_config(self):
         from ui.report_config_ui import open_sheet
@@ -283,7 +284,9 @@ class ReportsTab(MDScreen):
         weeks = a.db.list_weeks(a.season)
         if not weeks:
             weeks = [a.db.current_week()]
-        if self.sel_week is None or self.sel_week["season"] != a.season:
+        here = {w["id"] for w in weeks}          # al mover el inicio, una semana puede cambiar de temporada
+        if self.sel_week is None or self.sel_week["season"] != a.season or not {
+                self.sel_week["id"], self.sel_from["id"], self.sel_to["id"]} <= here:
             self.sel_week = a.week
             self.sel_from, self.sel_to = weeks[0], a.week
         if self.sel_variety is None or not a.db.get_variety(self.sel_variety["id"]):
@@ -326,7 +329,7 @@ class ReportsTab(MDScreen):
             s = gd.Series(gdu.season_rows(p, a.season)[0], a.season)
             ids.gdd_info.text = (f"Fuente: {src} · {len(s.days)} días · "
                                  f"{gd.fmt(s.total, 0)} °C·día al {gd.short_date(s.last)}" if s.days else
-                                 f"Fuente: {src} · aún sin datos desde el 1 de septiembre.")
+                                 f"Fuente: {src} · aún sin datos desde el {gd.start_txt()}.")
             if mode == gd.MODE_OM:
                 gdu.om_refresh(p, on_done=lambda n: n and self._gdd_label())
         except Exception as exc:  # noqa: BLE001
@@ -386,7 +389,28 @@ class ReportsTab(MDScreen):
         ids.to_btn.text = f"Hasta {ph.week_short(self.sel_to)}"
         ids.month_btn.text = (f"Mes: {ph.MESES[self.sel_month[1] - 1].capitalize()} {self.sel_month[0]}"
                               if self.sel_month else "Elegir mes (o rango abajo)")
+        ids.dates_btn.text = self._dates_text()
         ids.variety_btn.text = ph.unit_compact(self.sel_variety) if self.sel_variety else "Sin variedades"
+
+    def _dates_text(self) -> str:
+        d = self.sel_dates
+        return f"{d[0]:%d-%m-%y} al {d[1]:%d-%m-%y}" if d else "Desde / hasta (fechas)"
+
+    def pick_dates(self):
+        """Período por fechas libres, aunque cruce de una temporada a otra."""
+        a = app()
+        from android_bridge import pick_date
+        cur = self.sel_dates or tuple(_dt.date.fromisoformat(w["start_date"][:10])
+                                      for w in (self.sel_from, self.sel_to))
+
+        def until(first):
+            pick_date(max(first, cur[1]), lambda last: done(first, last), "Hasta", min_day=first)
+
+        def done(first, last):
+            self.sel_dates, self.sel_month = (min(first, last), max(first, last)), None
+            self._labels()
+            a.toast("Informe por fechas: elija un mes o una semana para volver al rango de la temporada")
+        pick_date(cur[0], until, "Desde")
 
     def pick_week(self, caller, target: str):
         a = app()
@@ -396,9 +420,9 @@ class ReportsTab(MDScreen):
             if target == "week":
                 self.sel_week = w
             elif target == "from":
-                self.sel_from, self.sel_month = w, None
+                self.sel_from, self.sel_month, self.sel_dates = w, None, None
             else:
-                self.sel_to, self.sel_month = w, None
+                self.sel_to, self.sel_month, self.sel_dates = w, None, None
             self._labels()
 
         pick_dialog("Semana de muestreo", [(ph.week_title(w), w["label"], lambda w=w: choose(w))
@@ -413,7 +437,7 @@ class ReportsTab(MDScreen):
                 months.append((d.year, d.month))
 
         def choose(ym):
-            self.sel_month = ym
+            self.sel_month, self.sel_dates = ym, None
             ws = [w for w in a.db.list_weeks(a.season)
                   if _dt.date.fromisoformat(w["start_date"]).timetuple()[:2] == ym]
             self.sel_from, self.sel_to = ws[0], ws[-1]
@@ -435,7 +459,10 @@ class ReportsTab(MDScreen):
         if kind == "weekly":
             job = lambda: r.weekly(self.sel_week["id"], package)  # noqa: E731
         elif kind == "period":
-            if self.sel_month:
+            if self.sel_dates:
+                dates = self.sel_dates
+                job = lambda: r.period_dates(*dates, package=package)  # noqa: E731
+            elif self.sel_month:
                 job = lambda: r.monthly(a.season, *self.sel_month, package=package)  # noqa: E731
             else:
                 job = lambda: r.period(a.season, self.sel_from["week_number"],  # noqa: E731

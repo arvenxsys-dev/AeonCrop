@@ -1034,6 +1034,20 @@ class VarietyScreen(SectorIrrigationMixin, MDScreen):
                 self.ids[k].text = m[k]
         self.ids.historical_note.text = m.get("historical_note") or ""
         self.load_custom()
+        self._annual_notice()
+
+    def _annual_notice(self):
+        """Aviso si algo de esta ficha se escribió en esta temporada y quedó en la siguiente."""
+        import temporada
+        a = app()
+        n = len(temporada.annual_pending(a.db, a.season, self.variety_id))
+        from ui.settings_ui import optional_button
+        optional_button(self.ids.annual_box, bool(n), "calendar-arrow-left",
+                        f"{n} dato{'' if n == 1 else 's'} de esta ficha en la temporada siguiente", self._annual_move)
+
+    def _annual_move(self):
+        from ui.settings_ui import annual_dialog
+        annual_dialog(self.variety_id, lambda: self.load(self.variety_id))
 
     def update_photo_hint(self):
         if "photo_hint" not in self.ids:

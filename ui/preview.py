@@ -375,8 +375,8 @@ class PreviewTab(MDScreen):
             import degree_days as gd
             p = gdu.predio_of()
             src = gd.MODES[gdu.mode_of(p)][0] if p else ""
-            box.add_widget(MDLabel(text=("Estados BBCH según el calor acumulado (T base 5 °C desde el 1 de "
-                                         f"septiembre) · temperaturas de {p['name']}: {src}." if p else
+            box.add_widget(MDLabel(text=(f"Estados BBCH según el calor acumulado (T base 5 °C desde el "
+                                         f"{gd.start_txt()}) · temperaturas de {p['name']}: {src}." if p else
                                          "Cree un predio (perfil Predio) para cargar sus temperaturas."),
                                    font_style="Caption", adaptive_height=True,
                                    theme_text_color="Custom", text_color=c(theme.MUTED)))
@@ -482,7 +482,7 @@ class PreviewTab(MDScreen):
         ids.preview_btn.height = dp(48) if ok else 0
         if not ok:
             if sm:
-                ids.headline.text = "Aún no hay temperaturas desde el 1 de septiembre."
+                ids.headline.text = f"Aún no hay temperaturas desde el {gd.start_txt()}."
             ids.lack_text.text = "Cargue las temperaturas (botón arriba)" if sm else ""
             ids.lack_text.text_color = c(theme.BERRY)
             return
@@ -490,7 +490,7 @@ class PreviewTab(MDScreen):
         s = res["series"]
         n = len(d["rows"])
         ids.headline.text = (f"{n} {'unidad' if n == 1 else 'unidades'} con estados BBCH · "
-                             f"T base {gd.fmt(s.tbase)} °C desde el 1 de septiembre"
+                             f"T base {gd.fmt(s.tbase)} °C desde el {gd.start_txt()}"
                              + (" · Open-Meteo (estimación de la zona)" if res.get("ref_days") else
                                 " · datos propios"))
         from kivy.uix.gridlayout import GridLayout
@@ -519,10 +519,10 @@ class PreviewTab(MDScreen):
                                     text_color=c(theme.BERRY) if late else c(theme.MUTED)))
             box.add_widget(item)
         if not d["rows"]:
-            box.add_widget(Factory.Muted(text="Aún no hay estados BBCH desde el 1 de septiembre."))
+            box.add_widget(Factory.Muted(text=f"Aún no hay estados BBCH desde el {gd.start_txt()}."))
         today = _dt.date.today()
         behind = (today - s.last).days - 1 if s.last else 0
-        if behind > 0 and res["season"] == ph.season_of(today):
+        if behind > 0 and res["season"] == app().db.season_for(today):
             ids.lack_text.text = f"Faltan {behind} día{'s' if behind != 1 else ''} de temperatura (desde el {gd.short_date(s.last + _dt.timedelta(days=1))})"
             ids.lack_text.text_color = c(theme.BERRY)
         else:

@@ -590,9 +590,8 @@ class StartMini(StartBase):
         out["nb"] = ("Hoy ya escrito" if nb["done"] else "Hoy sin escribir") if nb else "Bitácora del día"
         try:
             import datetime as dt
-            import phenology as ph_
-            season = ph_.season_of(dt.date.today())
-            n = sum(1 for x in a.yields.sets() if ph_.season_of(dt.date.fromisoformat(x["taken_on"])) == season)
+            season = a.db.season_for(dt.date.today())
+            n = sum(1 for x in a.yields.sets() if a.db.season_for(dt.date.fromisoformat(x["taken_on"])) == season)
             out["yield"] = f"{n} estimación{'es' if n != 1 else ''} esta temporada" if n else "Sin estimaciones aún"
         except Exception:  # noqa: BLE001
             out["yield"] = "Estimaciones"
