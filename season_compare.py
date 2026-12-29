@@ -113,8 +113,10 @@ def monthly(cur: gd.Series, refs: dict[int, gd.Series]) -> list[dict]:
 
 # ====================================================================== hitos por variedad
 def compare(db, season: int, weather: dict[int, list[dict]], refs: list[int], groups: dict[int, str] | None = None,
-            tbase: float = gd.TBASE, milestones=gd.MILESTONES) -> dict:
-    """weather: {temporada: filas de temperatura}; refs: temporadas de referencia."""
+            tbase: float = gd.TBASE, milestones=None) -> dict:
+    """weather: {temporada: filas de temperatura}; refs: temporadas de referencia. milestones:
+    por defecto, los del cultivo activo (phenology.MILESTONES)."""
+    milestones = milestones or ph.milestones()
     if groups is None:
         groups = gd.groups_for(db)[0]
     series = {s: gd.Series(weather.get(s) or [], s, tbase) for s in [season] + list(refs)}

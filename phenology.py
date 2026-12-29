@@ -205,7 +205,7 @@ _PREVIOUS: list[tuple[int, str, str, str]] = [
      "fin caida hojas reposo"),
 ]
 
-BBCH_SCALE_VERSION = 5   # sube cuando cambia la escala base (se actualiza en las bases)
+BBCH_SCALE_VERSION = 6   # sube cuando cambia la escala base (se actualiza en las bases)
 # Estados quitados de la escala base: ya no se ofrecen; los registros guardados conservan
 # su código y su nombre.
 BBCH_REMOVED: set[int] = set()   # el 35 volvió (primocaña: 50 % del largo)
@@ -318,8 +318,9 @@ MACRO_COLORS_BLUE: dict[int, str] = {
 # ---------------------------------------------------------------------------
 BBCH_CRAN = _entries([
     (0, "V1 · Yema apretada", "Latencia invernal de las yemas apicales en los brotes verticales (uprights). Hojas perennes."),
-    (7, "V2 · Yema blanca", "Hinchamiento y elongación de la yema terminal."),
-    (9, "V3 · Repollo", "Yema terminal en «cabeza de repollo» (cabbage head)."),
+    (7, "V2 · Yema blanca", "La yema pierde el rojizo del invierno y se ve más clara; todavía no crece."),
+    (8, "Yema hinchada", "La yema crece y sus escamas empiezan a separarse."),
+    (9, "V3 · Repollo", "Yema redonda, de unos 2 mm, que tapa la base de las hojas vecinas."),
     (11, "V4 · Apertura de yema", "Despliegue de nuevas hojas en brotes vegetativos."),
     (15, "V5 · Inicio de elongación", "Las hojas nuevas se despliegan y el brote empieza a alargarse."),
     (19, "V6 · Elongación", "Hojas de los brotes vegetativos en su expansión final."),
@@ -327,7 +328,7 @@ BBCH_CRAN = _entries([
     (25, "Estolones en elongación", "Elongación de los tallos rastreros, de los que emergerán futuros uprights."),
     (29, "Estolones desarrollados", "Fin de la elongación de los tallos rastreros."),
     (51, "V7 · Cuello rugoso · UP1 Pre gancho",
-     "Hinchamiento visible de la yema mixta apical en los brotes fructíferos; botón erguido sobre pedicelo recto."),
+     "Más de 1,3 cm de crecimiento nuevo, con los botones todavía derechos."),
     (55, "UP2 · Gancho", "Emergencia del pedicelo curvo: los botones florales apuntan hacia abajo (gancho)."),
     (59, "UP2 · Gancho avanzado", "Botones en gancho a punto de abrir."),
     (61, "UP3 · Inicio de floración", "Apertura inicial: los pétalos empiezan a separarse en la punta."),
@@ -366,13 +367,38 @@ EXPECTED_BLUE: list[tuple[int, int]] = [
 ]
 EXPECTED_CRAN: list[tuple[int, int]] = [
     (1, 7), (6, 11), (10, 51), (12, 55), (15, 61), (17, 65), (20, 69), (21, 71), (24, 75),
-    (27, 79), (29, 81), (32, 89), (38, 93),
+    (27, 79), (29, 81), (32, 89),
 ]
+# Estados que se eligen a mano pero la app no sugiere: en cranberry, 93 (aborto) y 99 (pedúnculo
+# vacío) son conteos de frutos, no el estado de la cama (investigacion/cranberry.md).
+NO_SUGGEST_CRAN = frozenset({93, 99})
+
+# Hitos de los informes por cultivo: (código BBCH, nombre, nombre corto). Un cultivo sin lista
+# propia usa la de frambuesa. 891 = 89-1 «10 % de los frutos cosechados».
+MILESTONES: dict[str, list[tuple[int, str, str]]] = {
+    "frambuesa": [
+        (51, "Botón floral visible", "Botón floral"), (61, "Inicio de floración", "Inicio floración"),
+        (65, "Plena flor", "50 % de flores"), (71, "Cuaja", "Cuajado"),
+        (81, "Inicio de coloración", "Inicio coloración"), (891, "Fruta madura (10 %)", "Inicio cosecha")],
+    "cranberry": [
+        (51, "Cuello rugoso", "Cuello rugoso"), (61, "Inicio de floración", "Inicio floración"),
+        (65, "Plena flor", "Plena flor"), (71, "Cabeza de alfiler", "Cabeza de alfiler"),
+        (81, "Inicio de color", "Inicio de color"), (85, "Más de la mitad roja", "Más de la mitad roja"),
+        (89, "Cosecha", "Cosecha")],
+}
 
 # Escala del cultivo activo (crops.activate -> set_crop). Por defecto, frambuesa.
 BBCH_SCALE = BBCH_RUBUS
 MACRO_STAGES = MACRO_STAGES_RUBUS
 MACRO_COLORS = MACRO_COLORS_RUBUS
+NO_SUGGEST: frozenset = frozenset()
+
+
+def milestones(short: bool = False) -> list[tuple[int, str]]:
+    """Hitos (código, nombre) del cultivo activo. short: los nombres cortos de los informes
+    de evolución; si no, los de días grado y comparación entre temporadas."""
+    rows = MILESTONES.get(_crop_id) or MILESTONES["frambuesa"]
+    return [(code, brief if short else name) for code, name, brief in rows]
 
 
 def macro_of(code: int | None) -> int | None:
@@ -752,12 +778,15 @@ def photo_basename(variety: dict, week_start, kind: str, seq: int = 1, legacy: b
 
 
 _expected = EXPECTED_CALENDAR
+_crop_id = "frambuesa"
 _RUBUS_FIXES = (set(BBCH_REMOVED), dict(BBCH_RENAMED))
 
 
 def set_crop(crop_id: str) -> None:
     """Escala, estadios, colores y calendario esperado del cultivo (crops.activate)."""
-    global BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected, BBCH_REMOVED, BBCH_RENAMED
+    global BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected, BBCH_REMOVED, BBCH_RENAMED, NO_SUGGEST, _crop_id
+    _crop_id = crop_id
+    NO_SUGGEST = NO_SUGGEST_CRAN if crop_id == "cranberry" else frozenset()
     if crop_id == "arandano":
         BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected = (
             BBCH_BLUE, MACRO_STAGES_BLUE, MACRO_COLORS_BLUE, EXPECTED_BLUE)
@@ -770,3 +799,13 @@ def set_crop(crop_id: str) -> None:
         BBCH_SCALE, MACRO_STAGES, MACRO_COLORS, _expected = (
             BBCH_RUBUS, MACRO_STAGES_RUBUS, MACRO_COLORS_RUBUS, EXPECTED_CALENDAR)
         BBCH_REMOVED, BBCH_RENAMED = set(_RUBUS_FIXES[0]), dict(_RUBUS_FIXES[1])
+
+
+def base_scale(crop_id: str | None = None):
+    """(escala, quitados, renombrados) de un cultivo SIN activarlo (None: el activo). La base de
+    un cultivo se puede abrir en segundo plano con otro en pantalla: su escala es la suya."""
+    if crop_id is None or crop_id == _crop_id:
+        return BBCH_SCALE, BBCH_REMOVED, BBCH_RENAMED
+    if crop_id in ("arandano", "cranberry"):
+        return (BBCH_BLUE if crop_id == "arandano" else BBCH_CRAN), set(), {}
+    return BBCH_RUBUS, _RUBUS_FIXES[0], _RUBUS_FIXES[1]

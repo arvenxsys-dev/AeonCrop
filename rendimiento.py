@@ -39,8 +39,13 @@ DRIVE_DIR = "Estimaciones de rendimiento"
 SYNC_DIR = "Sincronización"            # dentro de DRIVE_DIR: paquetes de cambios (equipos y web)
 CSV_NAME = "estimaciones.csv"
 VEGETATIVE = {"yema", "brote", "lateral", "upright", "estolon"}   # no cuentan para el rendimiento
-FRUIT_WEIGHT = {"frambuesa": 4.0, "arandano": 1.8, "cranberry": 1.2}   # g por fruto (por defecto)
+FRUIT_WEIGHT = {"frambuesa": 4.0, "arandano": 1.8, "cranberry": 1.6}   # g por fruto (por defecto)
 FRUIT_SET = 80.0                       # % de botones y flores que llegan a fruto (por defecto)
+# Cuaja inicial de las estimaciones nuevas, si el cultivo tiene la suya (investigacion/cranberry.md).
+# estimate() sigue usando FRUIT_SET en las filas sin cuaja: las ya guardadas no cambian.
+FRUIT_SET_CROP = {"cranberry": 35.0}
+# Valores iniciales que se corrigieron: si quedaron como «último usado», se cambian una vez.
+OLD_DEFAULTS = {"cranberry": {"fruit_g": 1.2, "fruit_set": 80.0}}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS yield_sets (
@@ -253,6 +258,7 @@ class YieldDB(Database):
             import sync
             sync.install(self.conn)      # las tablas recién creadas también se sincronizan
             self.conn.commit()
+        self._fix_old_defaults()
 
     @property
     def photo_dir(self) -> str:
@@ -261,18 +267,35 @@ class YieldDB(Database):
         return d
 
     # ------------------------------------------------------------- sets
+    def _defaults(self) -> dict:
+        return {"fruit_g": FRUIT_WEIGHT.get(self.crop_id, 4.0),
+                "fruit_set": FRUIT_SET_CROP.get(self.crop_id, FRUIT_SET)}
+
+    def _fix_old_defaults(self) -> None:
+        """Una sola vez: el «último usado» que era el valor inicial antiguo pasa al nuevo. Lo que
+        la persona elija después se respeta, aunque sea el antiguo."""
+        old = OLD_DEFAULTS.get(self.crop_id)
+        if not old or self.get_setting("yield_defaults_fixed"):
+            return
+        last, new = self.get_setting("yield_last"), self._defaults()
+        if last:
+            self.set_setting("yield_last", {k: new[k] if k in old and v == old[k] else v for k, v in last.items()})
+        self.set_setting("yield_defaults_fixed", True)
+
     def new_set(self, place: dict | None = None, sector: str = "", taken_on: str | None = None,
                 fruit_g: float | None = None, fruit_set: float | None = None, coverage: float | None = 100,
                 plants_ha: float | None = None) -> int:
-        last = self.get_setting("yield_last") or {}
+        last, ini = self.get_setting("yield_last") or {}, self._defaults()
+        if self.crop_id in FRUIT_SET_CROP and last.get("fruit_set") is None:
+            last = {**last, "fruit_set": ini["fruit_set"]}      # vacía se calcularía con FRUIT_SET
         place = place or {}
         cur = self.execute(
             "INSERT INTO yield_sets(crop, place_kind, place, place_code, sector, taken_on, fruit_g, fruit_set, "
             "coverage, plants_ha, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (self.crop_id, place.get("kind", ""), place.get("name", ""), place.get("code", ""), sector or "",
              taken_on or _dt.date.today().isoformat(),
-             fruit_g if fruit_g is not None else last.get("fruit_g", FRUIT_WEIGHT.get(self.crop_id, 4.0)),
-             fruit_set if fruit_set is not None else last.get("fruit_set", FRUIT_SET),
+             fruit_g if fruit_g is not None else last.get("fruit_g", ini["fruit_g"]),
+             fruit_set if fruit_set is not None else last.get("fruit_set", ini["fruit_set"]),
              coverage, plants_ha if plants_ha is not None else last.get("plants_ha"), _now()))
         return cur.lastrowid
 
@@ -286,11 +309,16 @@ class YieldDB(Database):
         sets = {k: v for k, v in fields.items() if k in allowed}
         if not sets:
             return
+        before = self.get_set(set_id)
         self.execute(f"UPDATE yield_sets SET {', '.join(f'{k}=?' for k in sets)} WHERE id=?",
                      (*sets.values(), set_id))
         s = self.get_set(set_id)
-        self.set_setting("yield_last", {"fruit_g": s["fruit_g"], "fruit_set": s["fruit_set"],
-                                        "plants_ha": s["plants_ha"]})
+        last = {k: s[k] for k in ("fruit_g", "fruit_set", "plants_ha")}
+        if self.crop_id in OLD_DEFAULTS:
+            # Solo lo que se cambió ahora: anotar algo en una estimación antigua no debe traer de
+            # vuelta sus valores iniciales de entonces.
+            last = {**(self.get_setting("yield_last") or {}), **{k: v for k, v in last.items() if v != before[k]}}
+        self.set_setting("yield_last", last)
         # Lugar o fecha cambiados: las fotos ya subidas van a su carpeta nueva.
         if {"place", "sector", "taken_on"} & set(sets):
             for p in self.photos(set_id):

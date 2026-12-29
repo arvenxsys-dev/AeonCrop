@@ -544,19 +544,20 @@ class Database:
         """Pone al día la escala BASE (versión ph.BBCH_SCALE_VERSION) sin tocar los estados
         editados por el usuario o enriquecidos con documentos. Devuelve cuántos cambió."""
         ai = self.ai_db
+        scale, removed, renamed = ph.base_scale(self.seed_crop)     # la del cultivo de ESTA base
         row = ai.query_one("SELECT value FROM meta WHERE key='bbch_scale'")
         if row and int(row["value"] or 0) >= ph.BBCH_SCALE_VERSION:
             return 0
         # Códigos corregidos (553 -> 53): fuera la entrada base antigua y la memoria de la IA
         # pasa al código nuevo.
-        for old, new in ph.BBCH_RENAMED.items():
+        for old, new in renamed.items():
             ai.execute("DELETE FROM bbch_stages WHERE code=? AND source='base'", (old,))
             ai.execute("UPDATE ai_references SET bbch_code=? WHERE bbch_code=?", (new, old))
-        for old in ph.BBCH_REMOVED:
+        for old in removed:
             ai.execute("DELETE FROM bbch_stages WHERE code=? AND source='base'", (old,))
         have = {r["code"]: r for r in ai.query("SELECT code, source FROM bbch_stages")}
         n = 0
-        for code, label, desc, kw in ph.BBCH_SCALE:
+        for code, label, desc, kw in scale:
             cur = have.get(code)
             if cur is None or cur["source"] == "base":
                 ai.upsert_bbch(code, label, desc, kw, source="base")
@@ -582,7 +583,7 @@ class Database:
         crop = crops.get(self.seed_crop) if self.seed_crop else crops.current()
         for i, (name, code) in enumerate(crop.varieties):
             self.add_variety(name, code=code, sort_order=i, log=False)
-        for code, label, desc, kw in ph.BBCH_SCALE:
+        for code, label, desc, kw in ph.base_scale(self.seed_crop)[0]:
             self.upsert_bbch(code, label, desc, kw, source="base")
         self.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded', ?)", (_now(),))
         self.log("seed", "database", None, "Variedades y escala BBCH iniciales")
