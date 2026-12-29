@@ -24,6 +24,7 @@ import trial_design as T
 from ui import theme
 from ui.plantas_ui import PlScreen, _screen, app, buttons, card, lbl, pills_row
 from ui.theme import c
+from ui import zone_alerts as Z
 from ui.trial_map_ui import TrialMap, _store, field_rows, in_predio, predios, to_latlon, to_plan
 
 GREEN = "#1F3B2D"
@@ -150,8 +151,13 @@ class GpsTrackScreen(PlScreen):
         self.build()
         self.start_gps()
 
+    def on_enter(self, *_):
+        if Z.prefs()["on"]:
+            Z.keep_awake(True)               # con la pantalla apagada no hay avisos
+
     def on_leave(self, *_):
         self.stop_gps()
+        Z.keep_awake(False)
 
     # ----------------------------------------------------------- GPS
     def start_gps(self):
@@ -186,6 +192,7 @@ class GpsTrackScreen(PlScreen):
         if not getattr(self, "map", None):
             return                            # sin predios o sin diseños: no hay mapa
         self.me = (lat, lon, acc)
+        self._zone_fix(lat, lon, acc)
         if self.marking and not getattr(self._stream, "rough", False):
             self.fixes.append((lat, lon, acc, t or time.time()))
             self._mark_tick()
@@ -194,6 +201,66 @@ class GpsTrackScreen(PlScreen):
         if not self._centered and acc <= 100 and self._away_m() < 300:
             self._centered = True             # lejos del predio se queda a la vista el ensayo
             self.center_me()
+
+    # ----------------------------------------------------------- avisos en terreno
+    _alerts = Z.Alerts()
+
+    def _zone_fix(self, lat, lon, acc):
+        """Una lectura del GPS: en qué parcela se está y, si cambió, suena y vibra."""
+        if self.marking or getattr(self._stream, "rough", False) or not getattr(self, "map", None):
+            return
+        if getattr(self, "_zones", None) is None:
+            shapes = [(sh, poly) for uid, sh, poly, _d in self.map._shapes if uid == self.uid]
+            self._zones = Z.ZoneTracker(shapes, T.normalize(self.d)) if shapes else False
+        if not self._zones:
+            return
+        x, y = to_plan(self.p["plan"], lat, lon)
+        aviso = self._zones.actualizar(x, y, acc)
+        if self.zone_lbl is not None:
+            z = self._zones
+            self.zone_lbl.text = ("Estás en: [b]" + z.nombre(z.actual) + "[/b]") if not z.sin_dato else "Buscando en qué parcela estás…"
+        if not aviso:
+            return
+        pr = Z.prefs()
+        if pr["on"] and not aviso["callar"]:
+            self._alerts.fire(aviso["tipo"], pr["sound"], pr["vibrate"])
+        if pr["on"]:
+            app().toast(aviso["texto"])
+
+    def _zone_card(self):
+        k = card()
+        k.add_widget(lbl("Avisos en terreno", 15, True, GREEN))
+        self.zone_lbl = lbl("Estás en: —", 15, False, theme.INK)
+        self.zone_lbl.markup = True
+        k.add_widget(self.zone_lbl)
+        pr = Z.prefs()
+
+        def toggle(key):
+            Z.set_pref(key, not Z.prefs()[key])
+            Z.keep_awake(Z.prefs()["on"])
+            self._rebuild_zone_card()
+        k.add_widget(pills_row([("Avisos: " + ("sí" if pr["on"] else "no"), lambda: toggle("on"), pr["on"], 120, GREEN),
+                                ("Probar", self._test_alert, False, 90, GREEN)], 34))
+        k.add_widget(pills_row([("Sonido", lambda: toggle("sound"), pr["sound"], 110, GREEN),
+                                ("Vibración", lambda: toggle("vibrate"), pr["vibrate"], 120, GREEN)], 34))
+        k.add_widget(lbl("Suena y vibra al pasar de un tratamiento o repetición a otra, a un borde o fuera del "
+                         "ensayo, y la pantalla se queda encendida. El GPS del teléfono tiene 2 a 5 m de error: "
+                         "el aviso puede llegar un poco antes o después del límite real.", 12, False, theme.MUTED))
+        return k
+
+    def _rebuild_zone_card(self):
+        old = self._zone_box
+        old.clear_widgets()
+        old.add_widget(self._zone_card())
+
+    def _test_alert(self):
+        pr = Z.prefs()
+        for i, tipo in enumerate(("entra", "cambia", "borde")):
+            Clock.schedule_once(lambda *_, t=tipo: self._alerts.fire(t, pr["sound"], pr["vibrate"]), i * 1.4)
+        if not (pr["sound"] or pr["vibrate"]):
+            app().toast("Active el sonido o la vibración")
+        elif not Z.IS_ANDROID:
+            app().toast("El sonido y la vibración funcionan en el teléfono")
 
     def gps_state(self, msg=None):
         w = getattr(self, "gps_lbl", None)
@@ -292,6 +359,11 @@ class GpsTrackScreen(PlScreen):
         body.add_widget(self.map)
         self.gps_lbl = lbl("Buscando satélites…", 13.5, True, GREEN)
         body.add_widget(self.gps_lbl)
+        self._zones = None
+        self._zone_box = MDBoxLayout(orientation="vertical", adaptive_height=True)
+        self.zone_lbl = None
+        body.add_widget(self._zone_box)
+        self._zone_box.add_widget(self._zone_card())
         self.panel = MDBoxLayout(orientation="vertical", adaptive_height=True, spacing=dp(8))
         body.add_widget(self.panel)
         self.refresh()
@@ -324,6 +396,7 @@ class GpsTrackScreen(PlScreen):
             mks.append((m["lat"], m["lon"], short, _acc_color(m.get("acc") or 9), k == self.sel))
         goal = self._ends().get(self.sel) if self.sel and self.sel not in G.marks(self.d) else None
         self.map.set_gps(mks=mks, goal=goal)
+        self._zones = None                   # el dibujo cambió: se vuelve a armar en la próxima lectura
         self.fill_panel(res)
         self.gps_state()
 
