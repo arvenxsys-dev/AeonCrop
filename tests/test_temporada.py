@@ -240,3 +240,22 @@ def test_marcador_invalido_se_ignora(cran):
     cran.set_setting("trial_season_start:2027", "cualquier cosa")
     cran.set_setting("trial_season_start:2028", "2031-01-01")
     assert T.marks(cran) == {} and cran.season_for(dt.date(2027, 6, 1)) == 2026
+
+
+@pytest.mark.parametrize("crop", ["frambuesa", "cranberry"])
+def test_abrir_una_temporada_vacia_no_cae_en_la_anterior(crop, tmp_path):
+    import crops
+    crops.activate(crop)
+    db = Database(str(tmp_path / "v.sqlite3"), seed_crop=crop)
+    try:
+        for season in (2024, 2026, 2028):
+            week = db.first_week_of(season)
+            assert week["season"] == season
+        if crop == "frambuesa":
+            assert db.first_week_of(2026)["id"] == db.ensure_week(2026, 1)["id"]     # como siempre
+        else:
+            db.set_season_mark(2026, dt.date(2026, 8, 13))                           # jueves
+            assert db.first_week_of(2026)["season"] == 2026
+            assert db.first_week_of(2026)["start_date"][:10] == "2026-08-10"
+    finally:
+        crops.activate("frambuesa")

@@ -1534,7 +1534,7 @@ class AeonCropApp(MDApp):
         if season == self.db.current_season():
             self.week = self.db.current_week()
         else:
-            self.week = self.db.last_week(season) or self.db.ensure_week(season, 1)
+            self.week = self.db.last_week(season) or self.db.first_week_of(season)
         self.season = self.week["season"]
 
     def thumb(self, path: str, size: int = 320) -> str:
