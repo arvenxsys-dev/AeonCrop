@@ -579,6 +579,13 @@ export function stamp() {                 // nombre del paquete (= sync_drive._s
   return new Date().toISOString().replace(/[-:]/g, "").replace("Z", "").replace(".", "").slice(0, 18);
 }
 
+// Estados que se ofrecen al anotar (= Database.offered_bbch): sin los que el cultivo dejó de
+// ofrecer (bbch.not_offered), salvo el que ya tiene el registro. min: primocaña, desde 30.
+export function offeredStages(bbch, current = null, min = null) {
+  const off = new Set(bbch.not_offered || []);
+  return bbch.stages.filter((s) => (!off.has(s.code) || s.code === current) && (min === null || s.code >= min));
+}
+
 // ------------------------------------------------------------------ análisis (= reporter.py)
 export function bbchValue(code) {         // 891 -> 89,1
   if (code === null || code === undefined) return null;

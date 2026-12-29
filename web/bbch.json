@@ -395,6 +395,11 @@
    "text": "99"
   }
  ],
+ "not_offered": [
+  82,
+  83,
+  87
+ ],
  "macros": {
   "0": "Brotación",
   "1": "Desarrollo de las hojas",
@@ -590,6 +595,7 @@
      "text": "89"
     }
    ],
+   "not_offered": [],
    "macros": {
     "0": "Desarrollo de yemas (brotación)",
     "1": "Desarrollo de las hojas",
@@ -773,6 +779,7 @@
      "text": "99"
     }
    ],
+   "not_offered": [],
    "macros": {
     "0": "Desarrollo de yemas",
     "1": "Desarrollo de las hojas",
@@ -1189,6 +1196,11 @@
      "macro": 9,
      "text": "99"
     }
+   ],
+   "not_offered": [
+    82,
+    83,
+    87
    ],
    "macros": {
     "0": "Brotación",
