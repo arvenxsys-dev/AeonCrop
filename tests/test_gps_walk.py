@@ -129,3 +129,44 @@ def test_los_avisos_en_terreno_siguen_los_limites_ajustados():
     assert [p for _s, p in antes] != [p for _s, p in despues]
     tr = Z.ZoneTracker(despues, d)
     assert tr.nombre is not None
+
+
+def test_en_movimiento_la_marca_se_ubica_en_el_instante_del_toque():
+    """Caminando a 1,5 m/s el promedio de 3 s queda ~2 m atrás; con las lecturas de después se corrige."""
+    d = _d()
+    nxt = W.next_target(d, 0, {})
+    fx = []
+    for i in range(-8, 5):                                           # una lectura por segundo, 10 s: u = 20 + 1,5·t
+        la, lo = T.to_latlon(d["geo"], 20 + 1.5 * i, 0)
+        fx.append((la, lo, 3.0, 100.0 + i))
+    antes = [f for f in fx if f[3] <= 100.0]
+    W.mark_from(d, nxt["key"], antes, 100.0)
+    quieta = G.marks(d)[nxt["key"]]
+    real = T.to_latlon(d["geo"], 20, 0)
+    e0 = G.distance_m(quieta["lat"], quieta["lon"], *real)
+    assert W.add_after(d, nxt["key"], 100.0, fx)
+    m = G.marks(d)[nxt["key"]]
+    assert m.get("mov") and G.distance_m(m["lat"], m["lon"], *real) < e0
+
+
+def test_resumen_de_lo_que_corrio_el_ajuste_y_marcas_tal_cual():
+    d = _d()
+    for t in W.row_targets(d, 0):
+        la, lo = T.to_latlon(d["geo"], t["u"] + (0.8 if t["end"] == "plot" else 0), t["v"])
+        G.set_mark(d, t["key"], {"lat": la, "lon": lo, "acc": 3.0, "n": 10})
+    r = G.fit_rows(d)
+    txt = W.pieces_text(r)
+    assert "límite" in txt and "precisión" in txt
+    G.set_full(d, True)
+    r2 = G.fit_rows(d)
+    assert G.is_full(d) and "tal cual" in W.pieces_text(r2)
+    G.set_full(d, False)
+    assert not G.is_full(d)
+
+
+def test_al_completar_la_hilera_sigue_la_vecina():
+    d = _d()
+    for t in W.row_targets(d, 0):
+        G.set_mark(d, t["key"], {"lat": LAT, "lon": LON, "acc": 1.0, "n": 5})
+    assert W.advance_row(d, 0, G.marks(d)) == 1
+    assert W.advance_row(d, 1, G.marks(d)) == 1

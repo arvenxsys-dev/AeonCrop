@@ -446,6 +446,11 @@ class GpsTrackScreen(PlScreen):
                 k.add_widget(lbl(text, 12.5, False, theme.MUTED))
             for w in r.get("marks_warn") or []:
                 k.add_widget(lbl(w["text"], 12.5, True, "#C0392B"))
+            if any(":p:" in key for key in ms):
+                full = G.is_full(self.d)
+                k.add_widget(lbl("Marcas de parcela:", 12.5, True, theme.INK))
+                k.add_widget(pills_row([("Según su precisión", lambda: self.set_full(False), not full, None, GREEN),
+                                        ("Tal cual", lambda: self.set_full(True), full, None, GREEN)], 34))
             if self._ends() or len({key.split(":")[1] for key in ms}) == 2:
                 k.add_widget(pills_row([("Cada hilera a sus marcas", lambda: self.set_mode("rows"), per_row, None, GREEN),
                                         ("Todo parejo", lambda: self.set_mode("whole"), not per_row, None, GREEN)], 34))
@@ -498,12 +503,19 @@ class GpsTrackScreen(PlScreen):
     def _plot_lines(self, r) -> list[str]:
         """Cuánto corrigió el ajuste a los límites de parcela marcados (nada si no hay)."""
         try:
-            txt = W.moved_text(W.moved(self.d, r["geo"]))
+            txt = W.pieces_text(r) or W.moved_text(W.moved(self.d, r["geo"]))
         except Exception as exc:  # noqa: BLE001 (es información: nunca debe romper la pantalla)
             import crashguard
             crashguard.quiet(exc, "recorrido: cuánto se corrió")
             return []
         return [txt] if txt else []
+
+    def set_full(self, full):
+        """«Usar mis marcas tal cual» (sin ponderar por precisión): se guarda en el diseño y se recalcula el ajuste."""
+        if G.is_full(self.d) == full:
+            return
+        G.set_full(self.d, full)
+        self.do_fit("rows")
 
     def _has_plots(self) -> bool:
         return len(G.targets(self.d, plots=True)) > len(G.targets(self.d))
@@ -599,6 +611,7 @@ class GpsTrackScreen(PlScreen):
             app().toast("Aún no hay lecturas del GPS: espere un momento y vuelva a tocar")
             return
         w["hist"].append(nxt)
+        w["row"] = W.advance_row(self.d, w["row"], G.marks(self.d), w["skip"])
         self.preview = None
         self.save()
         key = nxt["key"]

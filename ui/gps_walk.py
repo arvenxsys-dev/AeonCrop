@@ -44,7 +44,19 @@ def is_marked(ms: dict, t: dict) -> bool:
 
 def next_target(d: dict, row: int, ms: dict, skipped=()) -> dict | None:
     """El siguiente límite sin marcar de la hilera (en el orden en que se recorre), o None."""
+    if not skipped:                      # el orden lo da Datos: en el sentido en que se avanza, de ida y vuelta
+        g = G.next_target(d, ms, row)
+        if g and g["row"] == row:
+            return g
     return next((t for t in row_targets(d, row) if not is_marked(ms, t) and t["key"] not in skipped), None)
+
+
+def advance_row(d: dict, row: int, ms: dict, skipped=()) -> int:
+    """La hilera en que seguir: la misma mientras le quede algo; al completarla, la vecina que propone Datos."""
+    if next_target(d, row, ms, skipped):
+        return row
+    g = G.next_target(d, ms)
+    return g["row"] if g else row
 
 
 def progress(d: dict, row: int, ms: dict) -> tuple[int, int]:
@@ -118,6 +130,11 @@ def add_after(d: dict, key: str, tap: float, fixes: list) -> bool:
     if not after:
         return False
     m["fx"] = list(m.get("fx") or []) + [_fx(f) for f in after]
+    # con lecturas a los dos lados del toque, la posición en ese instante (no el promedio, que en movimiento queda atrás)
+    mov = G.average_moving(fixes, tap)
+    if mov:
+        m.update(lat=round(mov["lat"], 8), lon=round(mov["lon"], 8), acc=mov.get("acc", m.get("acc")), n=mov.get("n", m.get("n")))
+        m["mov"] = True
     return True
 
 
@@ -154,6 +171,22 @@ def moved(d: dict, geo: dict, ms: dict | None = None) -> list[dict]:
                     "medido": G.distance_m(ms[k]["lat"], ms[k]["lon"], *before),
                     "movido": G.distance_m(*before, *after)})
     return out
+
+
+def pieces_text(r: dict) -> str:
+    """Resumen de fit_rows()["pieces"]: cuántos metros pedían correr las marcas y cuántos se corrieron."""
+    ps = [p for p in (r.get("pieces") or []) if p.get("used", True)]
+    if not ps:
+        return ""
+    f = lambda v: f"{v:.1f}".replace(".", ",")          # noqa: E731
+    n = len(ps)
+    pid = sum(abs(p["asked"]) for p in ps) / n
+    apl = sum(abs(p["applied"]) for p in ps) / n
+    mx = max(abs(p["applied"]) for p in ps)
+    modo = ("«tal cual»: se usó todo lo medido" if r.get("pieces_full")
+            else "según la precisión de cada marca (por prudencia, el GPS del teléfono se equivoca más que el diseño)")
+    return (f"{n} límite{'s' if n != 1 else ''} de parcela: las marcas pedían correr {f(pid)} m en promedio y se corrieron "
+            f"{f(apl)} m (máx. {f(mx)} m), {modo}.")
 
 
 def moved_text(rows: list[dict]) -> str:
