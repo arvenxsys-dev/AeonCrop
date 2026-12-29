@@ -35,6 +35,7 @@ from PIL import Image, ImageOps
 
 import phenology as ph
 import crops
+import temporada
 from platform_utils import resource_path, slugify
 
 PHOTO_KINDS = (("canopy", "Canopia / planta completa"), ("detail", "Detalle / macro"))
@@ -637,7 +638,7 @@ class ReportGenerator:
 
     def _wlabel(self, season: int):
         """n.º de semana de muestreo -> n.º de semana del año (rótulos de los gráficos)."""
-        start = self.db.season_start(season)
+        start = temporada.week_ref(self.db, season)
         # Muestreo extra (8.5): la semana del año con medio (42.5).
         return lambda n: ph.week_of_year(ph.week_start(start, int(n)).isoformat()) + (.5 if n % 1 else 0)
 
@@ -886,7 +887,8 @@ class ReportGenerator:
         if ydb is None:
             return None
         code = self._code()
-        first = self.db.season_start(season)
+        first = max(self.db.season_start(season), self.db.season_window(season)[0]
+                    - _dt.timedelta(days=6))       # la semana del marcador entra completa
         try:
             sets = ydb.sets()
         except Exception:  # noqa: BLE001
@@ -1034,10 +1036,10 @@ class ReportGenerator:
 
     # ---------------------------------------------- 2. periodo / mensual
     def period(self, season: int, week_from: int, week_to: int, package: str = "html",
-               title: str | None = None) -> ReportResult:
+               title: str | None = None, subtitle: str = "") -> ReportResult:
         if week_to < week_from:
             week_from, week_to = week_to, week_from
-        self.db.ensure_weeks(season, week_to)
+        self.db.ensure_visible_weeks(season, week_to)
         weeks = [w for w in self.db.list_weeks(season, include_skipped=False) if week_from <= w["week_number"] <= week_to]
         varieties = self.db.pheno_units()
         images = self._images(package, max_side=480)
@@ -1064,7 +1066,20 @@ class ReportGenerator:
             primo=self._primo_ctx(season, weeks),
             progress=self._progress(season, weeks),
             subtitle=f"Del {ph.format_date_es(start, False)} al {ph.format_date_es(end)} · "
-                     f"{ph.season_title(season)}")
+                     f"{subtitle or ph.season_title(season)}")
+
+    def period_dates(self, first: _dt.date, last: _dt.date, package: str = "html") -> ReportResult:
+        """Informe de período «desde / hasta» con fechas libres, aunque cruce temporadas."""
+        import copy
+        first, last = min(first, last), max(first, last)
+        view = temporada.by_dates(self.db._db, first, last)
+        weeks = view.list_weeks(first.year, include_skipped=False)
+        if not weeks or view.first_week_with_data(first.year) is None:
+            raise ValueError("No hay registros entre esas fechas.")
+        rep = copy.copy(self)
+        rep.db = LabeledDB(view)
+        return rep.period(first.year, weeks[0]["week_number"], weeks[-1]["week_number"], package,
+                          subtitle="fechas elegidas")
 
     def monthly(self, season: int, year: int, month: int, package: str = "html") -> ReportResult:
         weeks = [w for w in self.db.list_weeks(season, include_skipped=False)

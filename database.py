@@ -35,6 +35,7 @@ import contextlib
 import time
 
 import perf
+import temporada
 from platform_utils import GLOBAL_KEYS, global_get, global_set
 
 SCHEMA_VERSION = 3
@@ -1710,11 +1711,12 @@ class Database:
 
     def measure_counts(self, season: int) -> dict:
         """{variety_id: registros de mediciones en la temporada} (mapa del predio)."""
+        cond, params = temporada.sql(self, season)
         rows = self.query(
             "SELECT e.variety_id AS vid, COUNT(*) AS n FROM measure_entries e "
-            "JOIN sampling_weeks w ON w.id = e.week_id WHERE w.season = ? "
+            f"JOIN sampling_weeks w ON w.id = e.week_id WHERE {cond} "
             "AND e.variety_id IS NOT NULL AND (e.path IS NOT NULL OR e.data NOT IN ('', '{}')) "
-            "GROUP BY e.variety_id", (season,))
+            "GROUP BY e.variety_id", params)
         return {r["vid"]: r["n"] for r in rows}
 
     # Fecha exacta de los datos que se anotan ahora (pestaña Datos: «¿Cuándo se midió?»).
@@ -1889,9 +1891,10 @@ class Database:
             sql += " AND e.week_id=?"
             params.append(week_id)
         if season is not None:
-            sql += " AND w.season=?"
-            params.append(season)
-        rows = self.query(sql + " ORDER BY w.start_date, e.created_at, e.id", tuple(params))
+            cond, more = temporada.sql(self, season)
+            sql += f" AND {cond}"
+            params += more
+        rows = temporada.rows(self, self.query(sql + " ORDER BY w.start_date, e.created_at, e.id", tuple(params)))
         for r in rows:
             r["data"] = json.loads(r.get("data") or "{}")
         return rows
@@ -1901,11 +1904,25 @@ class Database:
             "SELECT DISTINCT key FROM custom_fields ORDER BY key")]
 
     # ---------------------------------------------------------------- season
+    # Temporada visible (libre, ver temporada.py). La interna de sampling_weeks no cambia: solo la
+    # usan ensure_week, renumber_weeks y lo que guarda.
     def current_season(self, today: _dt.date | None = None) -> int:
         forced = self.get_setting("active_season")
         if forced:
             return int(forced)
-        return ph.season_of(today or _dt.date.today())
+        return self.season_for(today or _dt.date.today())
+
+    def season_for(self, day: _dt.date) -> int:
+        """Temporada a la que pertenece una fecha."""
+        return temporada.Calendar(self).season_for(day)
+
+    def season_window(self, season: int) -> tuple[_dt.date, _dt.date]:
+        """(marcador de inicio, último día) de la temporada."""
+        cal = temporada.Calendar(self)
+        return cal.start(season), cal.start(season + 1) - _dt.timedelta(days=1)
+
+    def set_season_mark(self, season: int, day: _dt.date | None) -> None:
+        temporada.set_start(self, season, day)
 
     def season_start(self, season: int) -> _dt.date:
         raw = self.get_setting(f"season_start:{season}")
@@ -2002,24 +2019,29 @@ class Database:
     # ------------------------------------------------- muestreo extra («Semana 44.5»)
     def extra_week(self, week: dict) -> dict | None:
         """Muestreo extra de la semana `week` (None si no tiene)."""
-        n = float(week["week_number"])
-        if n % 1:
+        if ph.is_extra(week):
             return week
-        return self.query_one("SELECT * FROM sampling_weeks WHERE season=? AND week_number=?",
-                              (week["season"], n + .5))
+        week = self._saved_week(week)
+        row = self.query_one("SELECT * FROM sampling_weeks WHERE season=? AND week_number=?",
+                             (week["season"], float(week["week_number"]) + .5))
+        return temporada.rows(self, [row])[0] if row else None
+
+    def _saved_week(self, week: dict) -> dict:
+        """La semana tal como está guardada (temporada y número internos)."""
+        return self.query_one("SELECT * FROM sampling_weeks WHERE id=?", (week["id"],)) or week
 
     def regular_week(self, week: dict) -> dict:
         """La semana normal de un muestreo extra (o la misma semana)."""
-        n = float(week["week_number"])
-        if not n % 1:
+        if not ph.is_extra(week):
             return week
-        return self.ensure_week(week["season"], int(n))
+        week = self._saved_week(week)
+        return self.ensure_week(week["season"], int(float(week["week_number"])))
 
     def add_extra_week(self, week: dict, day: _dt.date) -> dict:
         """Segundo muestreo de la semana, el día `day` (dentro de la semana, después de su
         primer día). Uno por semana: si ya existe, le cambia la fecha. Viaja a los otros
         equipos como cualquier registro."""
-        base = self.regular_week(week)
+        base = self._saved_week(self.regular_week(week))
         start = _dt.date.fromisoformat(base["start_date"][:10])
         if not start < day <= start + _dt.timedelta(days=6):
             raise ValueError("La fecha del muestreo extra debe caer dentro de la semana, después de su primer día.")
@@ -2035,7 +2057,7 @@ class Database:
                      (base["season"], n, day.isoformat(), ph.week_label(day, extra=True)))
         row = self.query_one("SELECT * FROM sampling_weeks WHERE season=? AND week_number=?", (base["season"], n))
         self.log("create", "extra_week", row["id"], day.isoformat())
-        return row
+        return temporada.rows(self, [row])[0]
 
     def delete_extra_week(self, week: dict) -> None:
         """Quita el muestreo extra con todo lo registrado en él."""
@@ -2295,6 +2317,11 @@ class Database:
         return n
 
     def ensure_week(self, season: int, number: int) -> dict:
+        """Semana n.º `number` de la temporada INTERNA (se crea si no existe); la devuelve con su
+        temporada visible (temporada.rows)."""
+        return temporada.rows(self, [self._ensure_week(season, number)])[0]
+
+    def _ensure_week(self, season: int, number: int) -> dict:
         """Semana n.º `number` de la temporada (se crea si no existe). Puede ser 0 o negativa:
         semanas anteriores a la semana de referencia (las flechas recorren 2020-2050)."""
         row = self.query_one(
@@ -2321,8 +2348,16 @@ class Database:
 
     def ensure_weeks(self, season: int, up_to: int) -> list[dict]:
         for n in range(1, max(1, up_to) + 1):
-            self.ensure_week(season, n)
+            self._ensure_week(season, n)
         return self.list_weeks(season)
+
+    def ensure_visible_weeks(self, season: int, up_to: int) -> None:
+        """Las semanas 1…up_to de una temporada visible (los números de list_weeks)."""
+        if not temporada.Calendar(self).free:
+            self.ensure_weeks(season, up_to)
+            return
+        for n in range(1, int(max(1, up_to)) + 1):
+            self.week_for_date(ph.week_start(temporada.week_ref(self, season), n))
 
     def list_weeks(self, season: int, include_skipped: bool = True,
                    trim_empty: bool | None = None) -> list[dict]:
@@ -2330,10 +2365,11 @@ class Database:
         «no muestreada» (los informes de varias semanas no las muestran).
         trim_empty (por defecto, igual que en los informes): quita las semanas vacías del
         comienzo (la temporada parte en abril aunque se muestree desde más tarde)."""
-        sql = "SELECT * FROM sampling_weeks WHERE season=?"
+        cond, params = temporada.sql(self, season)
+        sql = f"SELECT * FROM sampling_weeks w WHERE {cond}"
         if not include_skipped:
             sql += " AND COALESCE(skipped, 0) = 0"
-        weeks = self.query(sql + " ORDER BY week_number", (season,))
+        weeks = temporada.rows(self, self.query(sql + " ORDER BY w.season, w.week_number", params))
         if trim_empty if trim_empty is not None else not include_skipped:
             last = self._data_week_bound(season, "MAX")
             if last is not None:
@@ -2357,8 +2393,8 @@ class Database:
     def report_first_week(self, season: int) -> int | None:
         """N.º de la semana desde la que parten matriz e informes."""
         fixed = self.first_week_date(season)
-        if fixed is not None:
-            return ph.week_number_for(fixed, self.season_start(season))
+        if fixed is not None and not getattr(self, "date_range", None):
+            return ph.week_number_for(fixed, temporada.week_ref(self, season))
         return self.first_week_with_data(season)
 
     def first_week_with_data(self, season: int) -> int | None:
@@ -2367,63 +2403,72 @@ class Database:
         return self._data_week_bound(season, "MIN")
 
     def _data_week_bound(self, season: int, fn: str) -> int | None:
+        order = "ASC" if fn == "MIN" else "DESC"
+        cond, params = temporada.sql(self, season)
         row = self.query_one(
-            f"SELECT {fn}(w.week_number) AS n FROM sampling_weeks w WHERE w.season=? AND ("
+            "SELECT w.week_number, w.start_date FROM sampling_weeks w WHERE " + cond + " AND ("
             " EXISTS (SELECT 1 FROM observations o WHERE o.week_id=w.id AND (o.bbch_code IS NOT NULL"
             "   OR COALESCE(o.notes, '') <> '' OR EXISTS (SELECT 1 FROM photos p WHERE p.observation_id=o.id)))"
             " OR EXISTS (SELECT 1 FROM measure_entries e WHERE e.week_id=w.id)"
-            " OR EXISTS (SELECT 1 FROM variety_attachments a WHERE a.week_id=w.id))", (season,))
-        return row["n"] if row else None
+            " OR EXISTS (SELECT 1 FROM variety_attachments a WHERE a.week_id=w.id)) "
+            f"ORDER BY w.season {order}, w.week_number {order} LIMIT 1", params)
+        return temporada.rows(self, [row])[0]["week_number"] if row else None
 
     def season_list(self, today: _dt.date | None = None) -> list[dict]:
         """Temporadas de este ensayo (la más nueva primero) con cuántos registros tiene
         cada una; siempre incluye la temporada en curso."""
-        now = ph.season_of(today or _dt.date.today())
-        found = {r["season"] for r in self.query("SELECT DISTINCT season FROM sampling_weeks")}
+        now = self.season_for(today or _dt.date.today())
+        found = set(self.seasons())
         out = []
         for s in sorted(found | {now}, reverse=True):
-            first, last = ph.season_bounds(s)
+            first, last = self.season_window(s)
             out.append({"season": s, "title": ph.season_title(s), "current": s == now,
                         "records": self.count_observations(s), "first": first, "last": last})
         return out
 
     def last_week(self, season: int) -> dict | None:
         """Última semana con registros de la temporada (o la última creada)."""
+        cond, params = temporada.sql(self, season)
         row = self.query_one(
             "SELECT w.* FROM sampling_weeks w JOIN observations o ON o.week_id=w.id "
-            "WHERE w.season=? AND (o.bbch_code IS NOT NULL OR EXISTS "
+            f"WHERE {cond} AND (o.bbch_code IS NOT NULL OR EXISTS "
             "(SELECT 1 FROM photos p WHERE p.observation_id=o.id)) "
-            "ORDER BY w.week_number DESC LIMIT 1", (season,))
-        return row or self.query_one(
-            "SELECT * FROM sampling_weeks WHERE season=? ORDER BY week_number DESC LIMIT 1", (season,))
+            "ORDER BY w.season DESC, w.week_number DESC LIMIT 1", params)
+        row = row or self.query_one(
+            f"SELECT * FROM sampling_weeks w WHERE {cond} ORDER BY w.season DESC, w.week_number DESC LIMIT 1", params)
+        return temporada.rows(self, [row])[0] if row else None
 
     def set_week_skipped(self, week_id: int, skipped: bool) -> None:
         self.execute("UPDATE sampling_weeks SET skipped=? WHERE id=?", (int(bool(skipped)), week_id))
         self.log("update", "week", week_id, "omitida" if skipped else "incluida")
 
     def get_week(self, week_id: int) -> dict | None:
-        return self.query_one("SELECT * FROM sampling_weeks WHERE id=?", (week_id,))
+        row = self.query_one("SELECT * FROM sampling_weeks WHERE id=?", (week_id,))
+        return temporada.rows(self, [row])[0] if row else None
 
     def week_for_date(self, date: _dt.date, season: int | None = None) -> dict:
-        season = season if season is not None else ph.season_of(date)
+        # Con temporada libre, `season` puede ser la visible: la interna sale de la fecha.
+        if season is None or temporada.Calendar(self).free:
+            season = ph.season_of(date)
         n = ph.week_number_for(date, self.season_start(season))
         return self.ensure_week(season, n)
 
     def current_week(self, today: _dt.date | None = None) -> dict:
         today = today or _dt.date.today()
-        season = self.current_season(today)
-        week = self.week_for_date(today, season)
+        week = self.week_for_date(today, self.current_season(today))
         # Garantiza que existan las semanas previas desde la de referencia.
-        if week["week_number"] >= 1:
-            self.ensure_weeks(season, week["week_number"])
+        saved = self._saved_week(week)
+        if saved["week_number"] >= 1:
+            for n in range(1, saved["week_number"] + 1):
+                self._ensure_week(saved["season"], n)
         return week
 
     # ----------------------------------------------------------- observations
     def photo_locations(self, season: int, week_id: int | None = None) -> tuple[list[dict], int]:
         """Registros con fotos y ubicación (mapa de calor): [{lat, lon, weight=n.º de fotos,
         variety_id, week_id, …}] y cuántas fotos de la temporada no tienen ubicación."""
-        where = "w.season=? AND COALESCE(w.skipped, 0) = 0"
-        params: list = [season]
+        cond, params = temporada.sql(self, season)
+        where, params = f"{cond} AND COALESCE(w.skipped, 0) = 0", list(params)
         if week_id is not None:
             where += " AND w.id=?"
             params.append(week_id)
@@ -2540,9 +2585,11 @@ class Database:
     def primo_length_series(self, season: int) -> dict[int, list[dict]]:
         """{variety_id: [{week, start, n, mean, max}…]} de la temporada (gráfico y tabla de largos)."""
         out: dict[int, list] = {}
-        for r in self.query("SELECT p.variety_id, p.lengths, w.week_number, w.start_date FROM primo_obs p "
-                            "JOIN sampling_weeks w ON w.id = p.week_id WHERE w.season=? AND COALESCE(p.lengths, '') <> '' "
-                            "ORDER BY w.start_date", (season,)):
+        cond, params = temporada.sql(self, season)
+        for r in temporada.rows(self, self.query(
+                "SELECT p.variety_id, p.lengths, w.week_number, w.start_date FROM primo_obs p "
+                f"JOIN sampling_weeks w ON w.id = p.week_id WHERE {cond} AND COALESCE(p.lengths, '') <> '' "
+                "ORDER BY w.start_date", params)):
             st = self.length_stats(self.primo_lengths(r))
             if st:
                 out.setdefault(r["variety_id"], []).append({"week": r["week_number"], "start": r["start_date"], **st})
@@ -2591,25 +2638,30 @@ class Database:
     def primo_series(self, season: int) -> dict[int, list[tuple[int, int]]]:
         """{variety_id: [(n.º de semana, BBCH)…]} de la temporada (gráficos de primocaña)."""
         out: dict[int, list] = {}
-        for r in self.query("SELECT p.variety_id, w.week_number, p.bbch_code FROM primo_obs p "
-                            "JOIN sampling_weeks w ON w.id = p.week_id WHERE w.season=? AND p.bbch_code IS NOT NULL "
-                            "ORDER BY w.start_date", (season,)):
+        cond, params = temporada.sql(self, season)
+        for r in temporada.rows(self, self.query(
+                "SELECT p.variety_id, w.week_number, w.start_date, p.bbch_code FROM primo_obs p "
+                f"JOIN sampling_weeks w ON w.id = p.week_id WHERE {cond} AND p.bbch_code IS NOT NULL "
+                "ORDER BY w.start_date", params)):
             out.setdefault(r["variety_id"], []).append((r["week_number"], r["bbch_code"]))
         return out
 
     def previous_observation(self, variety_id: int, season: int, week_number: int) -> dict | None:
         """Última observación con BBCH de la variedad antes de `week_number`."""
-        return self.query_one(
-            "SELECT o.*, w.week_number FROM observations o "
+        cond, params = temporada.sql(self, season)
+        found = temporada.rows(self, self.query(
+            "SELECT o.*, w.week_number, w.start_date FROM observations o "
             "JOIN sampling_weeks w ON w.id = o.week_id "
-            "WHERE o.variety_id=? AND w.season=? AND w.week_number<? AND o.bbch_code IS NOT NULL "
-            "ORDER BY w.week_number DESC LIMIT 1", (variety_id, season, week_number))
+            f"WHERE o.variety_id=? AND {cond} AND o.bbch_code IS NOT NULL "
+            "ORDER BY w.season DESC, w.week_number DESC", (variety_id, *params)))
+        return next((r for r in found if r["week_number"] < week_number), None)
 
     def count_observations(self, season: int) -> int:
+        cond, params = temporada.sql(self, season)
         row = self.query_one(
             "SELECT COUNT(*) AS n FROM observations o JOIN sampling_weeks w ON w.id=o.week_id "
-            "WHERE w.season=? AND (o.bbch_code IS NOT NULL OR EXISTS "
-            "(SELECT 1 FROM photos p WHERE p.observation_id=o.id))", (season,))
+            f"WHERE {cond} AND (o.bbch_code IS NOT NULL OR EXISTS "
+            "(SELECT 1 FROM photos p WHERE p.observation_id=o.id))", params)
         return row["n"]
 
     # ----------------------------------------------------------------- photos
@@ -2700,9 +2752,9 @@ class Database:
                "JOIN sampling_weeks w ON w.id = o.week_id WHERE p.kind='detail'")
         params: tuple = ()
         if season is not None:
-            sql += " AND w.season=?"
-            params = (season,)
-        rows = self.query(sql + " ORDER BY w.week_number DESC, v.sort_order", params)
+            cond, params = temporada.sql(self, season)
+            sql += f" AND {cond}"
+        rows = temporada.rows(self, self.query(sql + " ORDER BY w.week_number DESC, v.sort_order", params))
         in_ref = self.referenced_photo_ids()
         for r in rows:
             r["in_reference"] = int(r["id"] in in_ref)
@@ -2732,26 +2784,27 @@ class Database:
         return out
 
     def variety_timeline(self, variety_id: int, season: int) -> list[dict]:
-        rows = self.query(
+        cond, params = temporada.sql(self, season)
+        rows = temporada.rows(self, self.query(
             "SELECT o.*, w.week_number, w.start_date, w.label AS week_label "
             "FROM observations o JOIN sampling_weeks w ON w.id=o.week_id "
-            "WHERE o.variety_id=? AND w.season=? AND COALESCE(w.skipped, 0) = 0 "
-            "ORDER BY w.week_number",
-            (variety_id, season))
+            f"WHERE o.variety_id=? AND {cond} AND COALESCE(w.skipped, 0) = 0 "
+            "ORDER BY w.season, w.week_number", (variety_id, *params)))
         for r in rows:
             r["photos"] = self.get_photos(r["id"])
         return rows
 
     def phenology_matrix(self, season: int) -> dict[tuple[int, int], dict]:
         """{(variety_id, week_number): observación} para la temporada."""
-        rows = self.query(
-            "SELECT o.*, w.week_number FROM observations o "
-            "JOIN sampling_weeks w ON w.id=o.week_id WHERE w.season=?", (season,))
+        cond, params = temporada.sql(self, season)
+        rows = temporada.rows(self, self.query(
+            "SELECT o.*, w.week_number, w.start_date FROM observations o "
+            f"JOIN sampling_weeks w ON w.id=o.week_id WHERE {cond}", params))
         return {(r["variety_id"], r["week_number"]): r for r in rows}
 
     def seasons(self) -> list[int]:
-        rows = self.query("SELECT DISTINCT season FROM sampling_weeks ORDER BY season DESC")
-        return [r["season"] for r in rows]
+        rows = temporada.rows(self, self.query("SELECT season, start_date FROM sampling_weeks"))
+        return sorted({r["season"] for r in rows}, reverse=True)
 
     # ------------------------------------------------------------------ BBCH
     def list_bbch(self) -> list[dict]:

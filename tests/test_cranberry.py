@@ -154,16 +154,6 @@ def test_la_cosecha_de_abril_a_junio_cuenta_en_su_temporada(cran, tmp_path):
     assert db.query("SELECT season, week_number, start_date FROM sampling_weeks ORDER BY id") == semanas
 
 
-@pytest.mark.parametrize("crop", ["frambuesa", "arandano"])
-def test_temporada_de_los_otros_no_cambia(crop):
-    crops.activate(crop)
-    d = dt.date(2024, 1, 1)
-    while d < dt.date(2029, 1, 1):
-        assert gd.season_for(d) == ph.season_of(d)
-        d += dt.timedelta(days=1)
-    assert gd.season_end(2026) == dt.date(2027, 3, 31) and gd.biofix(2026) == dt.date(2026, 9, 1)
-
-
 def test_cada_cultivo_usa_su_base_y_su_inicio(monkeypatch):
     """Con valores de prueba: nada queda fijo en los de frambuesa."""
     import dataclasses

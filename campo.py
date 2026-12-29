@@ -13,6 +13,7 @@ import math
 
 import phenology as ph
 import quick as Q
+import temporada
 import trial_design as T
 
 BRIX = "Grados Brix (°Bx)"
@@ -75,10 +76,11 @@ class Trial:
         db = self.db
         self.week = db.week_for_date(self.today)
         season = self.week["season"]
+        cond, params = temporada.sql(db, season, "s")
         rows = db.query(
             "SELECT o.variety_id v, o.week_id w, o.bbch_code c, "
             "(SELECT COUNT(*) FROM photos p WHERE p.observation_id=o.id) n "
-            "FROM observations o JOIN sampling_weeks s ON s.id=o.week_id WHERE s.season=?", (season,))
+            f"FROM observations o JOIN sampling_weeks s ON s.id=o.week_id WHERE {cond}", params)
         self.feno = {(r["v"], r["w"]): r["c"] for r in rows if r["c"] is not None}
         self.fotos = {(r["v"], r["w"]): r["n"] for r in rows if r["n"]}
         self.meds = {}

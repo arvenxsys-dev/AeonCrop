@@ -17,6 +17,7 @@ import datetime as _dt
 
 import degree_days as gd
 import phenology as ph
+import temporada
 
 COLORS = ["#A8184A", "#2F6B4F", "#C8963E", "#3E6A8A", "#7A4E9E", "#C2593A", "#4F8F8A", "#8A6A4A",
           "#5B6B3A", "#D4779A"]
@@ -46,13 +47,14 @@ def build(db, season: int, weather_rows: list[dict] | None = None, groups: dict 
     "photos", "has_gdd"}. Cada frame (una semana con estado o con fotos):
     {week, day, code, value, stage, stage_name, gdd, tmean, tmax, tmin, canopy, detail}."""
     weather_rows = weather_rows or []
-    series = gd.Series(weather_rows, season)
+    series = gd.Series(weather_rows, season, end=gd.season_end(season, db))
     if groups is None:
         groups = gd.groups_for(db)[0]
+    cond, params = temporada.sql(db, season)
     obs = db.query(
         "SELECT o.id, o.variety_id, o.bbch_code, o.observed_at, w.start_date FROM observations o "
-        "JOIN sampling_weeks w ON w.id = o.week_id WHERE w.season = ? AND COALESCE(w.skipped, 0) = 0 "
-        "ORDER BY w.start_date, o.id", (season,))
+        f"JOIN sampling_weeks w ON w.id = o.week_id WHERE {cond} AND COALESCE(w.skipped, 0) = 0 "
+        "ORDER BY w.start_date, o.id", params)
     ids = [o["id"] for o in obs]
     photos: dict[int, list[dict]] = {}
     for i in range(0, len(ids), 500):

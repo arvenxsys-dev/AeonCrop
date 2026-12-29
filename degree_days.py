@@ -30,6 +30,7 @@ from xml.etree import ElementTree as ET
 
 import crops
 import phenology as ph
+import temporada
 
 SETTING_PREDIO = "trial_predio"      # código del predio del ensayo (viaja con la sync)
 RATE_DAYS = 7
@@ -41,21 +42,12 @@ def biofix(season: int) -> _dt.date:
     return _dt.date(season, *crops.current().growth.gdd_start)
 
 
-def season_end(season: int) -> _dt.date:
-    """Último día de la temporada del cultivo activo: la víspera del inicio sugerido siguiente."""
+def season_end(season: int, db=None) -> _dt.date:
+    """Último día de la temporada. db: con los marcadores movidos en ese ensayo o predio; sin
+    ella, lo sugerido para el cultivo activo."""
+    if db is not None:
+        return db.season_window(season)[1]
     return _dt.date(season + 1, *crops.current().growth.season_start) - _dt.timedelta(days=1)
-
-
-def _season_monday(season: int) -> _dt.date:
-    d = _dt.date(season, *crops.current().growth.season_start)
-    return d - _dt.timedelta(days=d.weekday())
-
-
-def season_for(day: _dt.date) -> int:
-    """Temporada del cultivo activo a la que pertenece una fecha. Se decide por el lunes de su
-    semana, igual que phenology.season_of, pero con el inicio de cada cultivo."""
-    monday = day - _dt.timedelta(days=day.weekday())
-    return monday.year if monday >= _season_monday(monday.year) else monday.year - 1
 
 
 def start_txt() -> str:
@@ -546,10 +538,11 @@ class Series:
     """Días grado de una temporada: día a día desde el inicio del conteo hasta el último día
     con temperatura."""
 
-    def __init__(self, rows: list[dict], season: int, tbase: float | None = None):
+    def __init__(self, rows: list[dict], season: int, tbase: float | None = None,
+                 end: _dt.date | None = None):
         self.season, self.tbase = season, crops.current().growth.tbase if tbase is None else tbase
         self.start = biofix(season)
-        end = season_end(season)
+        end = end or season_end(season)
         known = {}
         for r in rows:
             d = _dt.date.fromisoformat(str(r["day"])[:10])
@@ -618,14 +611,14 @@ def _obs_date(o: dict) -> _dt.date:
 
 
 def observations(db, season: int) -> list[dict]:
-    """Estados BBCH de la temporada del cultivo, elegidos por FECHA (no por la temporada con que se
-    guardó la semana), con su fecha: la del registro o el inicio de la semana."""
+    """Estados BBCH de la temporada (visible, ver temporada.py) con su fecha: la del registro o el
+    inicio de la semana."""
+    cond, params = temporada.sql(db, season)
     return db.query(
         "SELECT o.id AS obs_id, o.variety_id, o.bbch_code, o.observed_at, w.start_date FROM observations o "
         "JOIN sampling_weeks w ON w.id = o.week_id "
-        "WHERE substr(w.start_date, 1, 10) >= ? AND substr(w.start_date, 1, 10) < ? "
-        "AND o.bbch_code IS NOT NULL AND COALESCE(w.skipped, 0) = 0 "
-        "ORDER BY w.start_date", (_season_monday(season).isoformat(), _season_monday(season + 1).isoformat()))
+        f"WHERE {cond} AND o.bbch_code IS NOT NULL AND COALESCE(w.skipped, 0) = 0 "
+        "ORDER BY w.start_date", params)
 
 
 def unit_points(obs: list[dict], series: Series, groups: dict[int, str]) -> dict[str, list[dict]]:
@@ -696,11 +689,11 @@ def analyze(db, season: int, weather_rows: list[dict], prev_weather_rows: list[d
     """Todo el informe en datos (para HTML, PDF y la vista previa del teléfono). milestones:
     [(código, nombre)]; por defecto, los del cultivo activo (phenology.MILESTONES)."""
     milestones = milestones or ph.milestones()
-    series = Series(weather_rows, season, tbase)
+    series = Series(weather_rows, season, tbase, season_end(season, db))
     if groups is None:
         groups = groups_for(db)[0]
     pts = unit_points(observations(db, season), series, groups)
-    prev_series = Series(prev_weather_rows or [], season - 1, tbase)
+    prev_series = Series(prev_weather_rows or [], season - 1, tbase, season_end(season - 1, db))
     prev_pts = unit_points(observations(db, season - 1), prev_series, groups) if prev_series.days else {}
     # Solo las unidades con estados (esta temporada o la anterior), en el orden del ensayo.
     names = [n for n in dict.fromkeys(groups.values()) if n in pts or n in prev_pts]
