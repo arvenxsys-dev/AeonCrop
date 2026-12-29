@@ -598,7 +598,9 @@ class GpsTrackScreen(PlScreen):
             self.walk_lbl = None
             self.walk_arrow = None
             k.add_widget(lbl("Hilera completa. Pase a la siguiente o termine para ajustar el ensayo.", 13, False, theme.MUTED))
-        self.walk_zone = lbl("", 12.5, False, theme.MUTED)
+        z = getattr(self, "_zones", None)      # nunca vacía: una etiqueta sin texto deja un hueco hasta la próxima lectura
+        donde = ("Estás en: [b]" + z.nombre(z.actual) + "[/b]") if z and not z.sin_dato else "Buscando en qué parcela estás…"
+        self.walk_zone = lbl(donde + (f"\n{self._walk_msg}" if self._walk_msg else ""), 12.5, False, theme.MUTED)
         self.walk_zone.markup = True
         k.add_widget(self.walk_zone)
         k.add_widget(pills_row([("Hilera anterior", lambda: self.walk_row(-1), False, 140, GREEN),
