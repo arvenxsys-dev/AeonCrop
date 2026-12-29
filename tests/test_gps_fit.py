@@ -283,3 +283,170 @@ def test_fit_avisa_si_la_hilera_1_queda_al_este():
               for t in G.targets(d)}
         res = G.fit(d, ms)
         assert res["geo"]["side"] == side and res["al_reves"] is aviso
+
+
+# ------------------------------------------------------------------ marcas de parcelas
+def _plots_design():
+    """3 hileras de 4 parcelas: A y B seguidas, un vacío, C cortada por un drenaje y D."""
+    d = T.new_design("Tramos", rows=3)
+    for r in d["rows"]:
+        r["items"] = [{"t": "plot", "code": "A", "rep": 0, "holes": 40, "plants": 40},
+                      {"t": "plot", "code": "B", "rep": 0, "holes": 30, "plants": 30},
+                      {"t": "gap", "kind": "vacio", "holes": 6},
+                      {"t": "plot", "code": "C", "rep": 0, "holes": 20, "plants": 20},
+                      {"t": "drain", "m": 2.0},
+                      {"t": "plot", "code": "C", "rep": 0, "holes": 20, "plants": 20},
+                      {"t": "plot", "code": "D", "rep": 0, "holes": 34, "plants": 34}]
+    d["treatments"] = [{"code": c} for c in "ABCD"]
+    return T.normalize(d)
+
+
+def _walk(d, truth, stretch, noise=0.0, seed=1, only=None, acc=None):
+    """Marcas de una caminata: el terreno real estira cada tramo según `stretch` [(u_diseño, u_real)]."""
+    rnd = random.Random(seed)
+    out = {}
+    for t in G.targets(d, plots=True):
+        if only and not only(t):
+            continue
+        u = _interp(stretch, t["u"])
+        lat, lon = T.to_latlon(truth, u, t["v"])
+        if noise:
+            lat += rnd.gauss(0, noise) / G.M_LAT
+            lon += rnd.gauss(0, noise) / (G.M_LAT * math.cos(math.radians(lat)))
+        out[t["key"]] = {"key": t["key"], "lat": lat, "lon": lon, "acc": acc or max(noise, .05), "n": 30}
+    return out
+
+
+def _interp(pts, u):
+    for (a, ra), (b, rb) in zip(pts, pts[1:]):
+        if a <= u <= b:
+            return ra + (rb - ra) * (u - a) / (b - a)
+    return u
+
+
+def _real_err(d, geo, truth, stretch):
+    """Error (m) de los límites de parcela dibujados respecto del terreno."""
+    errs = []
+    for t in G.targets(d, plots=True):
+        p = T.to_latlon(geo, *T.warp(geo, t["row"], t["u"], t["v"]))
+        q = T.to_latlon(truth, _interp(stretch, t["u"]), t["v"])
+        errs.append(G.distance_m(*p, *q))
+    return max(errs)
+
+
+TRUTH = {"lat": -39.8, "lon": -73.2, "bearing": 32.0, "side": 1}
+
+
+def _stretch(d):
+    L = T.row_length(d["rows"][0], d["spacing"])
+    # A mide 2 m más que en el diseño, B 1,5 m menos; el resto, igual
+    return [(0, 0), (14, 16), (24.5, 25), (L, L + .5)]
+
+
+def test_targets_de_parcelas_comparten_puntos():
+    d = _plots_design()
+    assert [t["key"] for t in G.targets(d)] == [f"{i}:{e}" for i in range(3) for e in ("head", "tail")]
+    row0 = [t for t in G.targets(d, plots=True) if t["row"] == 0]
+    # inicio de A = inicio de la hilera; fin de A = inicio de B; C cortada por el drenaje es una sola
+    assert [t["key"] for t in row0] == ["0:head", "0:p:B|0#0:a", "0:p:B|0#0:b", "0:p:C|0#0:a",
+                                        "0:p:D|0#0:a", "0:tail"]
+    assert row0[0]["also"] == ["0:p:A|0#0:a"] and row0[1]["also"] == ["0:p:A|0#0:b"]
+    assert row0[4]["also"] == ["0:p:C|0#0:b"] and row0[5]["also"] == ["0:p:D|0#0:b"]
+    assert [round(t["u"], 2) for t in row0] == [0, 14, 24.5, 26.6, 42.6, 54.5]
+    assert row0[1]["label"] == "Fin de A · Rep. I / inicio de B · Rep. I · Hilera 1"
+    assert row0[3]["label"] == "Inicio de C · Rep. I · Hilera 1"
+
+
+def test_sin_marcas_internas_el_resultado_es_el_de_hoy():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    ends = _walk(d, TRUTH, _stretch(d), only=lambda t: t["end"] != "plot")
+    r = G.fit_rows(d, ends)
+    assert "pw" not in r["geo"] and "marks_warn" not in r
+    d2 = dict(d, geo=r["geo"])
+    assert T.footprint_geo(d2) == T.footprint_geo(dict(d2, geo=dict(r["geo"], pw=[])))
+
+
+@pytest.mark.parametrize("noise,tol", [(0.0, .02), (.3, 1.0)])
+def test_caminata_estira_cada_tramo(noise, tol):
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    st = _stretch(d)
+    todas = _walk(d, TRUTH, st, noise=noise, seed=4)
+    solo_ext = {k: m for k, m in todas.items() if ":p:" not in k}
+    sin = G.fit_rows(d, solo_ext)
+    con = G.fit_rows(d, todas)
+    assert "largo de cada tramo" in con["solved"] and "marks_warn" not in con
+    e_sin, e_con = _real_err(d, sin["geo"], TRUTH, st), _real_err(d, con["geo"], TRUTH, st)
+    assert e_sin > 1.2 and e_con < tol and e_con < e_sin
+    # el diseño no cambia: largos, hoyos, plantas, tratamientos
+    d2 = dict(d)
+    G.apply(d2, con)
+    assert d2["rows"] == d["rows"] and d2["treatments"] == d["treatments"]
+    assert T.totals(d2) == T.totals(d)
+
+
+def test_marcas_parciales_y_de_poca_precision():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    st = _stretch(d)
+    # solo la hilera 1 tiene marcas de parcela; ensayo ya ubicado, sin marcas de los extremos
+    parcial = _walk(d, TRUTH, st, only=lambda t: t["row"] == 1 and t["end"] == "plot")
+    r = G.fit_rows(d, parcial)
+    assert r["geo"]["pw"][1] and not r["geo"]["pw"][0] and not r["geo"]["pw"][2]
+    # una marca de teléfono (±4 m) tira menos que una de RTK
+    one = {k: m for k, m in parcial.items() if k == "1:p:B|1#0:a"}
+    corr = lambda acc: G.fit_rows(d, {k: dict(m, acc=acc) for k, m in one.items()})["geo"]["pw"][1][1][1]  # noqa
+    assert 0 < corr(4) < corr(.05) and abs(corr(.05) - 2.0) < .05
+
+
+def test_marcas_en_desorden_o_de_otra_hilera_no_se_usan():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    st = _stretch(d)
+    ms = _walk(d, TRUTH, st, only=lambda t: t["row"] == 0)
+    ms["0:p:B|0#0:b"], ms["0:p:B|0#0:a"] = (dict(ms["0:p:B|0#0:a"], key="0:p:B|0#0:b"),
+                                           dict(ms["0:p:B|0#0:b"], key="0:p:B|0#0:a"))   # cambiadas
+    r = G.fit_rows(d, ms)
+    w = {x["key"] for x in r["marks_warn"]}
+    assert w == {"0:p:B|0#0:a", "0:p:B|0#0:b"}                  # las dos cambiadas, ninguna se usa
+    assert [k[0] for k in r["geo"]["pw"][0]] == [0, 26.6, 42.6, 54.5]   # las demás, sí
+    used = [k[0] for k in r["geo"]["pw"][0]]
+    assert used == sorted(used)                                  # nunca cruza ni invierte tramos
+    pos = [T.warp(r["geo"], 0, u, 0)[0] for u in used]
+    assert pos == sorted(pos)
+    # marca tomada en la hilera vecina (3 m al lado)
+    ms2 = _walk(d, TRUTH, st, only=lambda t: t["key"] == "0:p:C|0#0:a")
+    m = ms2["0:p:C|0#0:a"]
+    lat, lon = T.to_latlon(TRUTH, _interp(st, 26.6), 2 * d["row_gap"])
+    r2 = G.fit_rows(d, {"0:p:C|0#0:a": dict(m, lat=lat, lon=lon, acc=.5)})
+    assert "otra hilera" in r2["marks_warn"][0]["text"] and "pw" not in r2["geo"]
+    # un tramo de 10,5 m llevado a 30 m con buena precisión: no se cree
+    far = T.to_latlon(TRUTH, 44, 0)
+    r3 = G.fit_rows(d, {"0:p:B|0#0:b": {"key": "0:p:B|0#0:b", "lat": far[0], "lon": far[1], "acc": .2}})
+    assert "precisión" in r3["marks_warn"][0]["text"] or "vuelta" in r3["marks_warn"][0]["text"]
+
+
+def test_version_anterior_y_sincronizacion(tmp_path):
+    """Una versión anterior descarta geo["pw"] al guardar; las marcas quedan y se recalcula."""
+    from tests.test_trial_design import FakeDrive
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    ms = _walk(d, TRUTH, _stretch(d), noise=.2, seed=9)
+    for k, m in ms.items():
+        G.set_mark(d, k, m)
+    r = G.fit_rows(d, G.marks(d))
+    G.apply(d, r)
+    d = T.normalize(d)
+    assert d["geo"]["pw"] == r["geo"]["pw"]
+    dibujo = T.footprint_geo(d)
+    vieja = dict(d, geo={k: v for k, v in d["geo"].items() if k != "pw"})   # lo que guarda la anterior
+    assert set(G.marks(vieja)) == set(ms)
+    assert T.footprint_geo(vieja) == dibujo                                 # se recalcula al dibujar
+    assert json.loads(T.footprint_json(json.dumps(vieja)))["geo"]["pw"] == r["geo"]["pw"]
+    assert G.refresh(vieja) and vieja["geo"]["pw"] == r["geo"]["pw"] and not G.refresh(vieja)
+    drive = FakeDrive()
+    a, b = T.DesignStore(str(tmp_path / "a")), T.DesignStore(str(tmp_path / "b"))
+    a.save(d)
+    a.sync(drive)
+    b.sync(drive)
+    llegó = b.get(d["uid"])
+    assert G.marks(llegó) == G.marks(d) and llegó["geo"]["pw"] == d["geo"]["pw"]
+    assert T.footprint_geo(llegó) == dibujo
+    # filas cambiadas: el ajuste por tramos ya no calza y se descarta, como adj
+    assert "pw" not in T.normalize(dict(d, rows=d["rows"][:-1]))["geo"]
