@@ -1,0 +1,26 @@
+codigo,nombre,descripcion,cambio,nombre_actual_en_la_app
+00,Yema apretada,Latencia invernal de las yemas apicales en los brotes verticales (uprights). Hojas perennes.,igual,V1 · Yema apretada
+07,Yema blanca,La yema pierde el rojizo del invierno y se ve más clara; todavía no crece,corregir texto,V2 · Yema blanca
+08,Yema hinchada,La yema crece y sus escamas empiezan a separarse,agregar,
+09,Repollo,"Yema redonda, de unos 2 mm, que tapa la base de las hojas vecinas",corregir texto,V3 · Repollo
+11,Apertura de yema,Despliegue de nuevas hojas en brotes vegetativos.,igual,V4 · Apertura de yema
+15,Inicio de elongación,Las hojas nuevas se despliegan y el brote empieza a alargarse.,igual,V5 · Inicio de elongación
+19,Elongación,Hojas de los brotes vegetativos en su expansión final.,igual,V6 · Elongación
+21,Inicio de estolones,Inicio del crecimiento horizontal de tallos rastreros (runners).,igual,Inicio de estolones
+25,Estolones en elongación,"Elongación de los tallos rastreros, de los que emergerán futuros uprights.",igual,Estolones en elongación
+29,Estolones desarrollados,Fin de la elongación de los tallos rastreros.,igual,Estolones desarrollados
+51,Cuello rugoso,"Más de 1,3 cm de crecimiento nuevo, con los botones todavía derechos",corregir texto,V7 · Cuello rugoso · UP1 Pre gancho
+55,Gancho,Emergencia del pedicelo curvo: los botones florales apuntan hacia abajo (gancho).,igual,UP2 · Gancho
+59,Gancho avanzado,Botones en gancho a punto de abrir.,igual,UP2 · Gancho avanzado
+61,Inicio de floración,Apertura inicial: los pétalos empiezan a separarse en la punta.,igual,UP3 · Inicio de floración
+65,Plena floración,"Flor abierta, pétalos recurvados hacia atrás exponiendo las anteras («umbrella bloom»).",igual,UP4 · Plena floración · V8 Floración general
+69,Fin de floración (transición),"Caída total de corolas, estilo visible remanente.",igual,Fin de floración (transición)
+71,Cabeza de alfiler,Cuajado temprano: fruto verde diminuto con resto del pistilo («pinhead»).,igual,UP5 · Cabeza de alfiler
+73,Inicio de cuaja,El fruto empieza a engrosar.,igual,UP6 · Inicio de cuaja
+75,Arveja,"El fruto alcanza unos 7 mm de diámetro (tamaño arveja, «pea size»).",igual,UP7 · Arveja
+79,Fruta chica,"El fruto alcanza volumen (7 a 12,5 mm), verde amarillento.",igual,UP8 · Fruta chica
+81,Inicio de color,"Fruta grande, blanca o amarilla, con los primeros tonos rojizos",hito nuevo,UP9 · Fruta grande · inicio de coloración
+85,Coloración avanzada,Más de la mitad del fruto está rojo,hito nuevo,UP9 · Coloración avanzada
+89,Madurez de cosecha,Fruto de tamaño final y rojo entero,hito nuevo,UP10 · Madurez de cosecha
+93,Aborto,"Frutos secos y arrugados. Es un conteo, no el estado de la cama",sacar de la sugerencia,UP11 · Aborto
+99,Pedúnculo vacío,"Quedó solo el pedúnculo. Es un conteo, no el estado de la cama",sacar de la sugerencia,UP12 · Pedúnculo sin nada

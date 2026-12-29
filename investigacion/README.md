@@ -7,16 +7,17 @@ empresas, predios o personas.
 - [`PLANTILLA.md`](PLANTILLA.md): qué debe traer la ficha de cada cultivo, con frambuesa de ejemplo.
 - [`avance.csv`](avance.csv): la tabla de abajo, para abrir en una planilla.
 - `<cultivo>.md`: una ficha por cultivo, con el nombre de su clave en `crops.py` (`arandano.md`).
-  Hay once: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
+  Hay doce: [`arandano.md`](arandano.md), [`cerezo.md`](cerezo.md), [`avellano.md`](avellano.md),
   [`manzano.md`](manzano.md), [`vid.md`](vid.md), [`frutilla.md`](frutilla.md), [`nogal.md`](nogal.md),
-  [`papa.md`](papa.md), [`trigo.md`](trigo.md), [`maiz.md`](maiz.md) y
-  [`tomate.md`](tomate.md), con sus escalas en
+  [`papa.md`](papa.md), [`trigo.md`](trigo.md), [`maiz.md`](maiz.md),
+  [`tomate.md`](tomate.md) y [`cranberry.md`](cranberry.md), con sus escalas en
   [`arandano_bbch.csv`](arandano_bbch.csv),
   [`cerezo_bbch.csv`](cerezo_bbch.csv), [`avellano_estados.csv`](avellano_estados.csv),
   [`manzano_bbch.csv`](manzano_bbch.csv), [`vid_bbch.csv`](vid_bbch.csv),
   [`frutilla_bbch.csv`](frutilla_bbch.csv), [`nogal_estados.csv`](nogal_estados.csv),
   [`papa_bbch.csv`](papa_bbch.csv), [`trigo_bbch.csv`](trigo_bbch.csv),
-  [`maiz_bbch.csv`](maiz_bbch.csv) y [`tomate_bbch.csv`](tomate_bbch.csv).
+  [`maiz_bbch.csv`](maiz_bbch.csv), [`tomate_bbch.csv`](tomate_bbch.csv) y
+  [`cranberry_bbch.csv`](cranberry_bbch.csv).
 
 ## Qué tiene hoy cada cultivo en la app
 
@@ -30,7 +31,7 @@ Que un dato esté en la app no significa que esté respaldado: ver «Datos sin f
 |---|---|---|---|---|---|---|---|---|
 | Frambuesa | Tiene (64 estados) | Tiene | Tiene | Tiene (10) | Tiene | Tiene | Tiene (90) | Por hacer |
 | Arándano | Tiene (27); por corregir | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (89) | [En curso](arandano.md) |
-| Cranberry | Tiene (24) | Tiene | Prestado | Parcial (5) | Prestado | Parcial | Tiene (54) | Por hacer |
+| Cranberry | Tiene (24); por corregir | Tiene | Prestado, pero sirve | Parcial (5) | Prestado | Parcial | Tiene (54) | [En curso](cranberry.md) |
 | Cerezo | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](cerezo.md) |
 | Manzano | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](manzano.md) |
 | Vid | Falta | Falta | Falta | Falta | Falta | Falta | Falta | [En curso](vid.md) |
@@ -62,7 +63,9 @@ buscarles respaldo al hacer cada ficha.
 | Calendario esperado por semana | tablas | los tres | `phenology.py`, `EXPECTED_*` |
 
 Avance: la ficha de [arándano](arandano.md) respalda su peso de fruto (1,8 g, el de Brigitta) y pone en
-duda la cuaja del 80 %. La temperatura base y el calendario siguen sin respaldo suficiente en los tres.
+duda la cuaja del 80 %. En [cranberry](cranberry.md) la base de 5 °C
+y el 1 de septiembre sí tienen respaldo, pero la cuaja es de 30 a 50 % y el fruto pesa más de 1,2 g en casi todas
+las variedades. En frambuesa y arándano la base y el calendario siguen sin respaldo suficiente.
 En [trigo](trigo.md), INIA sí validó la base de 5 °C, pero contada desde la siembra.
 En [maíz](maiz.md) la base es 10 °C.
 
@@ -74,7 +77,8 @@ leído la de arándano para comprobar la app: 55, 59, 85 y 89 de la app no coinc
 1. **El hito «fruta madura (10 %)» usa el código 89-1, que en la app solo existe en frambuesa.** En
    arándano, cuya escala termina en 89, nunca se marca. En cranberry solo se alcanza con los códigos 93 o
    99, que significan aborto y pedúnculo vacío. La escala original de arándano **sí** tiene 891 a 899: hay
-   que agregarlos (ver [arándano](arandano.md)). En cranberry falta revisarlo.
+   que agregarlos (ver [arándano](arandano.md)). En cranberry no existen:
+   conviene usar 81, 85 y 89 (ver [cranberry](cranberry.md)).
 2. **El calendario esperado cuenta desde el 7 de septiembre, pero la semana 1 por defecto es ahora
    la del 1 de abril.** En una temporada sin fecha de inicio propia, el 9 de noviembre de 2026 da
    BBCH 95,5 en vez de 65. Afecta a la sugerencia automática del estado. Por eso las fichas nuevas
