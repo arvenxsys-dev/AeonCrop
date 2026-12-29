@@ -566,3 +566,36 @@ def test_tramos_por_parcela_iguales_en_la_web(tmp_path):
             assert w == pytest.approx(list(T.warp(g, r, u, v)), abs=1e-12), (r, u, v)
             assert G.distance_m(*T.to_latlon(g, *T.warp(g, r, u, v)), *ll) < 1e-6
     assert out[0] == out[2]                                   # sin pw (o vacío): idéntico al de hoy
+
+
+def test_marcas_tal_cual_con_los_mismos_resguardos():
+    d = dict(_plots_design(), geo=dict(TRUTH))
+    st = _stretch(d)
+    # una marca de teléfono (±4 m) del fin de A, que está 2 m más allá que en el diseño
+    m = _walk(d, TRUTH, st, only=lambda t: t["key"] == "0:p:B|0#0:a", acc=4.0)
+    pond = G.fit_rows(d, m)
+    p, = pond["pieces"]
+    assert pond["pieces_full"] is False and p["used"] and abs(p["asked"] - 2.0) < .05
+    assert abs(p["applied"] - p["asked"] * 1.5 ** 2 / (1.5 ** 2 + 16)) < .02          # 12 %
+    G.set_full(d, True)
+    assert G.is_full(d) and d["gps"][G.FULL_KEY] is True
+    tal = G.fit_rows(d, m)
+    q, = tal["pieces"]
+    assert tal["pieces_full"] is True and q["applied"] == q["asked"]
+    assert tal["res"]["0:p:B|0#0:a"] < .05 < 1.5 < pond["res"]["0:p:B|0#0:a"]     # el punto marcado
+    # los resguardos siguen: tramo dado vuelta o increíble, y marca de otra hilera
+    far = T.to_latlon(TRUTH, 44, 0)
+    bad = G.fit_rows(d, {"0:p:B|0#0:b": {"key": "0:p:B|0#0:b", "lat": far[0], "lon": far[1], "acc": .2}})
+    assert bad["marks_warn"] and "pw" not in bad["geo"]
+    b, = bad["pieces"]
+    assert not b["used"] and b["applied"] == 0 and b["asked"] > 15
+    # refresh y la web (footprint_json) dan lo mismo con la opción guardada
+    for k, x in m.items():
+        G.set_mark(d, k, x)
+    G.apply(d, tal)
+    vieja = dict(d, geo={k: v for k, v in d["geo"].items() if k != "pw"})
+    assert G.refresh(vieja) and vieja["geo"]["pw"] == tal["geo"]["pw"]
+    assert json.loads(T.footprint_json(json.dumps(dict(vieja, geo={k: v for k, v in vieja["geo"].items()
+                                                                     if k != "pw"}))))["geo"]["pw"] == tal["geo"]["pw"]
+    G.set_full(d, False)
+    assert G.FULL_KEY not in d["gps"] and not G.is_full(d)

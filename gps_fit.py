@@ -485,12 +485,32 @@ def _plot_marks(d: dict, ms: dict) -> dict:
     return out
 
 
-def pieces(d: dict, geo: dict, ms: dict | None = None) -> tuple[list, list]:
+FULL_KEY = "pieces_full"     # d["gps"][FULL_KEY] = True: las marcas de parcela se usan tal cual
+
+
+def set_full(d: dict, full: bool) -> None:
+    """Elige cómo pesan las marcas de parcela: tal cual (True) o según su precisión (False, lo
+    sugerido). Se guarda en el diseño, para que refresh() y la web den lo mismo."""
+    g = d.setdefault("gps", {})
+    if full:
+        g[FULL_KEY] = True
+    else:
+        g.pop(FULL_KEY, None)
+
+
+def is_full(d: dict) -> bool:
+    return bool((d.get("gps") or {}).get(FULL_KEY))
+
+
+def pieces(d: dict, geo: dict, ms: dict | None = None, info: list | None = None) -> tuple[list, list]:
     """(geo["pw"], avisos) para `geo` (con su adj) y las marcas de parcelas.
 
-    Cada marca corre su punto de la hilera hacia donde se midió, ponderada por su precisión. Una
+    Cada marca corre su punto de la hilera hacia donde se midió, ponderada por su precisión (o
+    tal cual, con is_full(d)). info: si se da una lista, se le agrega por marca {"key", "label",
+    "asked": m que pedía correr, "applied": m que se corrió, "used"}. Una
     marca que deja un tramo dado vuelta o un estiramiento que la precisión del GPS no explica no
     se usa: va a los avisos [{"key", "label", "text"}]."""
+    full = is_full(d)
     d = T.normalize(d)
     ms = _plot_marks(d, ms if ms is not None else marks(d))
     gap = d["row_gap"]
@@ -514,17 +534,22 @@ def pieces(d: dict, geo: dict, ms: dict | None = None) -> tuple[list, list]:
         knots: list = []                       # [u, du, dv, acc]
         for _d, acc, t, U, V, Ul, Vl in mine:
             off = (V - Vl) * k
+            asked = math.hypot(U - Ul, V - Vl) * k
+            f = 1.0 if full else PIECE_S ** 2 / (PIECE_S ** 2 + acc ** 2)
+            row_info = {"key": t["key"], "label": t["label"], "asked": round(asked, 2), "applied": 0.0, "used": False}
+            if info is not None:
+                info.append(row_info)
             if abs(off) > gap / 2 + 2 * acc:
                 warns.append({"key": t["key"], "label": t["label"],
                               "text": f"quedó a {abs(off):.1f} m de su hilera: ¿es de otra hilera? No se usó."})
                 continue
-            f = PIECE_S ** 2 / (PIECE_S ** 2 + acc ** 2)
             cand = sorted(knots + [[t["u"], (U - Ul) * f, (V - Vl) * f, acc]])
             bad = _bad_piece(lin, i, L, cand)
             if bad:
                 warns.append({"key": t["key"], "label": t["label"], "text": bad + " No se usó; revise la marca."})
                 continue
             knots = cand
+            row_info.update(applied=round(asked * f, 2), used=True)
         if knots:
             pw[i] = [[0.0, 0.0, 0.0]] + [[round(u, 4), round(a, 4), round(b, 4)] for u, a, b, _acc in knots] \
                 + [[round(L, 4), 0.0, 0.0]]
@@ -552,7 +577,11 @@ def _bad_piece(lin: dict, row: int, L: float, knots: list) -> str:
 
 def _with_pieces(d: dict, r: dict, ms: dict) -> dict:
     d2 = dict(d, row_gap=r["row_gap"])
-    pw, warns = pieces(d2, r["geo"], ms)
+    info: list = []
+    pw, warns = pieces(d2, r["geo"], ms, info)
+    if info:
+        r["pieces"] = info
+        r["pieces_full"] = is_full(d)
     if pw:
         r["geo"]["pw"] = pw
         r["solved"] = r["solved"] + ["largo de cada tramo"]
