@@ -78,22 +78,24 @@ def test_season_migration_keeps_records(tmp_path):
         old.update_observation(obs["id"], bbch_code=31, bbch_label="x")
     old.close()
     db = Database(path)
-    week = lambda i: db.get_week(ids[i])  # noqa: E731
+    # lo guardado (temporada interna, abril-marzo); la visible está en test_temporada.py
+    week = lambda i: db.query_one("SELECT * FROM sampling_weeks WHERE id=?", (ids[i],))  # noqa: E731
     assert (week("2026-09-07")["season"], week("2026-09-07")["week_number"]) == (2026, 24)
     assert (week("2026-10-12")["season"], week("2026-10-12")["week_number"]) == (2026, 29)
     assert week("2026-01-19")["season"] == 2025
     assert week("2026-03-30")["season"] == week("2026-04-06")["season"] == 2026
     assert db.season_start(2026) == dt.date(2026, 3, 30)       # se adelantó a lo que llegó
-    assert [ph.week_title(w) for w in db.list_weeks(2026)][:2] == ["Semana 14, año 2026",
+    assert [ph.week_title(w) for w in db.query("SELECT * FROM sampling_weeks WHERE season=2026 "
+                                               "ORDER BY week_number")][:2] == ["Semana 14, año 2026",
                                                                    "Semana 15, año 2026"]
     assert ph.week_title(week("2026-09-07")) == "Semana 37, año 2026"   # misma semana del año
-    assert db.count_observations(2026) == 4 and db.count_observations(2025) == 1
+    assert db.count_observations(2026) == 2 and db.count_observations(2025) == 3   # desde el 1-jun
     assert db.query_one("SELECT COUNT(*) AS n FROM observations")["n"] == 5
     assert os.path.exists(path + ".pre-temporadas.bak")
     db.close()
     sqlite3.connect(path).close()
     again = Database(path)                                      # una sola vez
-    assert again.get_week(ids["2026-09-07"])["week_number"] == 24
+    assert again.get_week(ids["2026-09-07"])["week_number"] == 24 and again.season_start(2026) == dt.date(2026, 3, 30)
     assert [s["season"] for s in again.season_list(dt.date(2026, 10, 16))] == [2026, 2025]
     again.close()
 
@@ -115,7 +117,8 @@ def test_season_migration_without_moves_keeps_numbers(tmp_path):
 
 def test_reports_skip_empty_leading_weeks(db):
     week = db.current_week(dt.date(2026, 9, 14))           # semana 25 desde el 30 de marzo
-    assert len(db.list_weeks(2026)) == week["week_number"]
+    assert week["week_number"] == 25 and db.list_weeks(2026)[0]["start_date"] == "2026-06-01"
+    assert len(db.list_weeks(2026)) == 16                  # desde el inicio de la temporada
     v = db.list_varieties()[0]
     obs = db.get_or_create_observation(v["id"], week["id"])
     db.update_observation(obs["id"], bbch_code=31, bbch_label="x")
@@ -212,6 +215,7 @@ def test_document_parsing(db, tmp_path):
 def test_reports(db, tmp_path):
     season = 2026
     db.set_season_start(season, dt.date(2026, 9, 7))
+    db.set_season_start(season, dt.date(season, 9, 7))
     db.ensure_weeks(season, 4)
     for vi, v in enumerate(db.list_varieties()[:3]):
         for w in db.list_weeks(season):
@@ -249,6 +253,7 @@ def test_suggestion_detail_is_json(db, tmp_path):
 def test_preview_mode_and_summary(db, tmp_path):
     from reporter import report_summary
     season = 2026
+    db.set_season_start(season, dt.date(season, 9, 7))
     db.ensure_weeks(season, 2)
     v = db.list_varieties()[0]
     w = db.list_weeks(season)[0]
@@ -275,11 +280,13 @@ def test_any_start_week_and_reset(db):
     w = db.current_week(dt.date(2026, 9, 25))
     assert w["label"] == "Semana del 24 de septiembre" and w["week_number"] == 6
     db.set_season_start(2026, ph.default_season_start(2026))
-    assert db.list_weeks(2026)[0]["label"] == "Semana del 30 de marzo"
+    assert db.query_one("SELECT label FROM sampling_weeks WHERE season=2026 ORDER BY week_number"
+                        )["label"] == "Semana del 30 de marzo"
 
 
 def test_multiple_photos_primary_average_and_report(db, tmp_path):
     season = 2026
+    db.set_season_start(season, dt.date(season, 9, 7))
     db.ensure_weeks(season, 1)
     v, w = db.list_varieties()[0], db.list_weeks(season)[0]
     obs = db.get_or_create_observation(v["id"], w["id"])
@@ -326,6 +333,7 @@ def test_daily_challenge_game(db, tmp_path):
     from ai_game import DailyChallenge
     clf = PhenologyClassifier(db, HandcraftedExtractor())
     season = 2026
+    db.set_season_start(season, dt.date(season, 9, 7))
     db.ensure_weeks(season, 3)
     for i, v in enumerate(db.list_varieties()[:4]):          # fotos para «¿qué estado es?»
         obs = db.get_or_create_observation(v["id"], db.list_weeks(season)[1]["id"])
@@ -469,6 +477,7 @@ def test_drive_backup_queue_with_fake_api(db, tmp_path):
 
 
 def _fill_week(db, tmp_path, season=2026, n=3):
+    db.set_season_start(season, dt.date(season, 9, 7))
     db.ensure_weeks(season, n)
     out = []
     for w in db.list_weeks(season)[:n]:
@@ -543,7 +552,7 @@ def test_import_weekly_reports_html_and_pdf(db, tmp_path):
     assert res.reports == 3 and res.bbch == 6 and res.photos == 12, res.summary()
     v, w = pairs[-1]
     fv = next(x for x in fresh.list_varieties() if x["name"] == v["name"])
-    fw = next(x for x in fresh.list_weeks(2026) if x["week_number"] == w["week_number"])
+    fw = next(x for x in fresh.list_weeks(2026) if x["start_date"] == w["start_date"])
     obs = fresh.get_observation(fv["id"], fw["id"])
     assert obs["bbch_code"] == 10 + w["week_number"] * 5 and obs["notes"].startswith("nota")
     assert set(fresh.get_photos(obs["id"])) == {"canopy", "detail"}
@@ -556,6 +565,7 @@ def test_relink_early_version_timestamp_names(db, tmp_path):
     import shutil
     import datetime as _d
     from data_transfer import relink_photos
+    db.set_season_start(2026, dt.date(2026, 9, 7))
     db.ensure_weeks(2026, 1)
     w = db.list_weeks(2026)[0]
     folder = tmp_path / "FenoRubus"
@@ -607,6 +617,7 @@ def test_photo_names_date_variety_kind(db, tmp_path):
     assert names == ["20260921-MeeD.jpg", "20260921-MeeD-2.jpg", "20260921-MeeD-3.jpg"]
 
     # Restaurar: se reconocen los nombres nuevos en la carpeta pública.
+    db.set_season_start(2026, dt.date(2026, 9, 7))
     db.ensure_weeks(2026, 3)
     w = db.list_weeks(2026)[2]
     v = next(x for x in db.list_varieties() if x["name"] == "Meeker")
@@ -759,6 +770,7 @@ def test_skipped_week_excluded_from_reports(db, tmp_path):
     from reporter import report_summary
     season = 2026
     db.set_season_start(season, dt.date(2026, 9, 7))
+    db.set_season_start(season, dt.date(season, 9, 7))
     db.ensure_weeks(season, 3)
     ws = db.list_weeks(season)
     v = db.list_varieties()[0]
@@ -1499,6 +1511,7 @@ def test_challenge_modes_keep_playing(db, tmp_path):
     jugando después de los 5 desafíos del día; sin fotos para nombrar devuelve None."""
     from ai_game import DailyChallenge
     clf = PhenologyClassifier(db, HandcraftedExtractor())
+    db.set_season_start(2026, dt.date(2026, 9, 7))
     db.ensure_weeks(2026, 3)
     for i, v in enumerate(db.list_varieties()[:5]):
         obs = db.get_or_create_observation(v["id"], db.list_weeks(2026)[1]["id"])
@@ -1737,9 +1750,9 @@ def test_weeks_browse_freely_and_first_week_setting(db):
     assert w["season"] == 2026 and w["week_number"] < 1 and w["start_date"] == "2026-06-01"
     assert db.week_for_date(dt.date(2020, 1, 1))["season"] == 2019
     assert db.week_for_date(dt.date(2050, 12, 31))["season"] == 2050
-    # Cruce de temporada: la semana del 30 de marzo de 2026 ya es de 2026; la anterior, de 2025.
-    assert db.week_for_date(dt.date(2026, 3, 30))["season"] == 2026
-    assert db.week_for_date(dt.date(2026, 3, 29))["season"] == 2025
+    # Cruce de temporada: la semana del 1 de junio de 2026 ya es de 2026; la anterior, de 2025.
+    assert db.week_for_date(dt.date(2026, 6, 1))["season"] == 2026
+    assert db.week_for_date(dt.date(2026, 5, 31))["season"] == 2025
     v = db.list_varieties()[0]
     weeks = [db.week_for_date(dt.date(2026, 9, 14) + dt.timedelta(days=7 * i)) for i in range(4)]
     for w in weeks[1:3]:
@@ -3946,6 +3959,7 @@ def test_sheet_first_column_treatment_labels_and_export(db):
     db.set_sheet_first(title="Parcela", show="both")
     assert db.sheet_label(t1r1, names, two_lines=True) == "34,5 kg/ha\nT1R1"
     assert db.sheet_label(None) == "General"
+    db.set_season_start(2026, dt.date(2026, 9, 7))
     db.ensure_weeks(2026, 1)
     w = db.list_weeks(2026)[0]
     mid = db.add_measure("Largo", "table")

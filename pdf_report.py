@@ -1178,7 +1178,7 @@ def _gdd_temp_chart(r: Report, ctx: dict, h: float = 190):
             r.rect(X(i) - bw / 2, min(top, base), bw, abs(base - top),
                    fill="#7FB3D5" if d["gdd"] > 0 else "#C9D1D3")
     r.line(x0, YT(s.tbase), x0 + w, YT(s.tbase), INK2, .6, dash=(3, 2))
-    r.text(x0 + w - 2, YT(s.tbase) - 3, f"T base {ctx['tbase_txt']} °C", 6.5, True, INK2, "right")
+    r.text(x0 + w - 2, YT(s.tbase) - 3, f"T base {ctx['tbase_txt']}", 6.5, True, INK2, "right")
     if shown:
         pts = [(X(i), YG(d["acc"])) for i, d in enumerate(shown)]
         for a, b in zip(pts[::2], pts[1::2]):       # punteada
@@ -1244,7 +1244,7 @@ def _gdd_stage_chart(r: Report, ctx: dict, h: float = 210):
 
 def degree_days(ctx: dict, names: dict, num=None) -> Report:
     d = ctx["d"]
-    r = _doc(ctx, [f"T base {ctx['tbase_txt']} °C", f"desde el {ctx['start_txt']}",
+    r = _doc(ctx, [f"T base {ctx['tbase_txt']}", f"desde el {ctx['start_txt']}",
                    ("Open-Meteo (estimación)" if ctx["res"]["ref_days"] else "datos propios") + f" · {ctx['predio']}"],
               names, num)
     if d["kpis"]:
@@ -1265,7 +1265,7 @@ def degree_days(ctx: dict, names: dict, num=None) -> Report:
                "Informes › Fenología y días grado › Temperaturas.", 9.5, BERRY, True)
     else:
         r.h2("1 · Temperatura media diaria y días grado acumulados",
-             f"Cada día suma la temperatura media menos {ctx['tbase_txt']} °C (si es menor, suma 0). "
+             f"Cada día suma la temperatura media menos {ctx['tbase_txt'].split(' (')[0]} (si es menor, suma 0). "
              f"La curva es el calor acumulado desde el {ctx['start_txt']}.")
         r.keep(lambda: _gdd_temp_chart(r, ctx))
         r.h2("2 · Avance fenológico según días grado",
