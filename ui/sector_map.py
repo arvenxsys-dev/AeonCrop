@@ -218,6 +218,7 @@ class SectorMap(StencilView):
     clean = BooleanProperty(False)      # solo el fondo (satélite): sin sectores, rótulos ni banderitas
 
     MAX_ZOOM = 14.0
+    SAT_EXTRA = 1            # niveles sobre el más fino de la imagen satelital a los que se deja acercar (se amplía)
 
     def __init__(self, plan: dict, on_select=None, **kw):
         super().__init__(**kw)
@@ -727,7 +728,7 @@ class SectorMap(StencilView):
         import geo
         lat_c = (self.plan["h"] / 2 + g["y0"]) / g["ky"]
         per_z = 156543.03 * math.cos(math.radians(lat_c)) * self._base()   # 2**z a zoom 1
-        return max(1.0, min(self.MAX_ZOOM, 2 ** (geo.SAT_MAX_ZOOM + 1) / per_z))
+        return max(1.0, min(self.MAX_ZOOM, 2 ** (geo.SAT_MAX_ZOOM + self.SAT_EXTRA) / per_z))
 
     def _zoom_at(self, factor, pos):
         old = self.zoom

@@ -86,11 +86,12 @@ def guide(me: tuple, point: tuple) -> tuple[float, float]:
     return G.distance_m(me[0], me[1], *point), G.bearing_deg(me[0], me[1], *point)
 
 
-ARROWS = "↑↗→↘↓↙←↖"
+RUMBOS = ("norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste")
 
 
-def arrow(bearing: float) -> str:
-    return ARROWS[int((bearing + 22.5) % 360 // 45)]
+def rumbo(bearing: float) -> str:
+    """Punto cardinal (Roboto no trae las flechas ↑↗→: salían cuadros; la flecha de la pantalla es un ícono)."""
+    return RUMBOS[int((bearing + 22.5) % 360 // 45)]
 
 
 # ------------------------------------------------------------------ la marca

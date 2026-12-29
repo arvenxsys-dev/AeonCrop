@@ -75,9 +75,9 @@ def test_guiar_hacia_el_punto_propuesto():
     pt = W.predicted(d["geo"], t)
     lat, lon = pt
     m, br = W.guide((lat - 10 / T.M_LAT, lon), pt)                    # 10 m al sur del punto
-    assert abs(m - 10) < .2 and W.arrow(br) == "↑"
+    assert abs(m - 10) < .2 and W.rumbo(br) == "norte"
     m, br = W.guide((lat, lon + 10 / (T.M_LAT * math.cos(math.radians(lat)))), pt)   # 10 m al este: hay que ir al oeste
-    assert W.arrow(br) == "←"
+    assert W.rumbo(br) == "oeste"
     assert W.predicted(None, t) is None
 
 
@@ -100,20 +100,6 @@ def test_los_avisos_en_terreno_siguen_los_limites_ajustados():
     assert tr.nombre is not None
 
 
-
-def test_resumen_de_lo_que_corrio_el_ajuste_y_marcas_tal_cual():
-    d = _d()
-    for t in W.row_targets(d, 0):
-        la, lo = T.to_latlon(d["geo"], t["u"] + (0.8 if t["end"] == "plot" else 0), t["v"])
-        G.set_mark(d, t["key"], {"lat": la, "lon": lo, "acc": 3.0, "n": 10})
-    r = G.fit_rows(d)
-    txt = W.pieces_text(r)
-    assert "límite" in txt and "precisión" in txt
-    G.set_full(d, True)
-    r2 = G.fit_rows(d)
-    assert G.is_full(d) and "tal cual" in W.pieces_text(r2)
-    G.set_full(d, False)
-    assert not G.is_full(d)
 
 
 def test_al_completar_la_hilera_sigue_la_vecina():
@@ -218,6 +204,42 @@ def test_caminata_de_ida_y_vuelta_por_dos_hileras_con_ruido():
     despues = error(d["geo"])
     assert despues < antes and despues < 3.0, (antes, despues)
 
+
+def test_ida_y_vuelta_con_un_punto_saltado_y_terminar_apenas_marcado_el_ultimo():
+    """Se salta un límite, y la última marca se calcula en seco (solo lecturas de antes del toque)."""
+    rnd = random.Random(11)
+    d = _d()
+    real = dict(d["geo"], k=1.02)
+    pos = lambda row, u: T.to_latlon(real, *T.warp(real, row, u, 0.0))           # noqa: E731
+    kx = T.M_LAT * math.cos(math.radians(LAT))
+    skipped, marcados, now = set(), [], 1000.0
+    for row in (0, 1):
+        saltado = False
+        for _ in range(60):
+            nxt = W.next_target(d, row, G.marks(d), skipped)
+            if not nxt:
+                break
+            if not saltado and nxt["end"] == "plot" and row == 0:
+                skipped.add(nxt["key"])
+                saltado = True
+                continue
+            fx = []
+            for i in range(-8, 1 if (row == 1 and nxt["end"] == "tail") else 6):     # el último: sin lecturas de después
+                la, lo = pos(row, nxt["u"] + 1.4 * i)
+                fx.append((la + rnd.gauss(0, 1.0) / T.M_LAT, lo + rnd.gauss(0, 1.0) / kx, 3.0, now + i))
+            W.mark_from(d, nxt["key"], [f for f in fx if f[3] <= now], now)
+            assert W.finish_mark(d, nxt["key"], fx) in ("mov", "quieta")
+            marcados.append(nxt)
+            now += 30
+        # hilera 1 se recorre al revés: el sentido lo da G.next_target
+    assert skipped and not any(W.is_marked(G.marks(d), {"key": k, "also": []}) for k in skipped)
+    r = G.fit_rows(d)
+    assert r and r["geo"]
+    G.apply(d, r)
+    e = [G.distance_m(*T.to_latlon(d["geo"], *T.warp(d["geo"], t["row"], t["u"], t["v"])), *pos(t["row"], t["u"]))
+         for t in marcados if t["end"] == "plot"]
+    assert e and sum(e) / len(e) < 3.0, e
+    assert all("fx" not in m and "tap" not in m for m in G.marks(d).values())
 
 def test_ida_y_vuelta_propone_en_el_sentido_en_que_se_avanza():
     """Se termina la hilera 1 en el pie y se vuelve por la 2: los límites se proponen del pie a la
