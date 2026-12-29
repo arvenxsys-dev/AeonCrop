@@ -255,16 +255,31 @@ def test_lado_de_las_hileras_igual_en_la_web(tmp_path):
     import subprocess
     if not shutil.which("node"):
         pytest.skip("sin Node.js")
-    # Regla de la persona: manda la componente este; de sur a norte solo con hileras casi E-O (< 5°).
-    if T.default_side({}, 60) != 1:
-        pytest.skip("falta unir la regla nueva de trial_design.default_side (Datos)")
     src = open("web/trialmap.js", encoding="utf-8").read()
-    fn = src[src.index("export function defaultSide"):src.index("export function offset")].replace("export ", "")
+    fn = src[src.index("export const EW_TOLERANCE"):src.index("export function offset")].replace("export ", "")
     rumbos = [i / 4 for i in range(360 * 4)] + [84.9, 85.1, 94.9, 95.1, 264.9, 265.1, 274.9, 275.1]
+    geos = [{"bearing": b, "side": s} for b in (0, 60, 85.5, 90, 180, 240, 270) for s in (1, -1)] + [{"side": -1}, None]
     js = tmp_path / "s.mjs"
-    js.write_text(fn + f"console.log(JSON.stringify({json.dumps(rumbos)}.map(defaultSide)));")
-    out = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
-    assert out == [T.default_side({}, b) for b in rumbos]
+    js.write_text(fn + f"console.log(JSON.stringify([{json.dumps(rumbos)}.map(defaultSide), "
+                  f"{json.dumps(geos)}.map(sideReversed), EW_TOLERANCE]));")
+    out, rev, tol = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
+    assert out == [T.default_side({}, b) for b in rumbos] and rev == [T.side_reversed(g) for g in geos]
+    assert tol == T.EW_TOLERANCE
     for b, s in zip(rumbos, out):                    # la Hilera 1 al oeste: la siguiente queda más al este
         east = math.cos(math.radians(b)) * s
-        assert east > 0 or (abs(math.cos(math.radians(b))) < math.sin(math.radians(5)) and -math.sin(math.radians(b)) * s > 0), b
+        assert east > 0 or (abs(math.cos(math.radians(b))) < math.sin(math.radians(T.EW_TOLERANCE)) and -math.sin(math.radians(b)) * s > 0), b
+
+
+def test_fit_avisa_si_la_hilera_1_queda_al_este():
+    """Las marcas mandan (son mediciones): el lado no se cambia, solo se avisa."""
+    import trial_design as T
+    d = T.new_design("Al revés", rows=4)
+    for r in d["rows"]:
+        r["items"] = [{"t": "plot", "code": "A", "rep": 0, "holes": 40, "plants": 40}]
+    d["treatments"] = [{"code": "A"}]
+    for side, aviso in ((1, False), (-1, True)):
+        geo = {"lat": -39.8, "lon": -73.2, "bearing": 10.0, "side": side}
+        ms = {t["key"]: dict(zip(("lat", "lon"), T.to_latlon(geo, t["u"], t["v"])), acc=.5)
+              for t in G.targets(d)}
+        res = G.fit(d, ms)
+        assert res["geo"]["side"] == side and res["al_reves"] is aviso

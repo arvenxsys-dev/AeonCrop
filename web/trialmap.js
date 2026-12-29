@@ -194,11 +194,19 @@ const allEntries = () => [...X.entries(), ...extra];
 
 // ------------------------------------------------------------------ geometría (= trial_design.py)
 // Hacia dónde siguen las hileras (= trial_design.default_side): con el norte arriba, la Hilera 1 es
-// la más al oeste. Manda la componente este; solo si las hileras corren casi exactamente de este a
-// oeste (menos de 5°) se numeran de sur a norte. 1 = a la derecha mirando hacia el pie.
+// la más al oeste. Solo si las hileras corren casi exactamente de este a oeste (menos de
+// EW_TOLERANCE grados), donde ninguna queda al oeste de otra, siguen de sur a norte.
+// 1 = a la derecha mirando hacia el pie.
+export const EW_TOLERANCE = 5;
 export function defaultSide(bearing) {
   const t = bearing * Math.PI / 180, east = Math.cos(t), north = -Math.sin(t);
-  return (Math.abs(east) >= Math.sin(5 * Math.PI / 180) ? east : north) >= 0 ? 1 : -1;
+  if (Math.abs(east) < Math.sin(EW_TOLERANCE * Math.PI / 180)) return north >= 0 ? 1 : -1;
+  return east > 0 ? 1 : -1;
+}
+// ¿La Hilera 1 quedó al este de las demás (o al norte, si corren de este a oeste)? (= side_reversed)
+export function sideReversed(geo) {
+  if (!geo || geo.bearing == null) return false;
+  return Number(geo.side ?? 1) !== defaultSide(Number(geo.bearing));
 }
 export function offset(geo, u, v) {
   const t = geo.bearing * Math.PI / 180, s = Math.sin(t), c = Math.cos(t), side = geo.side || 1;
@@ -820,9 +828,9 @@ function placeUi() {
 
 // Aviso si la Hilera 1 no queda al oeste (o al sur, con hileras de este a oeste).
 function sideNote(geo) {
-  if ((geo.side || 1) === defaultSide(geo.bearing)) return "";
+  if (!sideReversed(geo)) return "";
   const t = geo.bearing * Math.PI / 180;
-  return Math.abs(Math.cos(t)) >= Math.sin(5 * Math.PI / 180) ? "La Hilera 1 queda al este." : "La Hilera 1 queda al norte.";
+  return Math.abs(Math.cos(t)) >= Math.sin(EW_TOLERANCE * Math.PI / 180) ? "La Hilera 1 queda al este." : "La Hilera 1 queda al norte.";
 }
 
 // girar alrededor del centro del ensayo (no de la cabecera); el lado sigue la regla, salvo que se
