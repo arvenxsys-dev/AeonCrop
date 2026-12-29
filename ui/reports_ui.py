@@ -317,6 +317,9 @@ class ReportsTab(MDScreen):
         ws = a.workspace or {}
         p = gdu.predio_of(ws)
         ids = self.ids
+        # Base e inicio del cultivo abierto (cambian con él: no se calculan una sola vez en el .kv)
+        ids.gdd_item.desc = (f"Estados BBCH según el calor acumulado (°C·día, base {gd.tbase_txt()} desde el "
+                             f"{gd.start_txt()}) y pronóstico del próximo hito.")
         ids.gdd_predio_btn.opacity = 0 if ws.get("profile") == "predio" else 1
         ids.gdd_predio_btn.disabled = ws.get("profile") == "predio"
         if p is None:

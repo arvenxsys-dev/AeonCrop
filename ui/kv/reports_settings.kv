@@ -1,6 +1,5 @@
 # ui/kv/reports_settings.kv · Informes y Ajustes del ensayo
 # (antes en ui/layout.kv; se carga en segundo plano: ui/kvload.py)
-#:import gd degree_days
 #:import theme ui.theme
 #:import c ui.theme.c
 #:import dp kivy.metrics.dp
@@ -121,12 +120,13 @@
                 desc: "Promedio de las repeticiones por semana, ANOVA con letras (LSD), hitos y mediciones por tratamiento."
                 on_go: root.generate("treatments")
             ReportItem:
+                id: gdd_item
                 icon: "thermometer-lines"
                 art: "gdd"
                 c1: "#B8642E"
                 c2: "#7A3A12"
                 title: "Fenología y días grado"
-                desc: "Estados BBCH según el calor acumulado (°C·día, base " + gd.tbase_txt() + " desde el " + gd.start_txt() + ") y pronóstico del próximo hito."
+                desc: "Estados BBCH según el calor acumulado y pronóstico del próximo hito."
                 on_go: root.gdd_generate()
                 Muted:
                     id: gdd_info
