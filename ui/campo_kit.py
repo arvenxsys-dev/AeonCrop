@@ -330,12 +330,12 @@ class Editor(BoxLayout):
             self._fotos()
             return
         db = self.t.db
-        self.codes = [r["code"] for r in ph.bbch_sorted(db.list_bbch())]
         self.names = db.bbch_names()
         prev = self._prev()
         cur = self.t.value("feno", self.key)
+        self.codes = [r["code"] for r in ph.bbch_sorted(db.offered_bbch(cur))]
         start = cur if cur is not None else prev if prev is not None else 65
-        self.i = self.codes.index(start) if start in self.codes else len(self.codes) // 2
+        self.i = min(range(len(self.codes)), key=lambda i: abs(ph.bbch_value(self.codes[i]) - ph.bbch_value(start)))
         head = BoxLayout(size_hint_y=None, height=dp(92), spacing=dp(10))
         col = vbox(2)
         col.bind(height=lambda _w, v: setattr(head, "height", max(dp(92), v + dp(12))))

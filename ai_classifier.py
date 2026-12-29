@@ -365,8 +365,8 @@ class PhenologyClassifier:
                         for c, n, d, k in ph.BBCH_SCALE]
 
     def candidates(self) -> list[dict]:
-        """Los estados que se pueden sugerir (los de ph.NO_SUGGEST solo se eligen a mano)."""
-        return [r for r in self.catalog() if r["code"] not in ph.NO_SUGGEST]
+        """Los estados que se pueden sugerir (ni ph.NO_SUGGEST ni ph.NOT_OFFERED)."""
+        return [r for r in self.catalog() if r["code"] not in ph.NO_SUGGEST | ph.NOT_OFFERED]
 
     def label(self, code: int) -> str:
         return ph.bbch_label(code, self.db.bbch_names())

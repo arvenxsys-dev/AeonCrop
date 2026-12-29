@@ -241,12 +241,12 @@ def test_93_y_99_no_se_sugieren(cran, tmp_path):
 
 
 @pytest.mark.parametrize("crop,escala,fin", [("frambuesa", ph.BBCH_RUBUS, 97), ("arandano", ph.BBCH_BLUE, 89)])
-def test_los_otros_sugieren_toda_su_escala(tmp_path, crop, escala, fin):
+def test_los_otros_sugieren_su_escala(tmp_path, crop, escala, fin):
     from ai_classifier import PhenologyClassifier
     crops.activate(crop)
     db = Database(str(tmp_path / "x.sqlite3"))
     clf = PhenologyClassifier(db)
     foto = synthetic_photo(89, "detail", str(tmp_path / "f.jpg"), 0)
     p = clf.probabilities(foto)
-    assert set(p) == {c for c, *_ in escala} and np.isclose(sum(p.values()), 1)
+    assert set(p) == {c for c, *_ in escala} - ph.NOT_OFFERED and np.isclose(sum(p.values()), 1)
     assert not ph.NO_SUGGEST and ph.expected_bbch_for_week(53) == fin
