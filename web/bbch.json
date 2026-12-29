@@ -8,8 +8,7 @@
   9,
   1
  ],
- "tbase": 5.0,
- "tbase_provisional": false,
+ "tbase_txt": "5 °C",
  "stages": [
   {
    "code": 0,
@@ -426,8 +425,7 @@
     9,
     1
    ],
-   "tbase": 7.0,
-   "tbase_provisional": true,
+   "tbase_txt": "7 °C (provisional)",
    "stages": [
     {
      "code": 0,
@@ -622,8 +620,7 @@
     9,
     1
    ],
-   "tbase": 5.0,
-   "tbase_provisional": false,
+   "tbase_txt": "5 °C",
    "stages": [
     {
      "code": 0,
@@ -806,8 +803,7 @@
     9,
     1
    ],
-   "tbase": 5.0,
-   "tbase_provisional": false,
+   "tbase_txt": "5 °C",
    "stages": [
     {
      "code": 0,
