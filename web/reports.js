@@ -271,7 +271,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
     html += "</tbody></table></div>";
     // Hitos
     const ms = [];
-    for (const [code, name] of C.MILESTONES) {
+    for (const [code, name] of C.milestones(ctx.crop)) {
       const target = C.bbchValue(code), hit = new Map();
       for (const p of bParcels) {
         const wk = weeks.find((w) => { const v = bbchAt(p, w); return v !== null && v >= target; });
@@ -318,7 +318,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
       }
       if (block) html += `<h2>${esc(m.name)}</h2><p class="lead">Promedio ± error estándar de las repeticiones (las submuestras de una parcela se promedian primero).</p>${block}`;
     }
-    const heat = C.matrix(ctx.state, weeks).filter((r) => where.has(r.variety.uid));
+    const heat = C.matrix(ctx.state, weeks, ctx.crop).filter((r) => where.has(r.variety.uid));
     html += `<h2>Detalle por parcela</h2><p class="lead">Código BBCH registrado en cada parcela (T = tratamiento, R = repetición).</p>${heatTable(heat, weeks)}`;
     const nr = Math.max(...trts.map((t) => t.parcels.length));
     await open("Comparación de tratamientos", `${trts.length} tratamientos × ${nr} repeticiones · ${C.seasonTitle(season)} · Semanas ${wkShort(weeks[0]).slice(1)}–${wkShort(weeks[weeks.length - 1]).slice(1)}`,
@@ -328,7 +328,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
   // ------------------------------------------------------------ 2. matriz / período
   async function matrix(season, weeks, title, withStrips = false) {
     if (!weeks.length) throw new Error("No hay semanas con registros en ese rango.");
-    const all = C.matrix(ctx.state, weeks);
+    const all = C.matrix(ctx.state, weeks, ctx.crop);
     const heat = all.filter((r) => r.pts.length);
     const hidden = all.length - heat.length;
     let html = `<h2>Matriz fenológica</h2>${hidden ? `<p class="muted small">${hidden} variedad(es)/sector(es) sin registros en estas semanas no se muestran.</p>` : ""}<p class="lead">Estado BBCH por variedad (filas) y semana de muestreo (columnas).</p>${heatTable(heat, weeks)}`;
@@ -344,7 +344,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
     });
     if (!ranking.length) html += `<tr><td colspan="4" class="muted">Se necesitan al menos dos variedades registradas en una misma semana.</td></tr>`;
     html += `</tbody></table></div><h2>Hitos fenológicos</h2><p class="lead">Primera semana en que cada variedad alcanzó (o superó) el estado indicado.</p>
-      <div class="scroll-x"><table><thead><tr><th>Variedad / sector</th>${C.MILESTONES.map(([c, n]) => `<th>${esc(n)}<br><span class="mono">≥${C.codeStr(c)}</span></th>`).join("")}</tr></thead><tbody>`;
+      <div class="scroll-x"><table><thead><tr><th>Variedad / sector</th>${C.milestones(ctx.crop).map(([c, n]) => `<th>${esc(n)}<br><span class="mono">≥${C.codeStr(c)}</span></th>`).join("")}</tr></thead><tbody>`;
     for (const r of heat) html += `<tr><td><strong>${vname(r.variety)}</strong></td>${r.hits.map((h) => `<td>${h ? wkShort(h) : `<span class="muted">—</span>`}</td>`).join("")}</tr>`;
     html += "</tbody></table></div>";
     html += primoBlock(weeks);
@@ -370,7 +370,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
   // ------------------------------------------------------------ 3. ficha por variedad
   async function variety(v, season) {
     const weeks = C.seasonWeeks(ctx.state, season);
-    const heat = C.matrix(ctx.state, weeks);
+    const heat = C.matrix(ctx.state, weeks, ctx.crop);
     const row = heat.find((r) => r.variety.uid === v.uid);
     const items = weeks.map((w) => ({ w, obs: C.observationFor(ctx.state, v.uid, w) })).filter((x) => x.obs && C.hasData(ctx.state, x.obs));
     const need = items.flatMap((x) => C.photosFor(ctx.state, x.obs.uid).map((p) => p.path));
@@ -378,7 +378,7 @@ ${ctx.plain ? "" : `<footer class="doc"><span>AeonCrop — seguimiento fenológi
     let html = "";
     if (row && row.pts.length) html += `<h2>Evolución BBCH</h2>${chart(heat, weeks, v.uid)}`;
     html += primoBlock(weeks, v.uid);
-    html += `<h2>Hitos</h2><div class="stats">${C.MILESTONES.map(([c, n], i) => `<div class="card stat"><div class="v">${row && row.hits[i] ? wkShort(row.hits[i]) : "—"}</div><div class="l">${esc(n)} (≥${C.codeStr(c)})</div></div>`).join("")}</div>`;
+    html += `<h2>Hitos</h2><div class="stats">${C.milestones(ctx.crop).map(([c, n], i) => `<div class="card stat"><div class="v">${row && row.hits[i] ? wkShort(row.hits[i]) : "—"}</div><div class="l">${esc(n)} (≥${C.codeStr(c)})</div></div>`).join("")}</div>`;
     html += `<h2>Registro semana a semana</h2><div class="timeline">`;
     for (const { w, obs } of items) {
       const photos = C.photosFor(ctx.state, obs.uid);

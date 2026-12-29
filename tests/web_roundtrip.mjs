@@ -13,6 +13,11 @@ if (mode === "stats") {
     return a && { f: Number.isFinite(a.f) ? a.f : "inf", p: a.p, df: a.df, lsd: a.lsd, cv: a.cv, letters: a.letters, design: a.design };
   });
   writeFileSync(output, JSON.stringify({ res, ms: data.vals.map(ST.meanSe), tcrit: [2, 6, 20].map((d) => ST.tCrit(d)) }));
+} else if (mode === "milestones") {        // hitos por cultivo y semana en que se alcanzan
+  const st = C.emptyState();
+  C.applyBundle(st, "p.json", data.bundle);
+  writeFileSync(output, JSON.stringify(Object.fromEntries(data.crops.map((c) => [c, { marks: C.milestones(c),
+    rows: C.matrix(st, data.weeks, c).filter((r) => r.pts.length).map((r) => r.hits) }]))));
 } else if (mode === "helpers") {
   const out = data.dates.map((d) => {
     const dt = C.parseDate(d);

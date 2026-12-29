@@ -1,5 +1,5 @@
 {
- "version": 5,
+ "version": 6,
  "stages": [
   {
    "code": 0,
@@ -606,6 +606,12 @@
      "label": "V2 · Yema blanca",
      "macro": 0,
      "text": "07"
+    },
+    {
+     "code": 8,
+     "label": "Yema hinchada",
+     "macro": 0,
+     "text": "08"
     },
     {
      "code": 9,
