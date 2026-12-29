@@ -1,0 +1,64 @@
+codigo,nombre,descripcion,hito
+00,Semilla seca,Semilla sin germinar,no
+01,Inicio de imbibición,La semilla empieza a absorber agua,no
+03,Imbibición completa,La semilla está hinchada,no
+05,Sale la raíz,La primera raíz asoma de la semilla,no
+07,Sale el tallo,El tallo con sus dos primeras hojas rompe la semilla,no
+09,Emergencia,La planta rompe la superficie del suelo,si
+10,Cotiledones abiertos,Las dos primeras hojas de la semilla están abiertas,no
+11,Una hoja,Una hoja verdadera abierta en el tallo principal,no
+12,Dos hojas,Dos hojas verdaderas abiertas en el tallo principal,no
+13,Tres hojas,Tres hojas verdaderas abiertas en el tallo principal,si
+14,Cuatro hojas,Cuatro hojas verdaderas abiertas en el tallo principal,no
+15,Cinco hojas,Cinco hojas verdaderas abiertas en el tallo principal,no
+16,Seis hojas,Seis hojas verdaderas abiertas en el tallo principal,no
+17,Siete hojas,Siete hojas verdaderas abiertas en el tallo principal,no
+18,Ocho hojas,Ocho hojas verdaderas abiertas en el tallo principal,no
+19,Nueve hojas o más,Nueve o más hojas verdaderas abiertas en el tallo principal,no
+21,Primer brote lateral,Se ve el primer brote lateral. No se usa en tomate guiado a un eje,no
+22,Segundo brote lateral,Se ve el segundo brote lateral. No se usa en tomate guiado a un eje,no
+23,Tercer brote lateral,Se ve el tercer brote lateral. No se usa en tomate guiado a un eje,no
+24,Cuarto brote lateral,Se ve el cuarto brote lateral. No se usa en tomate guiado a un eje,no
+25,Quinto brote lateral,Se ve el quinto brote lateral. No se usa en tomate guiado a un eje,no
+26,Sexto brote lateral,Se ve el sexto brote lateral. No se usa en tomate guiado a un eje,no
+27,Séptimo brote lateral,Se ve el séptimo brote lateral. No se usa en tomate guiado a un eje,no
+28,Octavo brote lateral,Se ve el octavo brote lateral. No se usa en tomate guiado a un eje,no
+29,Nueve brotes o más,Se ven nueve o más brotes laterales. No se usa en tomate guiado a un eje,no
+51,Primer racimo visible,"Primer racimo visible, con su primer botón levantado",si
+52,Segundo racimo visible,"Segundo racimo visible, con su primer botón levantado",no
+53,Tercer racimo visible,"Tercer racimo visible, con su primer botón levantado",no
+54,Cuarto racimo visible,"Cuarto racimo visible, con su primer botón levantado",no
+55,Quinto racimo visible,"Quinto racimo visible, con su primer botón levantado",no
+56,Sexto racimo visible,"Sexto racimo visible, con su primer botón levantado",no
+57,Séptimo racimo visible,"Séptimo racimo visible, con su primer botón levantado",no
+58,Octavo racimo visible,"Octavo racimo visible, con su primer botón levantado",no
+59,Nueve racimos visibles o más,Nueve o más racimos visibles,no
+61,Primer racimo en flor,Primer racimo con su primera flor abierta,si
+62,Segundo racimo en flor,Segundo racimo con su primera flor abierta,no
+63,Tercer racimo en flor,Tercer racimo con su primera flor abierta,no
+64,Cuarto racimo en flor,Cuarto racimo con su primera flor abierta,no
+65,Quinto racimo en flor,Quinto racimo con su primera flor abierta,no
+66,Sexto racimo en flor,Sexto racimo con su primera flor abierta,no
+67,Séptimo racimo en flor,Séptimo racimo con su primera flor abierta,no
+68,Octavo racimo en flor,Octavo racimo con su primera flor abierta,no
+69,Nueve racimos en flor o más,Nueve o más racimos con flores abiertas,no
+71,Primer racimo con fruto formado,Primer racimo con su primer fruto en el tamaño típico,si
+72,Segundo racimo con fruto formado,Segundo racimo con su primer fruto en el tamaño típico,no
+73,Tercer racimo con fruto formado,Tercer racimo con su primer fruto en el tamaño típico,no
+74,Cuarto racimo con fruto formado,Cuarto racimo con su primer fruto en el tamaño típico,no
+75,Quinto racimo con fruto formado,Quinto racimo con su primer fruto en el tamaño típico,no
+76,Sexto racimo con fruto formado,Sexto racimo con su primer fruto en el tamaño típico,no
+77,Séptimo racimo con fruto formado,Séptimo racimo con su primer fruto en el tamaño típico,no
+78,Octavo racimo con fruto formado,Octavo racimo con su primer fruto en el tamaño típico,no
+79,Nueve racimos con fruto o más,Nueve o más racimos con frutos de tamaño típico,no
+81,10 % maduro,10 % de los frutos tiene su color maduro típico,si
+82,20 % maduro,20 % de los frutos tiene su color maduro típico,no
+83,30 % maduro,30 % de los frutos tiene su color maduro típico,no
+84,40 % maduro,40 % de los frutos tiene su color maduro típico,no
+85,50 % maduro,50 % de los frutos tiene su color maduro típico,no
+86,60 % maduro,60 % de los frutos tiene su color maduro típico,no
+87,70 % maduro,70 % de los frutos tiene su color maduro típico,no
+88,80 % maduro,80 % de los frutos tiene su color maduro típico,si
+89,Todo maduro,Los frutos tienen su color maduro típico,si
+97,Planta muerta,La planta se secó,no
+99,Cosechado,Producto cosechado,si
