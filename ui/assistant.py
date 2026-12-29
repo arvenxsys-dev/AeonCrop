@@ -54,7 +54,7 @@ OPENERS = {"feno": ("cultivo", "levanta"), "nb": ("cultivo", "tira"), "yield": (
            "iaplus": ("kairo", "apunta")}
 # Pantallas donde se trabaja con precisión: ahí no pasea (solo viene a abrir íconos).
 BUSY = {"launch", "onboarding", "measure", "observation", "rapidos_ensayo", "diseno", "mapa_ensayos",
-        "gps_ensayos", "ailab", "camera", "aeonlab"}
+        "gps_ensayos", "gps_ajuste", "ailab", "camera", "aeonlab"}
 
 def mode() -> str:
     m = global_get("personajes_modo", "nunca" if global_get("assistant_mode") == "nunca" else "siempre")

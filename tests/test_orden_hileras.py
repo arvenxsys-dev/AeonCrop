@@ -144,7 +144,7 @@ def test_el_ajuste_por_hilera_tambien_avisa_si_queda_al_reves(al_reves):
 
 
 def test_avisos_del_ajuste_por_gps():
-    from ui import gps_track_ui as G
+    from ui import gps_fit_ui as G
     assert G.fit_warnings({}) == []
     assert G.fit_warnings({"warn": "revise la hilera 3"}) == ["revise la hilera 3"]
     t = G.fit_warnings({"al_reves": True, "warn": "x"})

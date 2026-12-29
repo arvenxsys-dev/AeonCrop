@@ -957,7 +957,7 @@ class Menu(BoxLayout):
                            ("scale-balance", "Rendimiento", "Estimaciones de kilos", C_("open_yield")),
                            ("calendar-check-outline", "Calendario de cosecha", "Pasadas, días sin cosecha y kilos", C_("open_cosecha")))),
                 ("Campo", (("ruler-square", "Diseño de ensayos", "Hileras, tratamientos y planos", lambda: app().open_designs()),
-                           ("crosshairs-gps", "Seguimiento GPS", "Marcar dónde empieza cada hilera", lambda: app().open_gps_track()),
+                           ("crosshairs-gps", "Seguimiento GPS", "Dónde estás en el ensayo, con avisos", lambda: app().open_gps_track()),
                            ("sprout-outline", "Plantas", "Ficha de cada planta", C_("open_plantas")),
                            ("magnify", "AeonScout", "Plagas, malezas y enfermedades", lambda: app().open_scout()),
                            ("pencil-outline", "Cuaderno", "Notas y dibujos del día", C_("open_notebook")))),

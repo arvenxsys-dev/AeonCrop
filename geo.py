@@ -25,7 +25,22 @@ TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 # Imagen satelital (Esri World Imagery, gratuita con atribución; ojo: en su URL va y antes que x).
 SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 SAT_MAX_ZOOM = 18           # más cerca, se amplía la tesela de este nivel
-LAYERS = {"osm": (TILE_URL, "tiles", "png"), "sat": (SAT_URL, "tiles_sat", "jpg")}
+# Segunda imagen satelital, para acercar más (Mapbox, con la clave propia de la persona: no va en el código).
+MBX_URL = "https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token={key}"
+MBX_MAX_ZOOM = 20
+MBX_CREDIT = "© Mapbox © OpenStreetMap © Maxar"
+LAYERS = {"osm": (TILE_URL, "tiles", "png"), "sat": (SAT_URL, "tiles_sat", "jpg"),
+          "mbx": (MBX_URL, "tiles_mbx", "jpg")}
+
+
+def sat_max_zoom(layer: str = "sat") -> int:
+    """Nivel más fino de verdad de una imagen satelital (más cerca se amplía la tesela de este nivel)."""
+    return MBX_MAX_ZOOM if layer == "mbx" else SAT_MAX_ZOOM
+
+
+def mapbox_key() -> str:
+    from platform_utils import global_get
+    return str(global_get("mapbox_key") or "").strip()
 SAT_CREDIT = "Imágenes © Esri, Maxar, Earthstar Geographics"
 OSM_CREDIT = "© OpenStreetMap"
 USER_AGENT = "AeonCrop/1.2 (cuaderno fenologico; Android)"
@@ -110,7 +125,7 @@ def fetch_tile(z: int, x: int, y: int, layer: str = "osm") -> str | None:
         _fetching.add(key)
     try:
         from drive_backup import _ssl_context
-        req = urllib.request.Request(LAYERS[layer][0].format(z=z, x=x, y=y),
+        req = urllib.request.Request(LAYERS[layer][0].format(z=z, x=x, y=y, key=mapbox_key() if layer == "mbx" else ""),
                                      headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=15, context=_ssl_context()) as r:
             data = r.read()
