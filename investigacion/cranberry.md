@@ -99,6 +99,19 @@ desde el 1 de marzo, que en el sur equivale al **1 de septiembre** (F10, F11). S
 
 - **Agregar el tope de 29,4 °C:** el calor sobre ese valor no suma. Confianza media: el tope y la fecha de partida se
   leyeron en un resumen de F11; la base, en la fuente abierta F10.
+- **Cómo se aplica el tope (F19):** a la máxima del día, no a la media. Si la máxima pasa de 29,4 °C, se usa 29,4; si la
+  mínima baja de 5 °C, se usa 5. Después: (máxima + mínima) ÷ 2 − 5. La app calcula media − 5, así que en los días
+  con mínima bajo 5 °C suma menos que este método.
+- **No pronosticar el color ni la cosecha con días grado.** Massachusetts encontró que el color no se relaciona bien con
+  ellos (F20). Con otra base (4,4 °C) anota cerca de 278 °C·día al crecer las hojas y 833 °C·día al empezar el fruto,
+  sin decir desde qué fecha cuenta: no mezclarlos con la base de 5 °C.
+
+**Inicio de color.** No se encontró una fecha para Chile. En Massachusetts el rojo se forma en septiembre y la fruta
+madura unos 80 días después de plena flor; Ben Lear va antes y Stevens completa el color a principios o mediados de
+octubre (F20). Corrido seis meses: **color desde marzo**, y Stevens completo en la primera mitad de abril. La app usa el
+22 de marzo. Confianza baja. **Cosecha:** desde marzo hasta los últimos días de junio, según dato de terreno de la
+persona usuaria; la app hoy solo marca el 12 de abril.
+
 - **Faltan los días grado de cada estado.** En 2016 Wisconsin todavía los estaba juntando (F10). No mostrar pronósticos.
 - Un resumen dice que con el modelo de Massachusetts la yema blanca aparece cerca de los 56 días grado. No se abrió esa
   fuente: solo para orientar.
@@ -308,3 +321,5 @@ Consultadas el 2026-12-29.
 | F16 | Roper, 1991. Leaf area and fruiting efficiency of cranberry cultivars | [PDF](https://journal.americanpomological.org/index.php/jofaps/article/download/1883/1887/4125) | En parte | Wisconsin |
 | F17 | Ben-Zvi y Rodriguez-Saona, 2023. Advances in cranberry insect pest management | [Artículo](https://www.frontiersin.org/articles/10.3389/fagro.2023.1006106) | Solo resumen | General |
 | F18 | Silva, 2006. Polinización de cranberry Pilgrim con abejas. Tesis, Universidad Austral de Chile | [PDF](http://cybertesis.uach.cl/tesis/uach/2006/fas586d/doc/fas586d.pdf) | No: el sitio no respondió | Sur de Chile |
+| F19 | Universidad de Wisconsin. Cómo se calculan los días grado en cranberry | [Página](https://fruit.wisc.edu/?p=11280) | Sí | Wisconsin |
+| F20 | Sandler y DeMoranville (eds.), 2008. Cranberry production guide. Universidad de Massachusetts | [PDF](https://www.umass.edu/agriculture-food-environment/sites/ag.umass.edu/files/pdf-doc-ppt/cranberry_production_guide.pdf) · [Ciclo de la planta](https://www.umass.edu/agriculture-food-environment/sites/ag.umass.edu/files/pdf-doc-ppt/nathist.pdf) | Sí | Massachusetts |
