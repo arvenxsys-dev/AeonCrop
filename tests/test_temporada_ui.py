@@ -94,6 +94,26 @@ def test_datos_por_anio_solo_con_confirmacion(cran, monkeypatch):
     assert len(asked) == 1                               # sin pendientes no pregunta
 
 
+def test_el_texto_de_dias_grado_sigue_al_cultivo(monkeypatch):
+    _screen_or_skip()
+    from ui import reports_ui
+    import degree_days as gd
+    ids = SimpleNamespace(gdd_item=SimpleNamespace(desc=""), gdd_predio_btn=SimpleNamespace(opacity=1, disabled=False, text=""),
+                          gdd_info=SimpleNamespace(text=""))
+    tab = SimpleNamespace(ids=ids)
+    monkeypatch.setattr(reports_ui, "app", lambda: SimpleNamespace(workspace={}))
+    from ui import degree_days_ui
+    monkeypatch.setattr(degree_days_ui, "predio_of", lambda ws: None)
+    out = {}
+    for crop in ("frambuesa", "cranberry"):
+        crops.activate(crop)
+        reports_ui.ReportsTab._gdd_label(tab)
+        out[crop] = ids.gdd_item.desc
+        assert gd.tbase_txt() in out[crop] and gd.start_txt() in out[crop]
+    crops.activate("frambuesa")
+    assert "provisional" in out["cranberry"] and "provisional" not in out["frambuesa"]
+
+
 def test_descartar_el_aviso_no_mueve_nada_y_no_vuelve(cran, monkeypatch):
     U = _screen_or_skip()
     import platform_utils
