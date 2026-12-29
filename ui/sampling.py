@@ -92,7 +92,7 @@ class VarietyRow(LongPress, GlassButton):
 
 
 def season_dialog(on_done=None):
-    """Elegir temporada (abril-marzo): cambia la temporada de toda la app."""
+    """Elegir temporada (va de un inicio al siguiente, ver temporada.py): cambia la temporada de toda la app."""
     a = app()
     items = []
     for s in a.db.season_list():
@@ -505,7 +505,7 @@ class SamplingTab(MDBoxLayout):
 
     def shift_week(self, delta: int):
         """Semana anterior / siguiente sin tope (2020-2050), pasando por el muestreo extra
-        si lo hay (44 → 44.5 → 45): al cruzar el 1 de abril pasa sola a la temporada que
+        si lo hay (44 → 44.5 → 45): al cruzar el inicio de la siguiente pasa sola a la temporada que
         corresponde."""
         a = app()
         nxt = a.db.next_week(a.week, delta)

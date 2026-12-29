@@ -1,5 +1,6 @@
 # ui/kv/reports_settings.kv · Informes y Ajustes del ensayo
 # (antes en ui/layout.kv; se carga en segundo plano: ui/kvload.py)
+#:import gd degree_days
 #:import theme ui.theme
 #:import c ui.theme.c
 #:import dp kivy.metrics.dp
@@ -66,7 +67,7 @@
                 c1: "#C2365F"
                 c2: "#7E1238"
                 title: "Evolución mensual / rango"
-                desc: "Avance de todas las variedades en un mes o en un rango de semanas."
+                desc: "Avance de todas las variedades en un mes, en un rango de semanas o entre dos fechas."
                 on_go: root.generate("period")
                 ChipButton:
                     id: month_btn
@@ -83,6 +84,11 @@
                     icon: "ray-end"
                     text: "Hasta"
                     on_release: root.pick_week(self, "to")
+                ChipButton:
+                    id: dates_btn
+                    icon: "calendar-range"
+                    text: "Desde / hasta (fechas)"
+                    on_release: root.pick_dates()
             ReportItem:
                 id: variety_title
                 icon: "sprout-outline"
@@ -120,7 +126,7 @@
                 c1: "#B8642E"
                 c2: "#7A3A12"
                 title: "Fenología y días grado"
-                desc: "Estados BBCH según el calor acumulado (°C·día, base 5 °C desde el 1 de septiembre) y pronóstico del próximo hito."
+                desc: "Estados BBCH según el calor acumulado (°C·día, base 5 °C desde el " + gd.start_txt() + ") y pronóstico del próximo hito."
                 on_go: root.gdd_generate()
                 Muted:
                     id: gdd_info
@@ -330,6 +336,24 @@
                     adaptive_height: True
                     spacing: dp(8)
             PaperCard:
+                id: card_mark
+                SectionLabel:
+                    text: "INICIO DE LA TEMPORADA"
+                Body:
+                    id: mark_text
+                GhostButton:
+                    icon: "calendar-edit"
+                    text: "Mover el inicio"
+                    on_release: root.pick_mark()
+                MDBoxLayout:
+                    id: mark_reset
+                    adaptive_height: True
+                Muted:
+                    text: "El inicio es solo una guía para agrupar por fecha: moverlo no borra ni mueve ningún registro, y se puede volver atrás. La temporada anterior termina el día antes. Vale para este ensayo o predio y se sincroniza con los otros equipos."
+                MDBoxLayout:
+                    id: annual_box
+                    adaptive_height: True
+            PaperCard:
                 id: card_season
                 SectionLabel:
                     text: "SEMANA DE INICIO DEL MUESTREO"
@@ -347,7 +371,10 @@
                     text: "Automática: la primera semana con datos"
                     on_release: root.reset_start()
                 Muted:
-                    text: "La temporada va del 1 de abril al 31 de marzo (p. ej. «Temporada 2026-2027»); para ver otra, toque la semana en Muestreo. Las flechas recorren todas las semanas de 2020 a 2050. La matriz y los informes parten en la primera semana con datos, o en la que fije aquí; fijarla no cambia ningún registro ni fecha."
+                    id: season_note
+                    text: ""
+                Muted:
+                    text: "Las flechas recorren todas las semanas de 2020 a 2050. La matriz y los informes parten en la primera semana con datos, o en la que fije aquí; fijarla no cambia ningún registro ni fecha."
             PaperCard:
                 SectionLabel:
                     text: "FOTOS EN EL TELÉFONO"

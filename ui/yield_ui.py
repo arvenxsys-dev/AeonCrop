@@ -842,14 +842,14 @@ class YieldMap(YieldScreenBase):
         return out
 
     def _sets(self, code):
-        import phenology as ph
         import datetime as dt
-        season = ph.season_of(dt.date.today())
+        season_for = app().db.season_for          # con el inicio de temporada del ensayo abierto
+        season = season_for(dt.date.today())
         out = []
         for s in db().sets():
             if s["place_code"] != code:
                 continue
-            if not self.whole and ph.season_of(dt.date.fromisoformat(s["taken_on"])) != season:
+            if not self.whole and season_for(dt.date.fromisoformat(s["taken_on"])) != season:
                 continue
             out.append(s)
         return out
