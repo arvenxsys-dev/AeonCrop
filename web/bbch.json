@@ -1,7 +1,7 @@
 {
  "version": 6,
  "season_start": [
-  4,
+  6,
   1
  ],
  "gdd_start": [
@@ -9,6 +9,7 @@
   1
  ],
  "tbase": 5.0,
+ "tbase_provisional": false,
  "stages": [
   {
    "code": 0,
@@ -418,14 +419,15 @@
  "crops": {
   "Arándano": {
    "season_start": [
-    4,
+    6,
     1
    ],
    "gdd_start": [
     9,
     1
    ],
-   "tbase": 5.0,
+   "tbase": 7.0,
+   "tbase_provisional": true,
    "stages": [
     {
      "code": 0,
@@ -621,6 +623,7 @@
     1
    ],
    "tbase": 5.0,
+   "tbase_provisional": false,
    "stages": [
     {
      "code": 0,
@@ -796,7 +799,7 @@
   },
   "Frambuesa": {
    "season_start": [
-    4,
+    6,
     1
    ],
    "gdd_start": [
@@ -804,6 +807,7 @@
     1
    ],
    "tbase": 5.0,
+   "tbase_provisional": false,
    "stages": [
     {
      "code": 0,

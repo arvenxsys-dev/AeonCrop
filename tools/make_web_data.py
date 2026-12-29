@@ -30,6 +30,7 @@ def scale(crop_id: str) -> dict:
     try:
         return {
             "season_start": growth.season_start, "gdd_start": growth.gdd_start, "tbase": growth.tbase,
+            "tbase_provisional": growth.tbase_provisional,
             "stages": [{"code": c, "label": label, "macro": ph.macro_of(c), "text": ph.code_str(c)}
                        for c, label, _desc, _kw in ph.BBCH_SCALE],
             "macros": {str(k): v for k, v in ph.MACRO_STAGES.items()},

@@ -3506,7 +3506,7 @@ let BBCH = null;            // escalas de los tres cultivos (bbch.json, generado
 function useSeason() {        // inicio sugerido de la temporada y de los días grado del cultivo (crops.Growth)
   C.setSeasonStart(S.bbch.season_start);
   const [m, d] = S.bbch.gdd_start;
-  $("gddtxt").textContent = `°C·día desde el ${d} de ${C.MESES[m - 1]} (T base ${String(S.bbch.tbase).replace(".", ",")} °C)`;
+  $("gddtxt").textContent = `°C·día desde el ${d} de ${C.MESES[m - 1]} (T base ${String(S.bbch.tbase).replace(".", ",")} °C${S.bbch.tbase_provisional ? ", provisional" : ""})`;
 }
 async function boot() {
   S.device = device();
