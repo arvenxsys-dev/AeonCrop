@@ -93,12 +93,8 @@ def side_for(d: dict, bearing: float, flip: bool = False) -> int:
 
 
 def row1_east(d: dict, geo: dict) -> bool:
-    """¿La Hilera 1 queda más al este que la última? (contra la regla de numeración)."""
-    n = len(d.get("rows") or [])
-    if n < 2:
-        return False
-    gap = float(d.get("row_gap") or T.ROW_GAP)
-    return T.offset(geo, 0, 0)[0] - T.offset(geo, 0, (n - 1) * gap)[0] > gap / 2
+    """¿La Hilera 1 quedó al este de las demás? (contra la regla de numeración; ver T.side_reversed)."""
+    return len(d.get("rows") or []) > 1 and T.side_reversed(geo)
 
 
 # ============================================================================ el mapa
@@ -894,8 +890,9 @@ class TrialMapScreen(PlScreen):
             x, y = self.map._labels.get(sid) or self.map.to_map(self.map.center_x, self.map.center_y)
             lat, lon = to_latlon(self.p["plan"], x, y)
             geo = T.default_geo(d, lat, lon)
-        # «flip»: el lado quedó contrario a la regla (a mano, o en una ubicación guardada antes): se conserva
-        flip = int(geo.get("side", 1)) != T.default_side(d, geo["bearing"])
+        # «flip»: el lado quedó contrario a la regla (a mano, medido con GPS o guardado antes): es una excepción
+        # que se conserva al girar, para que un giro de 1° no lo dé vuelta entero. Se deduce del lado y el rumbo.
+        flip = T.side_reversed(geo)
         self.placing = {"d": d, "geo": dict(geo), "flip": flip}
         self.map.chosen = d["uid"]
         self.map.picked = []
