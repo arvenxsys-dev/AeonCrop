@@ -12,7 +12,7 @@ limita nada ni se guarda en los registros.
   número. Al leer (`rows`), «season» pasa a ser la temporada visible y «week_number» sigue
   corrido desde la misma referencia (la semana del 12 de abril es la 55, no la 3): así los
   informes que cruzan abril quedan en orden. Al guardar se usa siempre la interna.
-* Con inicio en abril y sin marcadores movidos (`free` False) las dos son la misma y las
+* Con inicio en abril y sin marcadores movidos (hoy, ningún cultivo) (`free` False) las dos son la misma y las
   consultas son las de siempre.
 
 Las usa database.Database; `db` es la base del ensayo o predio. Puro Python (sin Kivy).

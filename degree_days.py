@@ -50,6 +50,13 @@ def season_end(season: int, db=None) -> _dt.date:
     return _dt.date(season + 1, *crops.current().growth.season_start) - _dt.timedelta(days=1)
 
 
+def tbase_txt(value: float | None = None) -> str:
+    """«5 °C»; «7 °C (provisional)» si la base del cultivo activo no tiene respaldo firme."""
+    g = crops.current().growth
+    value = g.tbase if value is None else value
+    return f"{fmt(value)} °C" + (" (provisional)" if g.tbase_provisional and value == g.tbase else "")
+
+
 def start_txt() -> str:
     """«1 de septiembre»."""
     month, day = crops.current().growth.gdd_start
@@ -796,7 +803,7 @@ def svg_temperature(series: Series, prev: Series | None = None, w: int = 860, h:
                    f'height="{abs(base - top):.1f}" class="{cls}"/>')
     out.append(f'<line x1="{P}" x2="{w - PR}" y1="{yt(series.tbase):.1f}" y2="{yt(series.tbase):.1f}" class="tbase"/>'
                f'<text x="{w - PR - 4}" y="{yt(series.tbase) - 5:.1f}" class="lbl" text-anchor="end">'
-               f'T base {fmt(series.tbase)} °C</text>')
+               f'T base {tbase_txt(series.tbase)}</text>')
     if prev and prev.days:
         pp = " ".join(f"{x(i):.1f},{yg(r['acc']):.1f}" for i, r in enumerate(shown))
         out.append(f'<polyline points="{pp}" class="prev"/>')
