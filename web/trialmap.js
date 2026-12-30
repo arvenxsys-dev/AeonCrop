@@ -559,6 +559,8 @@ async function fitUi(e) {
     $("dsfitok").onclick = async () => {
       if (f.al_reves && !confirm(`${res.warnings.find((w) => /al revés/.test(w)) || "La Hilera 1 queda al este."}\n\n¿Guardar igual?`)) return;
       $("dsfitok").disabled = true;
+      const snap = JSON.stringify(d);
+      let msg = "";
       try {
         const a = await gpsFit(work, "ajustar", opts());
         if (!a.ok) throw new Error(a.error || "No se pudo ajustar.");
@@ -567,18 +569,27 @@ async function fitUi(e) {
         againUids.add(uid);
         fps.set(uid, await footprint(d));
         const r = await X.save(e);
-        $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : `Ajustado a sus marcas ✓ (±${mtxt(f.rms)} m)`;
-      } catch (er) { $("dsmapmsg").textContent = er.message; fps.set(uid, fp0); }
+        msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : `Ajustado a sus marcas ✓ (±${mtxt(f.rms)} m)`;
+        if (r === "adopted") fps.set(uid, await footprint(d));
+      } catch (er) { msg = er.message; putBack(d, snap); fps.set(uid, fp0); }
       const l2 = layers.get(uid);
       if (l2) { l2.group.remove(); layers.delete(uid); }
       draw(e); paintAll(); select(e);
+      if ($("dsmapmsg")) $("dsmapmsg").textContent = msg;
     };
   };
   show();
 }
+// Si no se pudo guardar (o la persona canceló), la pestaña no queda mostrando un cambio que no existe.
+function putBack(d, snap) {
+  const old = JSON.parse(snap);
+  for (const k of Object.keys(d)) if (!(k in old)) delete d[k];
+  Object.assign(d, old);
+}
 async function restoreFit(e) {
-  const d = e.d;
+  const d = e.d, snap = JSON.stringify(d);
   if (!confirm(`¿Volver «${d.name}» a como estaba antes de ajustarlo a sus marcas? Las marcas no se borran.`)) return;
+  let msg = "";
   try {
     const got = await gpsFit(d, "volver", { again: againUids.has(d.uid) });
     if (!got.ok) throw new Error(got.error || "No se pudo volver.");
@@ -587,11 +598,12 @@ async function restoreFit(e) {
     Object.assign(d, back);
     fps.delete(d.uid); fps.set(d.uid, await footprint(d));
     const r = await X.save(e);
-    $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Volvió a como estaba ✓";
-  } catch (er) { $("dsmapmsg").textContent = er.message; }
+    msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Volvió a como estaba ✓";
+  } catch (er) { msg = er.message; putBack(d, snap); fps.delete(d.uid); try { fps.set(d.uid, await footprint(d)); } catch { /* se dibuja al recargar */ } }
   const l = layers.get(d.uid);
   if (l) { l.group.remove(); layers.delete(d.uid); }
   draw(e); paintAll(); select(e);
+  if ($("dsmapmsg")) $("dsmapmsg").textContent = msg;
 }
 
 function select(e) {
