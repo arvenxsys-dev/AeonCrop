@@ -587,14 +587,25 @@ class DesignEditor(PlScreen):
         self.d["head"] = "" if self.d["head"] == h else h
         self.save()
 
-    def _locked(self, what: str) -> bool:
-        """Con marcas GPS, cambiar el orden o la cantidad de hileras (salvo agregar al final) las dejaría en la
-        hilera equivocada: avisa y no sigue."""
-        from ui import gps_walk as W
-        if not W.rows_locked(self.d):
-            return False
-        confirm("Marcas GPS en las hileras", W.rows_locked_text(self.d, what), [])
-        return True
+    def _rows_changed(self, order, old):
+        """Las hileras cambiaron de lugar, se agregaron o se quitaron: lo indexado por hilera las sigue (marcas GPS,
+        ajuste por tramos, hileras reales del plano). order: por cada hilera nueva, su índice de antes o None si es
+        nueva; old: las hileras de antes (remap_rows valida los índices contra ellas). Guarda y muestra lo que haya
+        que revisar."""
+        import gps_fit as G
+        d = self.d
+        nuevas = d["rows"]
+        d["rows"] = list(old)
+        res = G.remap_rows(d, order, rows=nuevas)
+        avisos = list(res["warnings"])
+        if d.get("field") and None in order:
+            avisos.append("El ensayo está ubicado sobre las hileras reales del plano y la hilera nueva no tiene una: "
+                          "elíjala en Mapa de ensayos («Elegir sus hileras reales…») o el ensayo podría dejar de dibujarse.")
+        self.save()
+        if res["refit"]:
+            app().toast("Ensayo ajustado de nuevo con sus marcas")
+        if avisos:
+            confirm("Revise las hileras", "\n\n".join(avisos), [])
 
     def move_row(self, step):
         """La hilera elegida cambia de lugar (izquierda / derecha en el plano)."""
@@ -602,23 +613,27 @@ class DesignEditor(PlScreen):
         j = i + step
         if not rows or not 0 <= j < len(rows):
             return
-        if self._locked("Mover la hilera"):
-            return
+        old = list(rows)
+        order = list(range(len(rows)))
+        order[i], order[j] = order[j], order[i]
         rows[i], rows[j] = rows[j], rows[i]
         self.row_i = j
-        self.save()
+        self._rows_changed(order, old)
 
     def move_row_to(self):
         from ui.common import pick_dialog
         rows, i = self.d["rows"], self.row_i
-        if len(rows) < 2 or self._locked("Mover la hilera"):
+        if len(rows) < 2:
             return
 
         def go(j):
+            old = list(rows)
+            order = list(range(len(rows)))
+            order.insert(j, order.pop(i))
             r = rows.pop(i)
             rows.insert(j, r)
             self.row_i = j
-            self.save()
+            self._rows_changed(order, old)
         opts = [(f"{n + 1}.º lugar" + (" (primera)" if n == 0 else " (última)" if n == len(rows) - 1 else ""),
                  f"Donde está «{rows[n]['name']}»" if n != i else "Donde está ahora", lambda n=n: go(n))
                 for n in range(len(rows)) if n != i]
@@ -626,9 +641,10 @@ class DesignEditor(PlScreen):
 
     def add_row(self):
         n = len(self.d["rows"]) + 1
+        old = list(self.d["rows"])
         self.d["rows"].append({"name": f"Hilera {n}", "items": []})
         self.row_i, self.sel = n - 1, -1
-        self.save()
+        self._rows_changed(list(range(n - 1)) + [None], old)
 
     def add_border(self):
         """Hilera borde (fuera del estudio) a la izquierda o derecha de la elegida, con su largo."""
@@ -664,14 +680,11 @@ class DesignEditor(PlScreen):
             meters = (v * sp * d["per_polin"] if unit_pol else v) if v else None
             row = T.border_row(d, f_name.text.strip() or "Borde", meters)
             i = self.row_i + (1 if side["v"] == "der" else 0) if d["rows"] else 0
-            if i < len(d["rows"]):                # al final se puede; en medio corre las demás hileras
-                from ui import gps_walk as W
-                if W.rows_locked(d):
-                    app().toast("Con marcas GPS el borde solo se puede agregar después de la última hilera")
-                    return False
+            old = list(d["rows"])
+            n_old = len(old)
             d["rows"].insert(i, row)
             self.row_i, self.sel = i, -1
-            self.save()
+            self._rows_changed(list(range(i)) + [None] + list(range(i, n_old)), old)
             app().toast(f"{row['name']}: borde de {T.fmt_m(T.row_length(row, sp))} m")
         form_dialog("Hilera borde", box, ok, ok_text="AGREGAR")
 
@@ -707,25 +720,29 @@ class DesignEditor(PlScreen):
 
     def dup_row(self):
         import copy
-        if self.row_i < len(self.d["rows"]) - 1 and self._locked("Duplicar una hilera que no es la última"):
-            return
         row = copy.deepcopy(self.d["rows"][self.row_i])
         row["name"] = f"Hilera {len(self.d['rows']) + 1}"
-        self.d["rows"].insert(self.row_i + 1, row)
+        old = list(self.d["rows"])
+        n_old, i = len(old), self.row_i
+        self.d["rows"].insert(i + 1, row)
         self.row_i += 1
-        self.save()
+        self._rows_changed(list(range(i + 1)) + [None] + list(range(i + 1, n_old)), old)      # la copia no trae marcas
         app().toast("Hilera duplicada: cambie lo que sea distinto")
 
     def del_row(self):
-        if self._locked("Eliminar la hilera"):
-            return
+        import gps_fit as G
         row = self.d["rows"][self.row_i]
+        i = self.row_i
+        n_marks = sum(1 for k in G.marks(self.d) if k.split(":")[0] == str(i))
+        extra = (f"\n\nSe borran también sus {n_marks} marca{'s' if n_marks != 1 else ''} GPS." if n_marks else "")
 
         def go():
-            self.d["rows"].pop(self.row_i)
-            self.row_i = max(0, self.row_i - 1)
-            self.save()
-        confirm("Eliminar hilera", f"¿Eliminar «{row['name']}» con sus {len(row['items'])} tramos?", [("Eliminar", go)])
+            old = list(self.d["rows"])
+            self.d["rows"].pop(i)
+            self.row_i = max(0, i - 1)
+            self._rows_changed([k for k in range(len(old)) if k != i], old)
+        confirm("Eliminar hilera", f"¿Eliminar «{row['name']}» con sus {len(row['items'])} tramos?" + extra,
+                [("Eliminar", go)])
 
     # ---------------------------------------------------------------- un tramo
     def edit_item(self, idx, kind=None):
