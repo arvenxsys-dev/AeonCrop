@@ -85,3 +85,43 @@ def test_hilera_1_al_este_no_se_guarda_sola(tmp_path, monkeypatch):
     r = F.compute_fit(d, G.current_ends(d), "rows")
     assert r and r.get("al_reves") is True
     assert F.autofit_all() == 0 and "fit" not in (st.get(d["uid"]).get("gps") or {})
+
+
+def test_se_puede_volver_a_como_estaba_aunque_se_cierre_la_app(tmp_path, monkeypatch):
+    st = T.DesignStore(str(tmp_path))
+    monkeypatch.setattr(F, "_store", lambda: st)
+    monkeypatch.setattr(F, "predios", lambda: [])
+    d = _d()
+    _marcar(d)
+    st.save(d)
+    antes = T.normalize(st.get(d["uid"]))["geo"]
+    F.autofit_all()
+    d = T.normalize(st.get(d["uid"]))                 # como al volver a abrir la app
+    assert d["geo"] != antes and F.can_restore(d)
+    n = len(G.marks(d))
+    assert F.restore(d)
+    st.save(d)
+    d = T.normalize(st.get(d["uid"]))
+    assert d["geo"] == antes and len(G.marks(d)) == n
+    assert F.autofit_all() == 0 and not F.can_restore(d)
+
+
+def test_una_sola_marca_no_mueve_el_ensayo_sola(tmp_path, monkeypatch):
+    st = T.DesignStore(str(tmp_path))
+    monkeypatch.setattr(F, "_store", lambda: st)
+    monkeypatch.setattr(F, "predios", lambda: [])
+    d = _d()
+    G.set_mark(d, "0:head", {"lat": LAT + .001, "lon": LON, "acc": 4.0, "n": 5})
+    st.save(d)
+    assert F.autofit_all() == 0 and "fit" not in st.get(d["uid"])["gps"]
+
+
+def test_ajustar_dos_veces_con_las_mismas_marcas_no_corre_el_ensayo():
+    d = _d()
+    _marcar(d)
+    donde = []
+    for _ in range(4):
+        G.apply(d, F.compute_fit(d, G.current_ends(d), "rows"))
+        donde.append(G.current_ends(d, plots=True))
+    for k, p in donde[0].items():
+        assert G.distance_m(*p, *donde[-1][k]) < .05, k

@@ -62,13 +62,38 @@ def pending_fit(d: dict) -> bool:
     return bool(d.get("rows") and G.marks(d) and not g.get("fit") and not g.get("fit_off"))
 
 
+def remember(d: dict) -> None:
+    """Guarda en el propio diseño cómo estaba ubicado antes de ajustarlo (gps["before"]), para poder volver
+    aunque se cierre la app."""
+    d.setdefault("gps", {})["before"] = {k: copy.deepcopy(d[k]) for k in PLACEMENT if d.get(k) is not None}
+
+
+def can_restore(d: dict) -> bool:
+    g = d.get("gps") or {}
+    return bool(g.get("fit") and isinstance(g.get("before"), dict))
+
+
+def restore(d: dict) -> bool:
+    """Vuelve a la ubicación de antes del ajuste; las marcas quedan y no se reajusta solo."""
+    if not can_restore(d):
+        return False
+    g = d["gps"]
+    for k in PLACEMENT:
+        d.pop(k, None)
+    d.update(copy.deepcopy(g.pop("before")))
+    g.pop("fit", None)
+    g["fit_off"] = True
+    return True
+
+
 def autofit_all() -> int:
     """Ajusta, una vez, los ensayos con marcas GPS que quedaron sin ajustar (el ajuste se había visto pero no
-    guardado). Devuelve cuántos. Nunca toca los que la persona dejó «como estaban» a propósito."""
+    guardado). Devuelve cuántos. Nunca toca los que la persona dejó «como estaban» a propósito ni los que
+    tienen una sola marca (muy poco para mover un ensayo sin preguntar). Se puede volver (remember)."""
     import field_link as F
     st, n, prs = _store(), 0, predios()
     for d in st.all():
-        if not pending_fit(d):
+        if not pending_fit(d) or len(G.marks(d)) < 2:
             continue
         pred = next((p for p in prs if in_predio(d, p)), None)
         ends = {}
@@ -80,6 +105,7 @@ def autofit_all() -> int:
         r = compute_fit(d, ends)
         if not r or r.get("al_reves"):
             continue
+        remember(d)
         G.apply(d, r)
         st.save(T.normalize(d))
         n += 1
@@ -221,7 +247,7 @@ class GpsFitScreen(PlScreen):
         self.marking = None      # clave de la marca en curso
         self.preview = None      # resultado del último ajuste
         self.saved = False       # ese ajuste ya quedó guardado en el ensayo
-        self._undo = None        # cómo estaba el ensayo antes de ajustarlo (para «Volver a como estaba»)
+        self._remembered = ""    # ensayo del que ya se guardó, en esta visita, cómo estaba antes de ajustarlo
         self.walk_lbl = None
         self._walk_msg = ""
         self._pending = {}       # marcas del recorrido a las que aún faltan lecturas de después
@@ -518,7 +544,7 @@ class GpsFitScreen(PlScreen):
                 k.add_widget(pills_row([("Cada hilera a sus marcas", lambda: self.set_mode("rows"), per_row, None, GREEN),
                                         ("Todo parejo", lambda: self.set_mode("whole"), not per_row, None, GREEN)], 34))
             if self.saved:
-                k.add_widget(buttons([("Volver a como estaba", self.undo_fit, "g")], 44) if self._undo is not None
+                k.add_widget(buttons([("Volver a como estaba", self.undo_fit, "g")], 44) if can_restore(self.d)
                              else lbl("Queda guardado: al abrir la app el ensayo sigue así.", 12.5, False, theme.MUTED))
             else:
                 k.add_widget(buttons([("Guardar ubicación", self.save_fit, "d"), ("Cancelar", self.cancel_fit, "g")], 44))
@@ -539,6 +565,8 @@ class GpsFitScreen(PlScreen):
                          12.5, False, theme.MUTED))
         if ms:
             k.add_widget(buttons([("Ajustar el ensayo a las marcas", self.do_fit, "p")], 46))
+            if can_restore(self.d) and not self.preview:
+                k.add_widget(buttons([("Volver a como estaba antes del ajuste", self.undo_fit, "g")], 42))
         P.add_widget(k)
         for t in G.targets(self.d):
             P.add_widget(self.mark_row(t, ms.get(t["key"]), res.get(t["key"])))
@@ -975,24 +1003,23 @@ class GpsFitScreen(PlScreen):
     def _auto_save(self, r):
         """El ajuste con las marcas se guarda solo: si no, al volver a abrir la app el ensayo quedaba como antes.
         Se recuerda cómo estaba para poder volver («Volver a como estaba»)."""
-        if self._undo is None:
-            self._undo = {k: copy.deepcopy(self.d[k]) for k in PLACEMENT if k in self.d}
+        self._remember()
         G.apply(self.d, r)
         self.d.get("gps", {}).pop("fit_off", None)
         self.save()
         self.saved = True
 
+    def _remember(self):
+        # una vez por visita: probar «Tal cual» o «Todo parejo» no debe tapar cómo estaba al principio
+        if self._remembered != self.uid or not can_restore(self.d):
+            remember(self.d)
+            self._remembered = self.uid
+
     def undo_fit(self):
         """Deja el ensayo como estaba antes de ajustarlo con las marcas (las marcas siguen guardadas)."""
-        if self._undo is None:
+        if not restore(self.d):
             return
-        for k in PLACEMENT:
-            self.d.pop(k, None)
-        self.d.update(copy.deepcopy(self._undo))
-        g = self.d.setdefault("gps", {})
-        g.pop("fit", None)
-        g["fit_off"] = True                  # no volver a ajustarlo solo al abrir
-        self._undo = None
+        self._remembered = ""
         self.preview = None
         self.saved = False
         self.save()
@@ -1006,6 +1033,7 @@ class GpsFitScreen(PlScreen):
             self.do_fit()
 
     def save_fit(self):
+        self._remember()
         G.apply(self.d, self.preview)
         self.d.get("gps", {}).pop("fit_off", None)
         self.preview = None
