@@ -28,6 +28,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import os
+import threading
 import uuid
 
 DRIVE_DIR = "Calendario de cosecha"
@@ -434,6 +435,10 @@ def _same(a: dict, b: dict) -> bool:
 class Store:
     """Un JSON por ensayo en data/cosecha/. Borrar deja la marca para que llegue a Drive."""
 
+    # La sincronización corre en otro hilo: el candado es de todos los Store y solo se toma para leer
+    # y escribir archivos, nunca mientras se habla con Drive (= trial_design.DesignStore).
+    _lock = threading.RLock()
+
     def __init__(self, folder: str):
         self.dir = folder
         os.makedirs(folder, exist_ok=True)
@@ -493,11 +498,21 @@ class Store:
         if touch:
             s["updated"] = now()
             s["dirty"] = True
-        tmp = self._path(s["uid"]) + ".part"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(s, f, ensure_ascii=False)
-        os.replace(tmp, self._path(s["uid"]))
+        with self._lock:
+            tmp = self._path(s["uid"]) + ".part"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(s, f, ensure_ascii=False)
+            os.replace(tmp, self._path(s["uid"]))
         return s
+
+    def _fresh(self, uid: str) -> dict | None:
+        """El archivo como está ahora (con la marca de borrado, si la tiene), o None."""
+        try:
+            with open(self._path(uid), encoding="utf-8") as f:
+                s = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return s if s.get("deleted") else normalize(s)
 
     def delete(self, uid: str) -> None:
         self.save({"uid": uid, "deleted": True, "passes": []})
@@ -531,15 +546,17 @@ class Store:
                     theirs = json.loads(drive._download(remote[uid]))
                 except Exception:  # noqa: BLE001
                     continue
-            if mine and mine.get("deleted") or theirs and theirs.get("deleted"):
-                gone = {"uid": uid, "deleted": True, "passes": [],
-                        "updated": max((mine or {}).get("updated", ""), (theirs or {}).get("updated", ""))}
-                merged = gone
-            else:
-                merged = merge(mine, theirs)
-            if mine is None or not _same(mine, merged) or mine.get("dirty"):
-                self.save(dict(merged), touch=False)
-                got += mine is None or not _same(mine, merged)
+            with self._lock:                    # lo que se anotó mientras bajaba también se junta
+                mine = self._fresh(uid) or mine
+                if mine and mine.get("deleted") or theirs and theirs.get("deleted"):
+                    gone = {"uid": uid, "deleted": True, "passes": [],
+                            "updated": max((mine or {}).get("updated", ""), (theirs or {}).get("updated", ""))}
+                    merged = gone
+                else:
+                    merged = merge(mine, theirs)
+                if mine is None or not _same(mine, merged) or mine.get("dirty"):
+                    self.save(dict(merged), touch=False)
+                    got += mine is None or not _same(mine, merged)
             if theirs is None or not _same(theirs, merged):
                 data = json.dumps(merged, ensure_ascii=False).encode()
                 b = _u.uuid4().hex
