@@ -62,7 +62,7 @@ def test_reemplazar_un_ajuste_gps_lo_guarda_y_lo_marca_como_la_app(tmp_path):
     gps.fit_off, así la app no lo cree ajustado ni lo reajusta sola (pending_fit)."""
     import ast
     import re
-    ui = open(os.path.join(ROOT, "ui", "gps_fit_ui.py"), encoding="utf-8").read()
+    ui = open(os.path.join(ROOT, "gps_fit.py"), encoding="utf-8").read()
     placement = list(ast.literal_eval(re.search(r"^PLACEMENT = (\(.*?\))", ui, re.M).group(1)))
     src = open(os.path.join(ROOT, "web", "trialmap.js"), encoding="utf-8").read()
     fns = src[src.index("export const PLACEMENT"):src.index("// ------------------------------------------------------------------ geometría")]

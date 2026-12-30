@@ -723,7 +723,8 @@ def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
     * «volver»: a como estaba antes del ajuste (restore).
     * «tal_cual»: opts {"full": true/false}: las marcas de parcela tal cual o según su precisión.
     opts: {"ends": {clave: [lat, lon]} (dónde están hoy los extremos, si sigue las hileras del
-    plano), "mode": "" | "rows" | "whole"}. El diseño solo cambia con ajustar, volver y tal_cual."""
+    plano), "mode": "" | "rows" | "whole", "again": true si ya se ajustó en esta visita (probar «tal
+    cual» o «parejo» no debe tapar cómo estaba al principio)}. El diseño solo cambia con ajustar, volver y tal_cual."""
     import json
     d = T.normalize(json.loads(design_json))
     opts = json.loads(opts_json or "{}") or {}
@@ -743,8 +744,10 @@ def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
         else:
             out.update(ok=True, fit=r, warnings=fit_warnings(r) + [w["text"] for w in r.get("marks_warn") or []])
             if action == "ajustar":
-                remember(d)
+                if not (opts.get("again") and can_restore(d)):
+                    remember(d)
                 apply(d, r)
+                d["gps"].pop("fit_off", None)
                 out["design"] = T.normalize(d)
     else:
         out["error"] = f"Acción desconocida: {action}"

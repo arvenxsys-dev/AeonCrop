@@ -77,3 +77,27 @@ def test_fit_json_avisos_y_errores():
             G.set_mark(d, t["key"], {"lat": la, "lon": lo, "acc": 1.0, "n": 20})
     r = json.loads(G.fit_json(json.dumps(d), "calcular"))
     assert r["fit"]["al_reves"] and G.AL_REVES in r["warnings"]
+
+
+def test_probar_de_nuevo_no_tapa_como_estaba():
+    """Ajustar, cambiar a «tal cual» y ajustar otra vez en la misma visita: «volver» llega al principio."""
+    import json
+
+    import gps_fit as G
+    import trial_design as T
+    d = T.new_design("Prueba", rows=2)
+    for r in d["rows"]:
+        r["items"] = [{"t": "plot", "code": "T1", "rep": 0, "holes": 60, "plants": 60}]
+    d["geo"] = T.default_geo(d, -36.5, -72.1)
+    d = T.normalize(d)
+    antes = d["geo"]
+    real = dict(d["geo"], lon=d["geo"]["lon"] + .00002)
+    for t in G.targets(d):
+        la, lo = T.to_latlon(real, t["u"], t["v"])
+        G.set_mark(d, t["key"], {"lat": la, "lon": lo, "acc": 1.0, "n": 30})
+    d["gps"]["fit_off"] = True
+    uno = json.loads(G.fit_json(json.dumps(d), "ajustar"))
+    assert uno["ok"] and uno["design"]["geo"] != antes and "fit_off" not in uno["design"]["gps"]
+    dos = json.loads(G.fit_json(json.dumps(uno["design"]), "ajustar", '{"again": true}'))
+    fin = json.loads(G.fit_json(json.dumps(dos["design"]), "volver"))
+    assert fin["ok"] and fin["design"]["geo"] == antes

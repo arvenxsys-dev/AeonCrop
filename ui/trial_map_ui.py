@@ -119,7 +119,7 @@ def release_fit(d: dict) -> bool:
     gps.fit y pone gps.fit_off (no se reajusta solo). Las marcas quedan. True si estaba ajustado."""
     if not is_fitted(d):
         return False
-    from ui.gps_fit_ui import remember            # (import tardío: gps_fit_ui importa este módulo)
+    from gps_fit import remember
     remember(d)
     g = d["gps"]
     g.pop("fit", None)
