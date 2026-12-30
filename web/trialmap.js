@@ -508,10 +508,10 @@ function markEditor(info) {
       `<button class="chip${markStep === v ? " on" : ""}" style="--c:#1F3B2D" data-step="${v}"><span>${t}</span></button>`).join("")}</div>
     <div class="gpspad">${arrow("↑ Norte", 0, 1)}<div>${arrow("← Oeste", -1, 0)}${arrow("Este →", 1, 0)}</div>${arrow("↓ Sur", 0, -1)}</div>
     <div class="dsadd"><button class="ghost danger" id="dsgpsdel">Quitar esta marca</button></div>
-    <p class="muted small">Después de corregir marcas, vuelva a «Ajustar a sus marcas» para que el ensayo las siga.</p></div>`;
+    <p class="muted small">Si el ensayo está ajustado a sus marcas, se reajusta solo; si no, use «Ajustar a sus marcas».</p></div>`;
 }
 async function editMark(e, action, opts, ok) {
-  const d = e.d, snap = JSON.stringify(d);
+  const d = e.d;
   let msg = "";
   try {
     const got = await gpsFit(d, action, opts);
@@ -519,11 +519,12 @@ async function editMark(e, action, opts, ok) {
       throw new Error(/desconocida/i.test(got.error || "") ? "Corregir y quitar marcas desde la web llega pronto: por ahora, en el teléfono."
         : got.error || "No se pudo cambiar la marca.");
     }
-    for (const k of Object.keys(d)) if (!(k in got.design)) delete d[k];
-    Object.assign(d, got.design);
-    const r = await X.save(e);
-    msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : ok;
-  } catch (er) { msg = er.message; putBack(d, snap); }
+    const r = await replaceAndSave(e, got.design);       // si el ensayo estaba ajustado, gps_fit lo reajusta
+    msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo."
+      : [ok, ...(got.warnings || [])].join(" · ");    // p. ej. la Hilera 1 quedaría al este: no se aplicó el ajuste
+  } catch (er) { msg = er.message; }
+  const l = layers.get(d.uid);
+  if (l) { l.group.remove(); layers.delete(d.uid); }
   draw(e);
   await markList(e);
   if ($("dsmapmsg")) $("dsmapmsg").textContent = msg;
@@ -603,51 +604,50 @@ async function fitUi(e) {
     $("dsfitok").onclick = async () => {
       if (f.al_reves && !confirm(`${res.warnings.find((w) => /al revés/.test(w)) || "La Hilera 1 queda al este."}\n\n¿Guardar igual?`)) return;
       $("dsfitok").disabled = true;
-      const snap = JSON.stringify(d);
-      let msg = "";
       try {
         const a = await gpsFit(work, "ajustar", opts());
         if (!a.ok) throw new Error(a.error || "No se pudo ajustar.");
-        for (const k of Object.keys(d)) if (!(k in a.design)) delete d[k];
-        Object.assign(d, a.design);
+        fps.set(uid, fp0);                     // lo de antes de la vista previa, por si no se guarda
+        const r = await replaceAndSave(e, a.design);
         againUids.add(uid);
-        fps.set(uid, await footprint(d));
-        const r = await X.save(e);
-        msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : `Ajustado a sus marcas ✓ (±${mtxt(f.rms)} m)`;
-        if (r === "adopted") fps.set(uid, await footprint(d));
-      } catch (er) { msg = er.message; putBack(d, snap); fps.set(uid, fp0); }
+        $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : `Ajustado a sus marcas ✓ (±${mtxt(f.rms)} m)`;
+      } catch (er) { $("dsmapmsg").textContent = er.message; fps.set(uid, fp0); }
       const l2 = layers.get(uid);
       if (l2) { l2.group.remove(); layers.delete(uid); }
       draw(e); paintAll(); select(e);
-      if ($("dsmapmsg")) $("dsmapmsg").textContent = msg;
     };
   };
   show();
 }
-// Si no se pudo guardar (o la persona canceló), la pestaña no queda mostrando un cambio que no existe.
-function putBack(d, snap) {
-  const old = JSON.parse(snap);
-  for (const k of Object.keys(d)) if (!(k in old)) delete d[k];
-  Object.assign(d, old);
+// Cambia el diseño de la pestaña por `next` y lo guarda; si no se guarda (error o la persona
+// cancela ante un cambio en otro equipo), la pestaña vuelve a lo de antes.
+async function replaceAndSave(e, next) {
+  const d = e.d, keep = JSON.parse(JSON.stringify(d)), fp = fps.get(d.uid);
+  const put = (x) => { for (const k of Object.keys(d)) if (!(k in x)) delete d[k]; Object.assign(d, x); };
+  put(next);
+  try {
+    fps.set(d.uid, await footprint(d));
+    const r = await X.save(e);
+    if (r !== "saved") fps.set(d.uid, await footprint(d));     // quedó (o se juntó) la versión de otro equipo
+    return r;
+  } catch (er) {
+    put(keep);
+    if (fp) fps.set(d.uid, fp); else fps.delete(d.uid);
+    throw er;
+  }
 }
 async function restoreFit(e) {
-  const d = e.d, snap = JSON.stringify(d);
+  const d = e.d;
   if (!confirm(`¿Volver «${d.name}» a como estaba antes de ajustarlo a sus marcas? Las marcas no se borran.`)) return;
-  let msg = "";
   try {
     const got = await gpsFit(d, "volver", { again: againUids.has(d.uid) });
     if (!got.ok) throw new Error(got.error || "No se pudo volver.");
-    const back = got.design;
-    for (const k of Object.keys(d)) if (!(k in back)) delete d[k];
-    Object.assign(d, back);
-    fps.delete(d.uid); fps.set(d.uid, await footprint(d));
-    const r = await X.save(e);
-    msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Volvió a como estaba ✓";
-  } catch (er) { msg = er.message; putBack(d, snap); fps.delete(d.uid); try { fps.set(d.uid, await footprint(d)); } catch { /* se dibuja al recargar */ } }
+    const r = await replaceAndSave(e, got.design);
+    $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Volvió a como estaba ✓";
+  } catch (er) { $("dsmapmsg").textContent = er.message; }
   const l = layers.get(d.uid);
   if (l) { l.group.remove(); layers.delete(d.uid); }
   draw(e); paintAll(); select(e);
-  if ($("dsmapmsg")) $("dsmapmsg").textContent = msg;
 }
 
 function select(e) {
