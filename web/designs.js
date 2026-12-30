@@ -53,6 +53,16 @@ function normalize(d) {
   return d;
 }
 const isSectors = (d) => d && d.layout === "sectores";
+// Las marcas GPS se guardan por posición de la hilera («0:head»…): mover, agregar, duplicar o quitar
+// hileras las dejaría en la hilera equivocada. Hasta que eso se haga todo junto, no se permite.
+export function rowsLocked(d) {
+  const n = ((d && d.gps && d.gps.marks) || []).length;
+  if (!n) return false;
+  alert(`«${d.name || "Este ensayo"}» tiene ${n} marca${n === 1 ? "" : "s"} GPS tomada${n === 1 ? "" : "s"} en terreno, guardadas por el lugar de cada hilera.\n\n`
+    + "Cambiar el orden o la cantidad de hileras las dejaría en la hilera equivocada, así que por ahora no se puede en un ensayo con marcas. "
+    + "Sí puede cambiar los tramos, los nombres y lo demás.");
+  return true;
+}
 const secKey = (sid) => { const m = /E(\d+)-S(\d+)/.exec(sid || ""); return m ? [+m[1], +m[2]] : [0, 0]; };
 function setBlock(d, sec, code, rep) {
   d.blocks = d.blocks.filter((b) => b.sid !== sec.id);
@@ -457,7 +467,7 @@ function renderEditor() {
     b.ondrop = (e) => {
       e.preventDefault();
       const from = parseInt(e.dataTransfer.getData("text/plain"));
-      if (Number.isNaN(from) || from === i) return;
+      if (Number.isNaN(from) || from === i || rowsLocked(d)) return;
       const [r2] = d.rows.splice(from, 1);
       d.rows.splice(i, 0, r2);
       rowI = i;
@@ -467,13 +477,14 @@ function renderEditor() {
   });
   const add = document.createElement("button");
   add.className = "chip add"; add.textContent = "＋ Hilera";
-  add.onclick = () => { d.rows.push({ name: `Hilera ${d.rows.length + 1}`, items: [] }); rowI = d.rows.length - 1; changed(); };
+  add.onclick = () => { if (rowsLocked(d)) return; d.rows.push({ name: `Hilera ${d.rows.length + 1}`, items: [] }); rowI = d.rows.length - 1; changed(); };
   tabs.appendChild(add);
   // hilera borde completa (fuera del estudio), del largo de la más larga o del que se anote (= trial_design.border_row)
   const addB = document.createElement("button");
   addB.className = "chip add"; addB.textContent = "＋ Borde";
   addB.title = "Agregar una hilera borde (fuera del estudio)";
   addB.onclick = () => {
+    if (rowsLocked(d)) return;
     const longest = Math.max(0, ...d.rows.map((r) => rowLen(r, d.spacing)));
     const pol = usePol(d), cur = d.rows[rowI];
     const n0 = cur ? +(String(cur.name).match(/\d+/) || [0])[0] : 0;
@@ -811,17 +822,19 @@ export function init() {
   };
   const moveRow = (step) => {
     const j = rowI + step;
-    if (j < 0 || j >= cur.rows.length) return;
+    if (j < 0 || j >= cur.rows.length || rowsLocked(cur)) return;
     [cur.rows[rowI], cur.rows[j]] = [cur.rows[j], cur.rows[rowI]];
     rowI = j; changed();
   };
   $("dsrowleft").onclick = () => moveRow(-1);
   $("dsrowright").onclick = () => moveRow(1);
   $("dsrowdup").onclick = () => {
+    if (rowsLocked(cur)) return;
     const r = JSON.parse(JSON.stringify(cur.rows[rowI])); r.name = `Hilera ${cur.rows.length + 1}`;
     cur.rows.splice(rowI + 1, 0, r); rowI++; changed();
   };
   $("dsrowdel").onclick = () => {
+    if (rowsLocked(cur)) return;
     if (!confirm(`¿Eliminar «${cur.rows[rowI].name}»?`)) return;
     cur.rows.splice(rowI, 1); rowI = Math.max(0, rowI - 1); changed();
   };
