@@ -84,7 +84,13 @@ def test_guardar_y_largo_que_no_calza():
         pass
     d["rows"].pop()
     F.set_gps_rows(d, "XX", [None, None, None])
-    assert "rows" not in d["gps"]
+    assert "gps" not in d                                       # sin GPS no queda un «gps» vacío
+    F.set_gps_rows(d, "XX", [None, None, None])
+    assert "gps" not in d
+    d["gps"] = {"marks": [{"key": "0:head"}]}
+    F.set_gps_rows(d, "XX", ["k2", None, None])
+    F.set_gps_rows(d, "XX", [None, None, None])
+    assert d["gps"] == {"marks": [{"key": "0:head"}]}
 
 
 def test_plantas_de_una_parcela_con_gps_rows():
