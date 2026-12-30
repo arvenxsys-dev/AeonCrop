@@ -101,3 +101,72 @@ def test_probar_de_nuevo_no_tapa_como_estaba():
     dos = json.loads(G.fit_json(json.dumps(uno["design"]), "ajustar", '{"again": true}'))
     fin = json.loads(G.fit_json(json.dumps(dos["design"]), "volver"))
     assert fin["ok"] and fin["design"]["geo"] == antes
+
+
+def _ajustado():
+    d = _d()
+    _marcar(d)
+    antes = dict(d["geo"])
+    aj = json.loads(G.fit_json(json.dumps(d), "ajustar"))["design"]
+    return aj, antes
+
+
+def test_quitar_y_corregir_reajustan_conservando_antes():
+    aj, antes = _ajustado()
+    k = "1:tail"
+    q = json.loads(G.fit_json(json.dumps(aj), "quitar", json.dumps({"key": k})))
+    assert q["ok"] and k not in G.marks(q["design"]) and q["fit"]
+    assert q["design"]["geo"] != aj["geo"] and q["design"]["gps"]["before"]["geo"] == antes
+    c = json.loads(G.fit_json(json.dumps(aj), "corregir", json.dumps({"key": "0:tail", "de": 2, "dn": -1})))
+    m0, m1 = G.marks(aj)["0:tail"], G.marks(c["design"])["0:tail"]
+    assert abs(G.distance_m(m0["lat"], m0["lon"], m1["lat"], m1["lon"]) - 5 ** .5) < .01 and m1["edited"]
+    assert c["design"]["geo"] != aj["geo"] and c["design"]["gps"]["before"]["geo"] == antes
+    vu = json.loads(G.fit_json(json.dumps(c["design"]), "volver"))
+    assert vu["design"]["geo"] == antes                       # volver sigue llevando al principio
+
+
+def test_sin_ajustar_solo_cambia_la_marca_y_la_ultima_deja_todo_igual():
+    d = _d()
+    _marcar(d)
+    q = json.loads(G.fit_json(json.dumps(d), "quitar", json.dumps({"key": "0:head"})))
+    assert q["ok"] and q["fit"] is None and q["design"]["geo"] == d["geo"]
+    aj, _antes = _ajustado()
+    x = aj
+    for k in list(G.marks(aj)):
+        x = json.loads(G.fit_json(json.dumps(x), "quitar", json.dumps({"key": k})))["design"]
+    assert not G.marks(x) and x["geo"]
+    ultima = json.loads(G.fit_json(json.dumps(aj), "quitar", json.dumps({"key": "1:tail"})))["design"]
+    for k in [k for k in G.marks(ultima) if k != "0:head"]:
+        ultima = json.loads(G.fit_json(json.dumps(ultima), "quitar", json.dumps({"key": k})))["design"]
+    sola = json.loads(G.fit_json(json.dumps(ultima), "quitar", json.dumps({"key": "0:head"})))
+    assert sola["ok"] and sola["fit"] is None and sola["design"]["geo"] == ultima["geo"]
+
+
+def test_claves_de_parcela_also_y_marca_inexistente():
+    d = dict(T.new_design("P", rows=1), geo={"lat": LAT, "lon": LON, "bearing": 0, "side": 1})
+    d["rows"][0]["items"] = [{"t": "plot", "code": "A", "rep": 0, "holes": 40, "plants": 40},
+                             {"t": "plot", "code": "B", "rep": 0, "holes": 40, "plants": 40}]
+    d["treatments"] = [{"code": "A"}, {"code": "B"}]
+    d = T.normalize(d)
+    la, lo = T.to_latlon(d["geo"], 14.5, 0)
+    G.set_mark(d, "0:p:A|0#0:b", {"lat": la, "lon": lo, "acc": .5, "n": 9})   # guardada con la clave «also»
+    for k in ("0:p:B|0#0:a", "0:p:A|0#0:b"):
+        c = json.loads(G.fit_json(json.dumps(d), "corregir", json.dumps({"key": k, "dn": 1})))
+        assert c["ok"] and "0:p:A|0#0:b" in G.marks(c["design"])
+    q = json.loads(G.fit_json(json.dumps(d), "quitar", json.dumps({"key": "0:p:B|0#0:a"})))
+    assert q["ok"] and not G.marks(q["design"])
+    no = json.loads(G.fit_json(json.dumps(d), "quitar", json.dumps({"key": "0:tail"})))
+    assert not no["ok"] and "no existe" in no["error"] and no["design"] == T.normalize(d)
+    assert not json.loads(G.fit_json(json.dumps(d), "corregir", json.dumps({"key": "x"})))["ok"]
+
+
+def test_al_reves_no_se_aplica_al_reajustar():
+    aj, _antes = _ajustado()
+    verdad = dict(aj["geo"], side=-aj["geo"]["side"], adj=None)
+    for t in G.targets(aj):
+        if t["row"] in (0, 3):
+            la, lo = T.to_latlon(verdad, t["u"], t["row"] * aj["row_gap"])
+            G.set_mark(aj, t["key"], {"lat": la, "lon": lo, "acc": .5, "n": 20})
+    q = json.loads(G.fit_json(json.dumps(aj), "quitar", json.dumps({"key": "1:tail"})))
+    assert q["ok"] and q["fit"]["al_reves"] and G.AL_REVES in q["warnings"]
+    assert q["design"]["geo"] == T.normalize(aj)["geo"]           # no se aplicó

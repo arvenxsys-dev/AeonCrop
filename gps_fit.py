@@ -713,6 +713,16 @@ def fit_warnings(r: dict) -> list[str]:
     return [t for t in (r.get("warn"), AL_REVES if r.get("al_reves") else None) if t]
 
 
+def _stored_key(d: dict, key: str) -> str | None:
+    """La clave con que está guardada la marca de ese punto (la pedida, o la otra del mismo punto
+    si es un límite compartido o un extremo de la hilera), o None si no hay marca."""
+    ms = marks(d)
+    if key in ms:
+        return key
+    t = _target_map(d, plots=True).get(key)
+    return next((k for k in ([t["key"]] + t["also"] if t else []) if k in ms), None)
+
+
 def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
     """Para la web (Pyodide), como trial_design.footprint_json: recibe el diseño en JSON y devuelve
     {"ok", "design", "fit", "warnings", "can_restore", "full", "error"}.
@@ -722,9 +732,15 @@ def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
     * «ajustar»: guarda cómo estaba (remember) y lo deja ajustado (apply).
     * «volver»: a como estaba antes del ajuste (restore).
     * «tal_cual»: opts {"full": true/false}: las marcas de parcela tal cual o según su precisión.
+    * «quitar»: opts {"key"}: quita esa marca.
+    * «corregir»: opts {"key", "de", "dn"}: corre la marca de metros al este y dn al norte.
+      Las dos aceptan claves de parcela y sus «also»; sin esa marca, ok false y error. Como en la
+      app: si el ensayo estaba ajustado y quedan marcas, se reajusta conservando cómo estaba antes
+      del primer ajuste; si así la Hilera 1 quedaría al este, no se aplica y se avisa. Al quitar la
+      última marca, la ubicación queda igual.
     opts: {"ends": {clave: [lat, lon]} (dónde están hoy los extremos, si sigue las hileras del
     plano), "mode": "" | "rows" | "whole", "again": true si ya se ajustó en esta visita (probar «tal
-    cual» o «parejo» no debe tapar cómo estaba al principio)}. El diseño solo cambia con ajustar, volver y tal_cual."""
+    cual» o «parejo» no debe tapar cómo estaba al principio)}. «calcular» nunca cambia el diseño."""
     import json
     d = T.normalize(json.loads(design_json))
     opts = json.loads(opts_json or "{}") or {}
@@ -737,6 +753,27 @@ def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
         out["ok"] = restore(d)
         if not out["ok"]:
             out["error"] = "No hay una ubicación anterior a la que volver."
+    elif action in ("quitar", "corregir"):
+        key = _stored_key(d, str(opts.get("key") or ""))
+        if key is None:
+            out["error"] = "Esa marca no existe en este ensayo."
+        else:
+            if action == "quitar":
+                set_mark(d, key, None)
+            else:
+                nudge(d, key, float(opts.get("de") or 0), float(opts.get("dn") or 0))
+            out["ok"] = True
+            if (d.get("gps") or {}).get("fit") and marks(d):        # el ajuste sigue a sus marcas
+                r = compute_fit(d, ends, opts.get("mode") or "")
+                if r:
+                    out["fit"] = r
+                    out["warnings"] = fit_warnings(r) + [w["text"] for w in r.get("marks_warn") or []]
+                    if not r.get("al_reves"):
+                        if not can_restore(d):
+                            remember(d)
+                        apply(d, r)
+                        d["gps"].pop("fit_off", None)
+            out["design"] = T.normalize(d)
     elif action in ("calcular", "ajustar"):
         r = compute_fit(d, ends, opts.get("mode") or "")
         if not r:
