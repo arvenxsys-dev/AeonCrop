@@ -65,3 +65,18 @@ def test_webgps_va_en_el_paquete_de_la_web(tmp_path):
     py_zip(str(tmp_path / "py.zip"))
     names = zipfile.ZipFile(tmp_path / "py.zip").namelist()
     assert "webgps.py" in names and "gps_fit.py" in names
+
+
+def test_corregir_y_quitar_marcas_como_las_pide_la_web():
+    """trialmap.js manda {key, de, dn} (m al este y al norte) y {key}."""
+    import math
+    d = _diseno()
+    m0 = G.marks(d)["0:tail"]
+    c = json.loads(G.fit_json(json.dumps(d), "corregir", json.dumps({"key": "0:tail", "de": 0.5, "dn": -0.1})))
+    m1 = G.marks(c["design"])["0:tail"]
+    assert c["ok"] and abs((m1["lat"] - m0["lat"]) * T.M_LAT + 0.1) < 1e-6
+    assert abs((m1["lon"] - m0["lon"]) * T.M_LAT * math.cos(math.radians(m1["lat"])) - 0.5) < 1e-3
+    q = json.loads(G.fit_json(json.dumps(d), "quitar", json.dumps({"key": "0:tail"})))
+    assert q["ok"] and "0:tail" not in G.marks(q["design"]) and len(G.marks(q["design"])) == len(G.marks(d)) - 1
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "trialmap.js"), encoding="utf-8").read()
+    assert 'editMark(e, "corregir", { key: markSel, de, dn }' in src and 'editMark(e, "quitar", { key: markSel }' in src
