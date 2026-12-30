@@ -754,10 +754,12 @@ function info(e = null, sh = null) {
   else if (d.layout === "sectores") h += `<p class="muted small">Ensayo por sectores completos: se marca en el diseño, tocando cada sector.</p>
     <div class="dsadd"><button class="primary" id="dsmapopen">Abrir el diseño</button></div>`;
   else h += `<div class="dsadd">${opts.length ? `<button class="primary" id="dsmapfield">${d.field ? "Cambiar hileras" : "Ubicar por hileras"}</button>` : ""}
-    ${isFitted(d) && d.geo && Object.keys(rbk).length ? `<button class="primary" id="dsgpsrows">Hileras reales (sin mover el GPS)…</button>` : ""}
+    ${d.geo && !d.field && Object.keys(rbk).length ? `<button class="primary" id="dsgpsrows">Decir qué hilera real es cada una</button>` : ""}
     <button class="${opts.length ? "ghost" : "primary"}" id="dsmappick">Elegir sus hileras reales…</button>
     <button class="ghost" id="dsmapplace">${d.geo || d.field ? "✥ Ajustar a mano" : "📍 Ubicar a mano"}</button>
     <button class="ghost" id="dsmapopen">Abrir plano</button></div>
+    ${d.geo && !d.field && Object.keys(rbk).length ? `<p class="muted small">${(() => { const k = gpsRowKeys(d, predio.code);
+      return k ? `Anotadas: ${k.filter(Boolean).length} de ${k.length} hileras. ` : ""; })()}Solo anota cuál es cada hilera (para ver sus plantas): no mueve el dibujo ni quita el ajuste GPS.</p>` : ""}
     <div class="dsadd"><button class="ghost" id="dsmapauto">Reposicionar por sector y equipo</button>
     ${d.geo || d.field ? `<button class="ghost danger" id="dsmapoff">Quitar del mapa</button>` : ""}</div>`;
   if (d.field && d.source !== "plantas") {
@@ -915,7 +917,7 @@ export function gpsRowKeys(d, predioCode) {     // las claves guardadas, si sirv
 async function gpsRowsUi(e) {
   const d = e.d;
   const all = Object.values(rbk).filter((r) => !r.hidden);
-  $("dsmapinfo").innerHTML = `<h3>«${esc(d.name)}» · hileras reales</h3><p class="muted">Buscando la hilera real más cercana a cada una…</p>`;
+  $("dsmapinfo").innerHTML = `<h3>«${esc(d.name)}» · qué hilera real es cada una</h3><p class="muted">Buscando la hilera real más cercana a cada una…</p>`;
   let sug;
   try {
     const got = await py("gps_rows", [JSON.stringify({ design: d, plan: predio.plan, rows: all })]);
@@ -926,8 +928,8 @@ async function gpsRowsUi(e) {
   const label = (k) => { const r = rbk[k]; return r ? `${r.n}${r.ns ? " " + r.ns : ""} · S${r.s} E${r.e} · ${Math.round(+r.L || 0)} m` : "sin elegir"; };
   const paint = (msg = "") => {
     const dup = keys.filter((k, i) => k && keys.indexOf(k) !== i);
-    $("dsmapinfo").innerHTML = `<h3>«${esc(d.name)}» · hileras reales</h3>
-      <p class="muted small">El ensayo queda donde lo dejó el GPS; aquí solo se dice sobre qué hilera real del predio está cada una.
+    $("dsmapinfo").innerHTML = `<h3>«${esc(d.name)}» · qué hilera real es cada una</h3>
+      <p class="muted small">Solo anota cuál es cada hilera (para ver sus plantas): no mueve el dibujo ni quita el ajuste GPS.
         Se sugiere la más cercana; para cambiarla, escriba su número.</p>
       <div class="rfrows">${d.rows.map((r, i) => `<div class="sepbox">
         <div class="sephead"><b>${esc(r.name)}</b> → ${esc(label(keys[i]))}${sug[i]?.near ? ` <span class="muted small">(la más cercana: ${esc(label(sug[i].near))}, a ${mtxt(sug[i].near_dist)} m${sug[i].key ? "" : "; más lejos que media distancia entre hileras u ocupada por otra"})</span>` : ""}</div>
@@ -954,7 +956,7 @@ async function gpsRowsUi(e) {
         const next = JSON.parse(JSON.stringify(d));
         if (keys.some(Boolean)) next.gps.rows = { predio: predio.code, keys: [...keys] }; else delete next.gps.rows;
         const r = await replaceAndSave(e, next);                // la ubicación (geo) no cambia
-        msg2 = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Hileras reales guardadas ✓ (la ubicación GPS no cambió)";
+        msg2 = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Hileras reales anotadas ✓ (el dibujo no se movió)";
       } catch (er) { msg2 = er.message; }
       select(e);
       if ($("dsmapmsg")) $("dsmapmsg").textContent = msg2;

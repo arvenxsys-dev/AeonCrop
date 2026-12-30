@@ -73,17 +73,25 @@ async function editRows(d, edit, newRowI) {
   rowsBusy = true;                              // de a una: cada cambio parte del anterior
   const btns = ["dsrowleft", "dsrowright", "dsrowdup", "dsrowdel"].map($).filter(Boolean);
   btns.forEach((b) => (b.disabled = true));
+  // mientras responde el código de la app (la primera vez tarda), el editor no se toca: lo editado
+  // entretanto se perdería al aplicar el resultado
+  const box = $("dsedit"), sent = JSON.stringify(d);
+  if (box) { box.classList.add("dsbusy"); box.setAttribute("aria-busy", "true"); }
   $("dsmsg").textContent = hasMarks(d) ? "Llevando las marcas GPS con sus hileras…" : "Cambiando las hileras…";
   try {
     const got = await py("gps_fit", [JSON.stringify(d), "hileras", JSON.stringify({ orden, rows })]);
     const r = typeof got === "string" ? JSON.parse(got) : got;
     if (!r.ok) {
+      if (JSON.stringify(d) !== sent) throw new Error("el ensayo cambió mientras se calculaba. Vuelva a intentarlo.");
       if (/desconocida/i.test(r.error || "")) {      // código de la app anterior: sin marcas, como antes
         if (hasMarks(d)) rowsLocked(d); else { d.rows = rows; rowI = newRowI; changed(); }
         $("dsmsg").textContent = "";
         return;
       }
       throw new Error(r.error || "No se pudo cambiar las hileras.");
+    }
+    if (JSON.stringify(d) !== sent) {              // llegó la versión de otro equipo mientras tanto
+      throw new Error("el ensayo cambió mientras se calculaba (se cargó la versión de otro equipo). Vuelva a intentarlo.");
     }
     for (const k of Object.keys(d)) if (!(k in r.design)) delete d[k];
     Object.assign(d, normalize(r.design));
@@ -93,7 +101,10 @@ async function editRows(d, edit, newRowI) {
     rowNote = notes.join(" ");
     changed();
   } catch (er) { $("dsmsg").textContent = `No se cambiaron las hileras: ${er.message}`; }     // el diseño quedó como estaba
-  finally { rowsBusy = false; btns.forEach((b) => (b.disabled = false)); }
+  finally {
+    rowsBusy = false; btns.forEach((b) => (b.disabled = false));
+    if (box) { box.classList.remove("dsbusy"); box.removeAttribute("aria-busy"); }
+  }
 }
 // Mientras la web no tenga «hileras» (versión anterior del código de la app): se avisa y no se hace.
 function rowsLocked(d) {
