@@ -731,7 +731,6 @@ function info(e = null, sh = null) {
     h += `<div class="plotcard" style="--c:${i.color}"><div class="pc-head"><b>${esc(i.code)}</b> ${esc(i.name)}<span>${esc(i.rep)}</span></div>
       <div class="pc-grid">
         <div><small>Hilera</small><b>${esc(i.row)}</b></div>
-        ${(() => { const r = rbk[(gpsRowKeys(d, predio.code) || [])[sh.row]]; return r ? `<div><small>Hilera real</small><b>${esc(String(r.n))}${r.ns ? " " + esc(r.ns) : ""}</b></div>` : ""; })()}
         <div><small>Plantas</small><b>${i.plants}</b></div>
         <div><small>Desde la cabecera</small><b>${fmt(i.from)} – ${fmt(i.to)} m</b></div>
         ${i.polines ? `<div><small>Largo</small><b>${esc(i.polines)}</b></div>` : ""}
@@ -754,7 +753,6 @@ function info(e = null, sh = null) {
   else if (d.layout === "sectores") h += `<p class="muted small">Ensayo por sectores completos: se marca en el diseño, tocando cada sector.</p>
     <div class="dsadd"><button class="primary" id="dsmapopen">Abrir el diseño</button></div>`;
   else h += `<div class="dsadd">${opts.length ? `<button class="primary" id="dsmapfield">${d.field ? "Cambiar hileras" : "Ubicar por hileras"}</button>` : ""}
-    ${isFitted(d) && d.geo && Object.keys(rbk).length ? `<button class="primary" id="dsgpsrows">Hileras reales (sin mover el GPS)…</button>` : ""}
     <button class="${opts.length ? "ghost" : "primary"}" id="dsmappick">Elegir sus hileras reales…</button>
     <button class="ghost" id="dsmapplace">${d.geo || d.field ? "✥ Ajustar a mano" : "📍 Ubicar a mano"}</button>
     <button class="ghost" id="dsmapopen">Abrir plano</button></div>
@@ -818,7 +816,6 @@ function info(e = null, sh = null) {
   };
   $("dsmapall").onclick = () => { sel = null; paintAll(); fitAll(); info(); };
   if ($("dsmapfield")) $("dsmapfield").onclick = () => askReplaceFit(d, d.field ? "Cambiar sus hileras" : "Ubicarlo por hileras") && fieldUi(e);
-  if ($("dsgpsrows")) $("dsgpsrows").onclick = () => gpsRowsUi(e);
   if ($("dsmappick")) $("dsmappick").onclick = () => askReplaceFit(d, "Elegir otras hileras reales") && pickRowsUi(e);
   if ($("dsmapplace")) $("dsmapplace").onclick = () => askReplaceFit(d, "Ajustarlo a mano") && startPlace(e);
   if ($("dsmapopen")) $("dsmapopen").onclick = () => X.openDesign(d.uid);
@@ -902,84 +899,6 @@ function rowsUi(e) {
 // Elegir a mano la hilera real de cada hilera del diseño (sirve aunque sus nombres no sean los
 // números reales, p. ej. «Hilera 1…4»): al elegir una, las siguientes sin elegir se llenan con las
 // correlativas del mismo sector, equipo y tramo.
-// ------------------------------------------------------------------ hileras reales de un ensayo con GPS
-// A qué hilera real del predio corresponde cada hilera del ensayo, sin mover su ubicación GPS:
-// d.gps.rows = {predio, keys: [clave de hilera real o null, …]} (la ubicación sigue siendo d.geo; si
-// el largo no calza con las hileras del diseño, se ignora). Se sugiere la más cercana; se corrige a mano.
-export function gpsRowKeys(d, predioCode) {     // las claves guardadas, si sirven para este predio y diseño
-  const g = (d.gps || {}).rows;
-  if (!g || Array.isArray(g) || g.predio !== predioCode || !Array.isArray(g.keys) || g.keys.length !== (d.rows || []).length) return null;
-  return g.keys;
-}
-const toPlanXY = (plan, lat, lon) => [lon * plan.geo.kx - plan.geo.x0, lat * plan.geo.ky - plan.geo.y0];
-function gpsRowLines(d, fp) {              // por hilera del diseño: cabecera y pie en metros del plano
-  const len = {};
-  for (const sh of fp?.shapes || []) len[sh.row] = Math.max(len[sh.row] || 0, sh.u1);
-  return d.rows.map((_, i) => {
-    const v = i * (d.row_gap || fp?.row_gap || 3), at = (u) => toPlanXY(predio.plan, ...toLatLon(d.geo, ...warp(d.geo, i, u, v)));
-    return [at(0), at(len[i] || 0)];
-  });
-}
-export function nearestRow(line, rows) {    // {key, m}: la hilera real más cerca de los dos extremos
-  let best = null;
-  for (const r of rows) {
-    const ax = r.x0, ay = r.y0, bx = r.x1 - r.x0, by = r.y1 - r.y0, L2 = bx * bx + by * by || 1;
-    const dist = ([x, y]) => {
-      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / L2));
-      return Math.hypot(x - (ax + t * bx), y - (ay + t * by));
-    };
-    const m = (dist(line[0]) + dist(line[1])) / 2;
-    if (!best || m < best.m) best = { key: r.key, m };
-  }
-  return best;
-}
-async function gpsRowsUi(e) {
-  const d = e.d, fp = fps.get(d.uid) || await footprint(d);
-  const all = Object.values(rbk).filter((r) => !r.hidden);
-  const lines = gpsRowLines(d, fp);
-  const sug = lines.map((l) => nearestRow(l, all));
-  const saved = gpsRowKeys(d, predio.code);
-  const keys = d.rows.map((_, i) => (saved ? saved[i] ?? null : (sug[i] && sug[i].m <= 3 ? sug[i].key : null)));
-  const label = (k) => { const r = rbk[k]; return r ? `${r.n}${r.ns ? " " + r.ns : ""} · S${r.s} E${r.e} · ${Math.round(+r.L || 0)} m` : "sin elegir"; };
-  const paint = (msg = "") => {
-    const dup = keys.filter((k, i) => k && keys.indexOf(k) !== i);
-    $("dsmapinfo").innerHTML = `<h3>«${esc(d.name)}» · hileras reales</h3>
-      <p class="muted small">El ensayo queda donde lo dejó el GPS; aquí solo se dice sobre qué hilera real del predio está cada una.
-        Se sugiere la más cercana; para cambiarla, escriba su número.</p>
-      <div class="rfrows">${d.rows.map((r, i) => `<div class="sepbox">
-        <div class="sephead"><b>${esc(r.name)}</b> → ${esc(label(keys[i]))}${sug[i] ? ` <span class="muted small">(la más cercana: ${esc(label(sug[i].key))}, a ${mtxt(sug[i].m)} m)</span>` : ""}</div>
-        <div class="sepctl"><span>Hilera real n.º</span><input type="number" placeholder="n.º" data-n="${i}" class="short">
-          <button class="ghost" data-sug="${i}"${sug[i] ? "" : " disabled"}>La más cercana</button><button class="ghost" data-clr="${i}">Ninguna</button></div>
-        <div class="cochips" data-pick="${i}"></div></div>`).join("")}</div>
-      ${dup.length ? `<p class="warn small">Hay hileras del ensayo sobre la misma hilera real: ${esc([...new Set(dup)].map(label).join(", "))}.</p>` : ""}
-      ${msg ? `<p class="small" style="color:#A8184A">${esc(msg)}</p>` : ""}
-      <div class="dsadd"><button class="ghost" id="dsgrcancel">Cancelar</button><button class="primary" id="dsgrok">Guardar</button></div>`;
-    document.querySelectorAll("#dsmapinfo [data-sug]").forEach((b) => (b.onclick = () => { keys[+b.dataset.sug] = sug[+b.dataset.sug].key; paint(); }));
-    document.querySelectorAll("#dsmapinfo [data-clr]").forEach((b) => (b.onclick = () => { keys[+b.dataset.clr] = null; paint(); }));
-    document.querySelectorAll("#dsmapinfo [data-n]").forEach((inp) => (inp.oninput = () => {
-      const i = +inp.dataset.n, n = +inp.value, box = document.querySelector(`#dsmapinfo [data-pick="${i}"]`);
-      const hits = all.filter((r) => r.n === n).slice(0, 8);
-      box.innerHTML = hits.length ? hits.map((r) => `<button class="chip" style="--c:#1F3B2D" data-k="${esc(r.key)}"><span>${esc(label(r.key))}</span></button>`).join("")
-        : (inp.value ? `<span class="muted small">No hay una hilera ${n} en este predio.</span>` : "");
-      box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { keys[i] = b.dataset.k; paint(); }));
-    }));
-    $("dsgrcancel").onclick = () => select(e);
-    $("dsgrok").onclick = async () => {
-      $("dsgrok").disabled = true;
-      let msg2 = "";
-      try {
-        const next = JSON.parse(JSON.stringify(d));
-        if (keys.some(Boolean)) next.gps.rows = { predio: predio.code, keys: [...keys] }; else delete next.gps.rows;
-        const r = await replaceAndSave(e, next);                // la ubicación (geo) no cambia
-        msg2 = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Hileras reales guardadas ✓ (la ubicación GPS no cambió)";
-      } catch (er) { msg2 = er.message; }
-      select(e);
-      if ($("dsmapmsg")) $("dsmapmsg").textContent = msg2;
-    };
-  };
-  paint();
-}
-
 function pickRowsUi(e) {
   const d = e.d, f = d.field || {};
   const keys = d.rows.map((_, i) => (f.keys || [])[i] || null);
