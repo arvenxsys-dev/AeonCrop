@@ -713,6 +713,101 @@ def fit_warnings(r: dict) -> list[str]:
     return [t for t in (r.get("warn"), AL_REVES if r.get("al_reves") else None) if t]
 
 
+# ------------------------------------------------------------------ mover, agregar o quitar hileras
+def _remap_list(lst, order, fill):
+    if not isinstance(lst, list):
+        return lst
+    return [_copy.deepcopy(lst[i]) if i is not None and i < len(lst) else _copy.deepcopy(fill) for i in order]
+
+
+def _remap_index_dict(dd, order):
+    if not isinstance(dd, dict):
+        return dd
+    return {str(new): v for new, i in enumerate(order) if i is not None and str(i) in dd for v in [dd[str(i)]]}
+
+
+def _remap_place(p: dict, order: list) -> None:
+    """geo.adj, geo.pw, field.keys, field.shifts y field.sizes de una ubicación (la actual o gps.before)."""
+    g = p.get("geo")
+    if isinstance(g, dict):
+        if g.get("adj") is not None:
+            g["adj"] = _remap_list(g["adj"], order, [0.0, 0.0, 0.0, 0.0])
+        if g.get("pw") is not None:
+            g["pw"] = _remap_list(g["pw"], order, [])
+    f = p.get("field")
+    if isinstance(f, dict):
+        if f.get("keys") is not None:
+            f["keys"] = _remap_list(f["keys"], order, None)
+        for k in ("shifts", "sizes"):
+            if f.get(k) is not None:
+                f[k] = _remap_index_dict(f[k], order)
+
+
+def remap_rows(d: dict, order: list, rows: list | None = None) -> dict:
+    """Las hileras del diseño cambiaron de lugar, se agregaron o se quitaron: todo lo indexado por
+    hilera las sigue (marcas GPS, geo.adj, geo.pw, field.keys/shifts/sizes, gps.rows y lo mismo
+    en gps.before). Cambia `d` y devuelve {"warnings", "fit", "refit"}.
+
+    order: por cada hilera NUEVA, el índice que tenía antes, o None si es nueva. Las que no
+    aparecen se quitaron. Un índice repetido (hilera duplicada) es una hilera nueva desde la
+    segunda vez: sus marcas no se copian. rows: las hileras ya editadas (una por elemento de order);
+    sin ellas, se reordenan las de d (las nuevas quedan vacías). Si el ensayo estaba ajustado con
+    GPS y quedan marcas, se reajusta conservando cómo estaba antes; si así la Hilera 1 quedaría al
+    este o no se puede, la ubicación queda como está y se avisa."""
+    old = d.get("rows") or []
+    n_old = len(old)
+    seen, clean = set(), []
+    for i in order:
+        if i is not None:
+            i = int(i)
+            if not 0 <= i < n_old:
+                raise ValueError(f"La hilera {i + 1} no existe en el diseño (tiene {n_old}).")
+            if i in seen:
+                i = None                               # duplicada: es nueva
+            else:
+                seen.add(i)
+        clean.append(i)
+    order = clean
+    if rows is not None:
+        if len(rows) != len(order):
+            raise ValueError("Las hileras no calzan con el orden.")
+        d["rows"] = list(rows)
+    else:
+        d["rows"] = [_copy.deepcopy(old[i]) if i is not None else {"name": f"Hilera {k + 1}", "items": []}
+                     for k, i in enumerate(order)]
+    new_of = {i: k for k, i in enumerate(order) if i is not None}
+    g = d.get("gps") or {}                    # sin GPS no se agrega nada: la app mira si «gps» existe
+    ms = []
+    for m in g.get("marks") or []:
+        head, _, rest = str(m.get("key", "")).partition(":")
+        if head.isdigit() and int(head) in new_of:
+            ms.append(dict(m, key=f"{new_of[int(head)]}:{rest}"))
+    if "marks" in g:
+        g["marks"] = sorted(ms, key=lambda m: (int(m["key"].split(":")[0]), m["key"]))
+    _remap_place(d, order)
+    if isinstance(g.get("before"), dict):
+        _remap_place(g["before"], order)
+    if isinstance(g.get("rows"), dict) and isinstance(g["rows"].get("keys"), list):
+        g["rows"]["keys"] = _remap_list(g["rows"]["keys"], order, None)
+    out = {"warnings": [], "fit": None, "refit": False}
+    if g.get("fit") and marks(d):
+        r = compute_fit(d, {})
+        if r and not r.get("al_reves"):
+            if not can_restore(d):
+                remember(d)
+            apply(d, r)
+            g = d["gps"]
+            g.pop("fit_off", None)
+            out.update(fit=r, refit=True)
+            out["warnings"] += [w["text"] for w in r.get("marks_warn") or []]
+        else:
+            out["fit"] = r
+            out["warnings"].append(
+                (AL_REVES if r else "No se pudo volver a ajustar con las marcas que quedan.")
+                + " La ubicación quedó como estaba.")
+    return out
+
+
 def _stored_key(d: dict, key: str) -> str | None:
     """La clave con que está guardada la marca de ese punto (la pedida, o la otra del mismo punto
     si es un límite compartido o un extremo de la hilera), o None si no hay marca."""
@@ -732,6 +827,8 @@ def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
     * «ajustar»: guarda cómo estaba (remember) y lo deja ajustado (apply).
     * «volver»: a como estaba antes del ajuste (restore).
     * «tal_cual»: opts {"full": true/false}: las marcas de parcela tal cual o según su precisión.
+    * «hileras»: opts {"orden": [índice anterior o null por hilera nueva], "rows": [...] (opcional,
+      ya editadas)}: se movieron, agregaron o quitaron hileras (remap_rows).
     * «quitar»: opts {"key"}: quita esa marca.
     * «corregir»: opts {"key", "de", "dn"}: corre la marca de metros al este y dn al norte.
       Las dos aceptan claves de parcela y sus «also»; sin esa marca, ok false y error. Como en la
@@ -753,6 +850,13 @@ def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
         out["ok"] = restore(d)
         if not out["ok"]:
             out["error"] = "No hay una ubicación anterior a la que volver."
+    elif action == "hileras":
+        try:
+            res = remap_rows(d, list(opts.get("orden") or []), opts.get("rows"))
+        except (TypeError, ValueError) as exc:
+            out["error"] = str(exc)
+        else:
+            out.update(ok=True, fit=res["fit"], warnings=res["warnings"], design=T.normalize(d))
     elif action in ("quitar", "corregir"):
         key = _stored_key(d, str(opts.get("key") or ""))
         if key is None:
