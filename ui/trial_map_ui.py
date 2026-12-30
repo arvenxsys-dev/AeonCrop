@@ -251,6 +251,12 @@ class TrialMapScreen(PlScreen):
         self.build()
 
     def build(self):
+        try:                                   # ensayos con marcas GPS que quedaron sin ajustar: se ajustan una vez
+            from ui.gps_fit_ui import autofit_all
+            autofit_all()
+        except Exception as exc:  # noqa: BLE001 (un arreglo de datos nunca debe impedir abrir el mapa)
+            import crashguard
+            crashguard.quiet(exc, "ajuste GPS pendiente")
         body = self.clear()
         self.preds = predios()
         if not self.preds:
