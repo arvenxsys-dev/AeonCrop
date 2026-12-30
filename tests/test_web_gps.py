@@ -67,11 +67,6 @@ def test_webgps_va_en_el_paquete_de_la_web(tmp_path):
     assert "webgps.py" in names and "gps_fit.py" in names
 
 
-def _tiene(action):
-    return "desconocida" not in json.loads(G.fit_json(json.dumps(_diseno()), action, '{"key": "0:head"}'))["error"]
-
-
-@pytest.mark.skipif(not (_tiene("corregir") and _tiene("quitar")), reason="falta unir «corregir» y «quitar» de fit_json (Datos)")
 def test_corregir_y_quitar_marcas_como_las_pide_la_web():
     """trialmap.js manda {key, de, dn} (m al este y al norte) y {key}."""
     import math
