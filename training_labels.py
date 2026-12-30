@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import os
+import threading
 
 CLASSES = [            # (clave, nombre, color): la posición es la tecla en la web (0–9)
     ("yema", "Yema", "#A1887F"),
@@ -165,12 +166,18 @@ def count_text(rec: dict | None, markup: bool = False) -> str:
 
 
 class LabelStore:
-    """Copia local de las marcas (data/training/marcas.json) y su sincronización con Drive."""
+    """Copia local de las marcas (data/training/marcas.json) y su sincronización con Drive.
+
+    La pantalla marca y la sincronización corre en otro hilo sobre la MISMA copia: el candado se
+    toma para leer, juntar y escribir, nunca mientras se habla con Drive. `_gen` cuenta los cambios
+    hechos aquí: lo marcado mientras sube no se da por subido (= cosecha.Store, DesignStore)."""
 
     def __init__(self, data_dir: str):
         self.path = os.path.join(data_dir, "training", DRIVE_FILE)
         self.data = {"version": 1, "classes": [k for k, _, _ in CLASSES], "photos": {}}
         self.dirty = False
+        self._lock = threading.RLock()
+        self._gen = 0
         self.load()
 
     def load(self) -> None:
@@ -183,11 +190,12 @@ class LabelStore:
             pass
 
     def save_local(self) -> None:
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({**self.data, "_dirty": self.dirty}, f, ensure_ascii=False)
-        os.replace(tmp, self.path)
+        with self._lock:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({**self.data, "_dirty": self.dirty}, f, ensure_ascii=False)
+            os.replace(tmp, self.path)
 
     def get(self, name: str) -> dict | None:
         return self.data["photos"].get(name)
@@ -197,28 +205,34 @@ class LabelStore:
         rec["by"] = by
         if rec.get("boxes"):
             rec["empty"] = False
-        self.data["photos"][name] = rec
-        self.dirty = True
-        self.save_local()
+        with self._lock:
+            self.data["photos"][name] = rec
+            self.dirty = True
+            self._gen += 1
+            self.save_local()
 
     def rename(self, old: str, new: str) -> bool:
         """La foto cambió de nombre (p. ej. foto de medición con su tratamiento): sus cajas pasan
         al nombre nuevo; el anterior queda vacío y más reciente (así al juntar con Drive no
         vuelve ni cuenta dos veces)."""
-        rec = self.data["photos"].get(old)
-        if not rec or old == new:
-            return False
-        ts = now_ts()
-        self.data["photos"][new] = dict(rec, ts=ts)
-        self.data["photos"][old] = {"w": rec.get("w", 0), "h": rec.get("h", 0), "boxes": [], "empty": False,
-                                    "ts": ts, "moved": new}
-        self.dirty = True
-        self.save_local()
+        with self._lock:
+            rec = self.data["photos"].get(old)
+            if not rec or old == new:
+                return False
+            ts = now_ts()
+            self.data["photos"][new] = dict(rec, ts=ts)
+            self.data["photos"][old] = {"w": rec.get("w", 0), "h": rec.get("h", 0), "boxes": [], "empty": False,
+                                        "ts": ts, "moved": new}
+            self.dirty = True
+            self._gen += 1
+            self.save_local()
         return True
 
     def totals(self) -> dict[str, int]:
         out = {k: 0 for k, _, _ in CLASSES}
-        for rec in self.data["photos"].values():
+        with self._lock:
+            recs = list(self.data["photos"].values())
+        for rec in recs:
             for b in rec.get("boxes") or []:
                 out[b["c"]] = out.get(b["c"], 0) + 1
         return out
@@ -235,17 +249,24 @@ class LabelStore:
         got = 0
         for f in files:          # marcas.json y, si quedan, los archivos por ensayo de la web v1
             try:
-                got += merge(self.data, json.loads(drive_sync._get(f["id"]).decode("utf-8")))
+                theirs = json.loads(drive_sync._get(f["id"]).decode("utf-8"))
             except ValueError:
                 continue
-        if drop_retired(self.data["photos"]):     # cajas de clases retiradas: fuera, y se sube
-            self.dirty = True
-        if self.dirty or main is None:       # aquí hay marcas nuevas: se sube el total
+            with self._lock:                  # lo marcado mientras bajaba sigue aquí
+                got += merge(self.data, theirs)
+        with self._lock:
+            if drop_retired(self.data["photos"]):     # cajas de clases retiradas: fuera, y se sube
+                self.dirty = True
+                self._gen += 1
+            push, gen = self.dirty or main is None, self._gen
             body = json.dumps({"version": 1, "classes": self.data["classes"], "photos": self.data["photos"]},
-                              ensure_ascii=False).encode("utf-8")
+                              ensure_ascii=False).encode("utf-8") if push else b""
+        if push:                             # aquí hay marcas nuevas: se sube el total
             drive_sync._put(folder, DRIVE_FILE, body, main["id"] if main else None)
-        self.dirty = False
-        self.save_local()
+        with self._lock:
+            if self._gen == gen:             # lo marcado durante la subida queda para la próxima
+                self.dirty = False
+            self.save_local()
         return got
 
 
