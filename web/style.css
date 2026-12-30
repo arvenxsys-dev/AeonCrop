@@ -1047,3 +1047,7 @@ dialog.tlvideo::backdrop { background: rgba(0,0,0,.75); }
 .gpsmk.on { border-color: #1B2A23; background: var(--leaf-soft); }
 .leaflet-tooltip.gpstip { font-size: 11px; padding: 1px 5px; }
 .leaflet-tooltip.gpstip.small { font-size: 10px; padding: 0 3px; opacity: .85; }
+.gpsedit { border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-top: 8px; background: #fff; }
+.gpspad { display: grid; justify-items: center; gap: 4px; margin: 6px 0; }
+.gpspad > div { display: flex; gap: 40px; }
+.gpspad button { min-width: 84px; }
