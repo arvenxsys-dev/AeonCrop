@@ -2,9 +2,14 @@
 import json
 import os
 
+import pytest
+
 import gps_fit as G
 import trial_design as T
-from ui import gps_fit_ui as F
+
+pytest.importorskip("kivy")          # el servidor que compila no trae Kivy
+pytest.importorskip("kivymd")
+from ui import gps_fit_ui as F  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAT, LON = -36.5, -72.1
