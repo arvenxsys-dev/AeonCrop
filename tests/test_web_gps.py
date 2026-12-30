@@ -36,20 +36,27 @@ def test_describe_lista_las_marcas_con_el_nombre_de_gps_fit():
     assert json.loads(webgps.describe(json.dumps({"name": "sin marcas"})))["marks"] == []
 
 
-@pytest.mark.skipif(not (hasattr(G, "restore") and hasattr(G, "remember")), reason="falta unir restore en gps_fit.py (Datos)")
-def test_volver_a_como_estaba_igual_que_la_app():
+def test_volver_tras_ajustar_con_fit_json():
+    """La web ajusta y vuelve con gps_fit.fit_json; describe ve si se puede volver."""
     d = _diseno()
     d["field"] = {"predio": "AM", "keys": ["1", "2"], "head": "N"}
-    G.remember(d)
-    r = G.fit_rows(d)
-    G.apply(d, r)
-    assert json.loads(webgps.describe(json.dumps(d)))["can_restore"]
-    back = json.loads(webgps.restore(json.dumps(d)))
-    esperado = json.loads(json.dumps(d))
-    G.restore(esperado)
-    assert back == esperado and back["field"]["keys"] == ["1", "2"] and back["gps"]["fit_off"]
-    with pytest.raises(ValueError):
-        webgps.restore(json.dumps(back))
+    aj = json.loads(G.fit_json(json.dumps(d), "ajustar"))
+    assert aj["ok"] and json.loads(webgps.describe(json.dumps(aj["design"])))["can_restore"]
+    vu = json.loads(G.fit_json(json.dumps(aj["design"]), "volver"))
+    assert vu["ok"] and vu["design"]["field"]["keys"] == ["1", "2"] and vu["design"]["gps"]["fit_off"]
+    assert not json.loads(webgps.describe(json.dumps(vu["design"])))["can_restore"]
+
+
+def test_la_web_llama_a_fit_json_con_sus_acciones():
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "trialmap.js"),
+               encoding="utf-8").read()
+    worker = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "pdf-worker.js"),
+                  encoding="utf-8").read()
+    assert 'pyimport("gps_fit").fit_json(' in worker
+    for action in ("calcular", "ajustar", "volver", "tal_cual"):
+        assert f'"{action}"' in src, action
+        out = json.loads(G.fit_json(json.dumps(_diseno()), action, "{}"))
+        assert "desconocida" not in out["error"]
 
 
 def test_webgps_va_en_el_paquete_de_la_web(tmp_path):

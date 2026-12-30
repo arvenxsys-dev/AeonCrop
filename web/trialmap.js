@@ -201,7 +201,7 @@ export const isFitted = (d) => !!(d.gps && d.gps.fit);
 export function askReplaceFit(d, what) {        // true si se puede seguir
   if (!isFitted(d)) return true;
   return confirm(`«${d.name}» está ubicado con GPS en terreno (${(d.gps.marks || []).length} marcas).\n\n¿${what}?\n\n`
-    + "Las marcas no se borran: para volver, ajuste el ensayo a sus marcas (por ahora, en el teléfono).");
+    + "Las marcas no se borran: para volver, ajuste el ensayo a sus marcas («📡 Ajustar a sus marcas»).");
 }
 export function releaseFit(d) {                 // antes de cambiar la ubicación (con la de ahora intacta)
   if (!isFitted(d)) return false;
@@ -472,8 +472,9 @@ async function markList(e) {
       `<div class="gpsrow"><b>${esc((d.rows[r] || {}).name || "Otras")}</b>${ms.map((m) =>
         `<button class="gpsmk${m.key === markSel ? " on" : ""}" data-k="${esc(m.key)}"><span>${esc(m.label.replace(/ · [^·]*$/, ""))}</span>
           <em>${acc(m.acc)}${m.n ? ` · ${m.n} lect.` : ""}${m.edited ? " · corregida" : ""}</em></button>`).join("")}</div>`).join("")}</div>
-    ${info.can_restore ? `<div class="dsadd"><button class="ghost" id="dsgpsback">↶ Volver a como estaba</button></div>
-      <p class="muted small">Deja la ubicación de antes del ajuste; las marcas quedan.</p>` : ""}`;
+    <div class="dsadd"><button class="primary" id="dsgpsfit">📡 Ajustar a sus marcas</button>
+      ${info.can_restore ? `<button class="ghost" id="dsgpsback">↶ Volver a como estaba</button>` : ""}</div>
+    ${info.can_restore ? `<p class="muted small">«Volver» deja la ubicación de antes del ajuste; las marcas quedan.</p>` : ""}`;
   box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
     markSel = b.dataset.k;
     const m = info.marks.find((x) => x.key === markSel);
@@ -481,13 +482,107 @@ async function markList(e) {
     draw(e); markList(e);
   }));
   if ($("dsgpsback")) $("dsgpsback").onclick = () => restoreFit(e);
+  $("dsgpsfit").onclick = () => askReplaceFitForAdjust(e) && fitUi(e);
+}
+// gps_fit.fit_json (Pyodide): «calcular», «ajustar», «volver» y «tal_cual»; la web no repite su lógica.
+async function gpsFit(d, action, opts = {}) {
+  const r = await py("gps_fit", [JSON.stringify(d), action, JSON.stringify(opts)]);
+  return typeof r === "string" ? JSON.parse(r) : r;
+}
+const againUids = new Set();        // ya se ajustó en esta visita: «volver» sigue llegando al principio
+// Ajustar sobre otra ubicación que no es de GPS (hileras del plano o a mano) la reemplaza: se avisa,
+// y «Volver a como estaba» la recupera.
+function askReplaceFitForAdjust(e) {
+  const d = e.d;
+  if (isFitted(d) || !(d.geo || d.field)) return true;
+  return confirm(`¿Ajustar «${d.name}» a sus marcas GPS? Reemplaza la ubicación de ahora; queda guardada y se recupera con «Volver a como estaba».`);
+}
+// Dónde están hoy los extremos de cada hilera, si el ensayo sigue las hileras del plano (= field_link).
+function fieldEnds(d, fp) {
+  const ls = fieldLines(d);
+  if (!ls || !fp) return null;
+  const ks = rowScales(ls, fp, d), len = {};
+  for (const sh of fp.shapes || []) len[sh.row] = Math.max(len[sh.row] || 0, sh.u1);
+  const out = {};
+  ls.forEach(([cx, cy, ux, uy], i) => {
+    const mv = rowShift(d, i), at = (u) => ll(predio.plan, cx + ux * (u * ks[i] + mv), cy + uy * (u * ks[i] + mv));
+    out[`${i}:head`] = at(0);
+    if (len[i] > 0) out[`${i}:tail`] = at(len[i]);
+  });
+  return out;
+}
+const mtxt = (v) => (+v || 0).toFixed(2).replace(".", ",");
+// Muestra el ajuste antes de guardarlo (dibujado en el mapa); «Guardar» lo deja como en la app.
+async function fitUi(e) {
+  const d = e.d, uid = d.uid;
+  const fp0 = fps.get(uid) || await footprint(d);
+  let work = JSON.parse(JSON.stringify(d));                    // aquí se prueba «tal cual» sin guardar
+  const ends = d.field ? fieldEnds(d, fp0) : null;
+  const opts = () => ({ ...(ends ? { ends } : {}), again: againUids.has(uid) });
+  const restoreDraw = () => { fps.set(uid, fp0); const l = layers.get(uid); if (l) { l.group.remove(); layers.delete(uid); } draw(e); };
+  let res = null;
+  const show = async () => {
+    $("dsmapinfo").innerHTML = `<h3>Ajustar «${esc(d.name)}» a sus marcas</h3><p class="muted">Calculando…</p>`;
+    try { res = await gpsFit(work, "calcular", opts()); } catch (er) { res = { ok: false, error: er.message }; }
+    if (!res.ok) {
+      $("dsmapinfo").innerHTML = `<h3>Ajustar «${esc(d.name)}» a sus marcas</h3><p class="warn">${esc(res.error || "No se pudo ajustar.")}</p>
+        <div class="dsadd"><button class="ghost" id="dsfitno">Volver</button></div>`;
+      $("dsfitno").onclick = () => { restoreDraw(); select(e); };
+      return;
+    }
+    const f = res.fit;
+    const prev = { ...work, geo: f.geo, row_gap: f.row_gap, field: null, map_off: undefined };
+    fps.set(uid, await footprint(prev));
+    const l = layers.get(uid);
+    if (l) { l.group.remove(); layers.delete(uid); }
+    draw({ ...e, d: prev });
+    const info_ = gpsInfo.get(uid)?.info, label = (k) => (info_?.marks || []).find((m) => m.key === k)?.label || k;
+    const res_ = Object.entries(f.res || {}).filter(([, v]) => v > 0);
+    $("dsmapinfo").innerHTML = `<h3>Ajustar «${esc(d.name)}» a sus marcas</h3>
+      <p class="small">Así quedaría (dibujado en el mapa). Error medio: <b>±${mtxt(f.rms)} m</b>.
+        Se calculó: ${esc((f.solved || []).join(", "))}.</p>
+      ${(res.warnings || []).map((w) => `<p class="warn small">⚠ ${esc(w)}</p>`).join("")}
+      ${f.rows?.length ? `<div class="label">LARGO DE CADA HILERA</div><div class="gpslist">${f.rows.map((r) =>
+        `<div class="gpsrow"><span>${esc(r.name)}: <b>${mtxt(r.m).replace(/,?0+$/, "")} m</b> (diseño ${mtxt(r.design).replace(/,?0+$/, "")} m)${r.marked ? "" : " · sin marcar"}</span></div>`).join("")}</div>` : ""}
+      ${f.pieces?.length ? `<div class="label">MARCAS DE PARCELA: CUÁNTO SE CORRE CADA UNA</div><div class="gpslist">${f.pieces.map((p) =>
+        `<div class="gpsrow"><span>${esc(p.label)}: pedía ${mtxt(p.asked)} m · ${p.used ? `se corrió ${mtxt(p.applied)} m` : "<b>no se usó</b>"}</span></div>`).join("")}</div>
+        <label class="cacheck"><input type="checkbox" id="dsfitfull"${res.full ? " checked" : ""}> Usar las marcas de parcela tal cual (si no, según su precisión)</label>` : ""}
+      ${res_.length ? `<details><summary class="small">Distancia de cada marca a su punto (${res_.length})</summary><div class="gpslist">${res_.map(([k, v]) =>
+        `<div class="gpsrow"><span>${esc(label(k))}: ${mtxt(v)} m</span></div>`).join("")}</div></details>` : ""}
+      <div class="dsadd"><button class="ghost" id="dsfitno">Cancelar</button><button class="primary" id="dsfitok">Guardar el ajuste</button></div>`;
+    $("dsfitno").onclick = () => { restoreDraw(); select(e); };
+    if ($("dsfitfull")) $("dsfitfull").onchange = async (ev) => {
+      const t = await gpsFit(work, "tal_cual", { full: ev.target.checked });
+      if (t.ok) work = t.design;
+      show();
+    };
+    $("dsfitok").onclick = async () => {
+      if (f.al_reves && !confirm(`${res.warnings.find((w) => /al revés/.test(w)) || "La Hilera 1 queda al este."}\n\n¿Guardar igual?`)) return;
+      $("dsfitok").disabled = true;
+      try {
+        const a = await gpsFit(work, "ajustar", opts());
+        if (!a.ok) throw new Error(a.error || "No se pudo ajustar.");
+        for (const k of Object.keys(d)) if (!(k in a.design)) delete d[k];
+        Object.assign(d, a.design);
+        againUids.add(uid);
+        fps.set(uid, await footprint(d));
+        const r = await X.save(e);
+        $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : `Ajustado a sus marcas ✓ (±${mtxt(f.rms)} m)`;
+      } catch (er) { $("dsmapmsg").textContent = er.message; fps.set(uid, fp0); }
+      const l2 = layers.get(uid);
+      if (l2) { l2.group.remove(); layers.delete(uid); }
+      draw(e); paintAll(); select(e);
+    };
+  };
+  show();
 }
 async function restoreFit(e) {
   const d = e.d;
   if (!confirm(`¿Volver «${d.name}» a como estaba antes de ajustarlo a sus marcas? Las marcas no se borran.`)) return;
   try {
-    const got = await py("gps_restore", [JSON.stringify(d)]);
-    const back = typeof got === "string" ? JSON.parse(got) : got;
+    const got = await gpsFit(d, "volver", { again: againUids.has(d.uid) });
+    if (!got.ok) throw new Error(got.error || "No se pudo volver.");
+    const back = got.design;
     for (const k of Object.keys(d)) if (!(k in back)) delete d[k];
     Object.assign(d, back);
     fps.delete(d.uid); fps.set(d.uid, await footprint(d));
