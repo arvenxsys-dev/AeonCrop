@@ -776,13 +776,14 @@ def remap_rows(d: dict, order: list, rows: list | None = None) -> dict:
         d["rows"] = [_copy.deepcopy(old[i]) if i is not None else {"name": f"Hilera {k + 1}", "items": []}
                      for k, i in enumerate(order)]
     new_of = {i: k for k, i in enumerate(order) if i is not None}
-    g = d.setdefault("gps", {})
+    g = d.get("gps") or {}                    # sin GPS no se agrega nada: la app mira si «gps» existe
     ms = []
     for m in g.get("marks") or []:
         head, _, rest = str(m.get("key", "")).partition(":")
         if head.isdigit() and int(head) in new_of:
             ms.append(dict(m, key=f"{new_of[int(head)]}:{rest}"))
-    g["marks"] = sorted(ms, key=lambda m: (int(m["key"].split(":")[0]), m["key"]))
+    if "marks" in g:
+        g["marks"] = sorted(ms, key=lambda m: (int(m["key"].split(":")[0]), m["key"]))
     _remap_place(d, order)
     if isinstance(g.get("before"), dict):
         _remap_place(g["before"], order)
