@@ -11,6 +11,7 @@ Mapa de ensayos, la app y la web.
 """
 from __future__ import annotations
 
+import copy
 import math
 import time
 
@@ -31,9 +32,58 @@ from ui import zone_alerts as Z
 from ui.trial_map_ui import TrialMap, _store, field_rows, in_predio, predios, to_latlon, to_plan
 
 GREEN = "#1F3B2D"
+PLACEMENT = ("geo", "row_gap", "field", "map_off")      # lo que cambia al ajustar con las marcas
 BERRY = "#A8184A"
 BLUE = "#2F7BEA"
 MARK_SECS = 30           # tiempo sugerido quieto en cada punto
+
+
+def compute_fit(d: dict, ends: dict, mode: str = "") -> dict | None:
+    """El ajuste del ensayo `d` a sus marcas (sin guardar). ends: dónde están hoy los extremos de las hileras."""
+    if not mode:                              # solo inicios: el ensayo entero se corre a ellos
+        mode = "rows" if any(k.endswith(":tail") or ":p:" in k for k in G.marks(d)) else "whole"
+    # «Todo parejo» en un ensayo sobre las hileras del plano: parte de cómo está dibujado
+    one_end = len({k.split(":")[1] for k in G.marks(d)}) == 1
+    return G.fit_rows(d, ends=ends) if mode == "rows" else G.fit(placed(d, ends), move_only=bool(ends) and one_end)
+
+
+def placed(d: dict, ends: dict) -> dict:
+    """El diseño con su ubicación actual en «geo» (si sigue las hileras del plano, la de esas)."""
+    if d.get("field") and ends:
+        cur = G.fit(d, {k: {"lat": p[0], "lon": p[1], "acc": 1.0} for k, p in ends.items()})
+        if cur:
+            return dict(d, geo=cur["geo"], row_gap=cur["row_gap"])
+    return d
+
+
+def pending_fit(d: dict) -> bool:
+    """Tiene marcas GPS pero nunca se ajustó a ellas (y la persona no lo deshizo a propósito)."""
+    g = d.get("gps") or {}
+    return bool(d.get("rows") and G.marks(d) and not g.get("fit") and not g.get("fit_off"))
+
+
+def autofit_all() -> int:
+    """Ajusta, una vez, los ensayos con marcas GPS que quedaron sin ajustar (el ajuste se había visto pero no
+    guardado). Devuelve cuántos. Nunca toca los que la persona dejó «como estaban» a propósito."""
+    import field_link as F
+    st, n, prs = _store(), 0, predios()
+    for d in st.all():
+        if not pending_fit(d):
+            continue
+        pred = next((p for p in prs if in_predio(d, p)), None)
+        ends = {}
+        if d.get("field") and pred:
+            pairs = F.row_ends(d, field_rows(pred["code"]))
+            ends = {f"{i}:{e}": to_latlon(pred["plan"], *xy) for i, pair in enumerate(pairs or []) for e, xy in zip(G.ENDS, pair)}
+        elif not d.get("field"):
+            ends = G.current_ends(d)
+        r = compute_fit(d, ends)
+        if not r or r.get("al_reves"):
+            continue
+        G.apply(d, r)
+        st.save(T.normalize(d))
+        n += 1
+    return n
 
 
 def _acc_color(acc):
@@ -169,7 +219,9 @@ class GpsFitScreen(PlScreen):
         self.me = None
         self.fixes = []          # lecturas de la marca en curso: (lat, lon, precisión, t)
         self.marking = None      # clave de la marca en curso
-        self.preview = None      # resultado del ajuste aún sin guardar
+        self.preview = None      # resultado del último ajuste
+        self.saved = False       # ese ajuste ya quedó guardado en el ensayo
+        self._undo = None        # cómo estaba el ensayo antes de ajustarlo (para «Volver a como estaba»)
         self.walk_lbl = None
         self._walk_msg = ""
         self._pending = {}       # marcas del recorrido a las que aún faltan lecturas de después
@@ -179,12 +231,22 @@ class GpsFitScreen(PlScreen):
         self._centered = False
         self.build()
         self.start_gps()
+        if getattr(self, "map", None) is not None and pending_fit(getattr(self, "d", None) or {}):
+            Clock.schedule_once(lambda *_: self._heal(), .4)
+
+    def _heal(self):
+        """Marcas guardadas pero ensayo sin ajustar (se vio el ajuste y no se guardó): se ajusta ahora."""
+        if pending_fit(self.d):
+            self.do_fit()
+            app().toast("Ensayo ajustado con las marcas que ya tenía")
 
     def on_enter(self, *_):
         if Z.prefs()["on"]:
             Z.keep_awake(True)               # con la pantalla apagada no hay avisos
 
     def on_leave(self, *_):
+        if self.preview and not self.saved:
+            app().toast("El ajuste no se guardó: vuelva a «Ajustar» para guardarlo")
         self._walk_flush()
         self.stop_gps()
         Z.keep_awake(False)
@@ -421,7 +483,8 @@ class GpsFitScreen(PlScreen):
         if self.preview:
             r = self.preview
             k = card()
-            k.add_widget(lbl("Ajuste con las marcas GPS (sin guardar)", 15, True, GREEN))
+            k.add_widget(lbl("Ajuste con las marcas GPS (guardado en el ensayo)" if self.saved
+                             else "Ajuste con las marcas GPS (sin guardar)", 15, True, GREEN))
             g = r["geo"]
             per_row = "rows" in r
             if per_row:
@@ -454,7 +517,11 @@ class GpsFitScreen(PlScreen):
             if self._ends() or len({key.split(":")[1] for key in ms}) == 2:
                 k.add_widget(pills_row([("Cada hilera a sus marcas", lambda: self.set_mode("rows"), per_row, None, GREEN),
                                         ("Todo parejo", lambda: self.set_mode("whole"), not per_row, None, GREEN)], 34))
-            k.add_widget(buttons([("Guardar ubicación", self.save_fit, "d"), ("Cancelar", self.cancel_fit, "g")], 44))
+            if self.saved:
+                k.add_widget(buttons([("Volver a como estaba", self.undo_fit, "g")], 44) if self._undo is not None
+                             else lbl("Queda guardado: al abrir la app el ensayo sigue así.", 12.5, False, theme.MUTED))
+            else:
+                k.add_widget(buttons([("Guardar ubicación", self.save_fit, "d"), ("Cancelar", self.cancel_fit, "g")], 44))
             P.add_widget(k)
         wc = self._walk_card()
         self._walk_box.clear_widgets()
@@ -831,6 +898,7 @@ class GpsFitScreen(PlScreen):
             self.save()
             self.preview = None
             self.refresh()
+            self._refit_if_applied()
         confirm("Quitar marca", f"¿Quitar la marca «{t['label']}»?", [("CANCELAR", None), ("QUITAR", go)])
 
     def nudge_dialog(self, key):
@@ -874,6 +942,8 @@ class GpsFitScreen(PlScreen):
                     pass
             dlg.dismiss()
             self.refresh()
+            if save:
+                self._refit_if_applied()
         from ui.common import dialog_bg
         dlg = MDDialog(title=f"Corregir: {t['label']}", type="custom", content_cls=box, auto_dismiss=False,
                        md_bg_color=dialog_bg(),
@@ -887,33 +957,59 @@ class GpsFitScreen(PlScreen):
 
     def do_fit(self, mode=""):
         ends = self._ends()
-        if not mode:                          # solo inicios: el ensayo entero se corre a ellos
-            mode = "rows" if any(k.endswith(":tail") for k in G.marks(self.d)) else "whole"
-        # «Todo parejo» en un ensayo sobre las hileras del plano: parte de cómo está dibujado
-        one_end = len({k.split(":")[1] for k in G.marks(self.d)}) == 1
-        r = G.fit_rows(self.d, ends=ends) if mode == "rows" else G.fit(self._placed(ends), move_only=bool(ends) and one_end)
+        r = compute_fit(self.d, ends, mode)
         if not r:
             app().toast("Marque al menos un punto")
             return
         if len(G.marks(self.d)) == 1 and not ends:
             app().toast("Con 1 marca solo se mueve: ubique antes el ensayo en el mapa o marque otro punto")
         self.preview = r
+        self.saved = False
         if r.get("al_reves"):
-            app().toast("Revise las marcas: la Hilera 1 quedaría al este")
+            app().toast("Revise las marcas: la Hilera 1 quedaría al este. El ajuste no se guardó")
+        else:
+            self._auto_save(r)
         self.refresh()
         Clock.schedule_once(lambda *_: self.show_trial(), 0)
 
-    def _placed(self, ends) -> dict:
-        """El diseño con su ubicación actual en «geo» (si sigue las hileras del plano, la de esas)."""
-        if self.d.get("field") and ends:
-            cur = G.fit(self.d, {k: {"lat": p[0], "lon": p[1], "acc": 1.0} for k, p in ends.items()})
-            if cur:
-                return dict(self.d, geo=cur["geo"], row_gap=cur["row_gap"])
-        return self.d
+    def _auto_save(self, r):
+        """El ajuste con las marcas se guarda solo: si no, al volver a abrir la app el ensayo quedaba como antes.
+        Se recuerda cómo estaba para poder volver («Volver a como estaba»)."""
+        if self._undo is None:
+            self._undo = {k: copy.deepcopy(self.d[k]) for k in PLACEMENT if k in self.d}
+        G.apply(self.d, r)
+        self.d.get("gps", {}).pop("fit_off", None)
+        self.save()
+        self.saved = True
+
+    def undo_fit(self):
+        """Deja el ensayo como estaba antes de ajustarlo con las marcas (las marcas siguen guardadas)."""
+        if self._undo is None:
+            return
+        for k in PLACEMENT:
+            self.d.pop(k, None)
+        self.d.update(copy.deepcopy(self._undo))
+        g = self.d.setdefault("gps", {})
+        g.pop("fit", None)
+        g["fit_off"] = True                  # no volver a ajustarlo solo al abrir
+        self._undo = None
+        self.preview = None
+        self.saved = False
+        self.save()
+        app().toast("Ensayo como estaba antes del ajuste")
+        self.refresh()
+
+    def _refit_if_applied(self):
+        """Cambió una marca de un ensayo ya ajustado (corregida o quitada): el ajuste la sigue."""
+        if (self.d.get("gps") or {}).get("fit") and G.marks(self.d):
+            self.preview = None
+            self.do_fit()
 
     def save_fit(self):
         G.apply(self.d, self.preview)
+        self.d.get("gps", {}).pop("fit_off", None)
         self.preview = None
+        self.saved = True
         self.save()
         app().toast("Ensayo ubicado con GPS")
         self.refresh()
