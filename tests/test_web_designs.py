@@ -84,23 +84,37 @@ console.log(JSON.stringify(out));""")
     assert not pending and not g.get("fit")
 
 
-def test_no_se_mueven_hileras_de_un_ensayo_con_marcas_gps(tmp_path):
-    """designs.js: mover, agregar, duplicar o quitar hileras dejaría las marcas GPS (guardadas por
-    posición) en la hilera equivocada: con marcas, rowsLocked avisa y la acción no sigue."""
+def test_cambiar_hileras_lleva_las_marcas_gps(tmp_path):
+    """designs.js: mover, agregar, duplicar o quitar hileras manda a gps_fit.fit_json («hileras») de
+    dónde viene cada una (orden), con los ejemplos de Datos; las marcas siguen a su hilera."""
+    import gps_fit as G
+    import trial_design as T
     src = open(os.path.join(ROOT, "web", "designs.js"), encoding="utf-8").read()
-    # cada cambio en el orden o la cantidad de hileras pasa antes por rowsLocked
-    for guard in ("from === i || rowsLocked(d)) return;", "add.onclick = () => { if (rowsLocked(d)) return;",
-                  "addB.onclick = () => {\n    if (rowsLocked(d)) return;", "rowsLocked(cur)) return;\n    [cur.rows",
-                  '$("dsrowdup").onclick = () => {\n    if (rowsLocked(cur)) return;',
-                  '$("dsrowdel").onclick = () => {\n    if (rowsLocked(cur)) return;'):
-        assert guard in src, guard
-    js = tmp_path / "l.mjs"
+    assert src.count("d.rows.splice(") == 0 and src.count("cur.rows.splice(") == 0     # todo pasa por editRows
+    for call in ("ROW_OPS.move(from, i)", "ROW_OPS.insert(d.rows.length", "ROW_OPS.insert(i, row)", "ROW_OPS.swap(a, j)",
+                 "ROW_OPS.dup(a, r)", "ROW_OPS.del(a)", '"hileras", JSON.stringify({ orden, rows })'):
+        assert call in src, call
+    casos = [["move", [3, 0]], ["dup", [1, "C"]], ["insert", [4, "N"]], ["swap", [0, 1]], ["del", [2]]]
+    js = tmp_path / "o.mjs"
     js.write_text("""globalThis.window = {}; globalThis.document = { getElementById: () => ({}) };
-const avisos = []; globalThis.alert = (m) => avisos.push(m);
 const DS = await import(%s);
-const r = [DS.rowsLocked({ name: "A", gps: { marks: [{ key: "0:head" }, { key: "1:tail" }] } }),
-  DS.rowsLocked({ name: "B", gps: { marks: [] } }), DS.rowsLocked({ name: "C" }), DS.rowsLocked(null)];
-console.log(JSON.stringify({ r, avisos }));""" % json.dumps("file://" + os.path.join(ROOT, "web", "designs.js")))
+const out = %s.map(([op, args]) => { const rows = ["A", "B", "C", "D"], orden = [0, 1, 2, 3];
+  DS.ROW_OPS[op](...args)(rows, orden); return { rows, orden }; });
+console.log(JSON.stringify(out));""" % (json.dumps("file://" + os.path.join(ROOT, "web", "designs.js")), json.dumps(casos)))
     out = json.loads(subprocess.run([NODE, str(js)], capture_output=True, text=True, check=True).stdout)
-    assert out["r"] == [True, False, False, False]
-    assert len(out["avisos"]) == 1 and "2 marcas GPS" in out["avisos"][0] and "hilera equivocada" in out["avisos"][0]
+    assert [o["orden"] for o in out] == [[3, 0, 1, 2], [0, 1, 1, 2, 3], [0, 1, 2, 3, None], [1, 0, 2, 3], [0, 1, 3]]
+    assert [o["rows"] for o in out][:3] == [["D", "A", "B", "C"], ["A", "B", "C", "C", "D"], ["A", "B", "C", "D", "N"]]
+    d = T.new_design("Con marcas", rows=4)
+    for i, r in enumerate(d["rows"]):
+        r["items"] = [{"t": "plot", "code": "A", "rep": 0, "holes": 40 + i, "plants": 40}]
+    d["treatments"] = [{"code": "A"}]
+    d = T.normalize(d)
+    for i in range(4):
+        G.set_mark(d, f"{i}:head", {"lat": -39 - i / 1e4, "lon": -73.0, "acc": .5, "n": 3})
+    r = json.loads(G.fit_json(json.dumps(d), "hileras", json.dumps({"orden": out[0]["orden"],
+                                                                     "rows": [d["rows"][k] for k in out[0]["orden"]]})))
+    assert r["ok"] and [m["lat"] for m in G.marks(r["design"]).values()] == [-39 - k / 1e4 for k in out[0]["orden"]]
+    # sin marcas también pasa por «hileras»: corrige field.keys, shifts y sizes
+    f = dict(d, gps=None, field={"predio": "AM", "keys": ["a", "b", "c", "d"], "head": "N", "shifts": {"0": 1.5}})
+    r = json.loads(G.fit_json(json.dumps(f), "hileras", json.dumps({"orden": out[2]["orden"], "rows": f["rows"] + [{"name": "N", "items": []}]})))
+    assert r["ok"] and r["design"]["field"]["keys"] == ["a", "b", "c", "d", None] and r["design"]["field"]["shifts"] == {"0": 1.5}
