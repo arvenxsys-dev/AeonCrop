@@ -231,10 +231,11 @@ async function saveNow(entry, quiet, opts) {
     if (r.d !== entry.d) { replaceIn(entry.d, r.d); result = "merged"; if (entry.d === cur) drawSoon(); }
   }
   entry.d.updated = now();
-  const blob = new Blob([JSON.stringify(entry.d)], { type: "application/json" });
+  const sent = JSON.stringify(entry.d);       // lo que se edite mientras sube no cuenta como subido
+  const blob = new Blob([sent], { type: "application/json" });
   if (entry.id) await X.updateFile(entry.id, blob, "application/json");
   else entry.id = await X.upload(await dirId(), `${entry.d.uid}.json`, blob, "application/json");
-  withBase(entry);
+  entry.base = sent;
   if (!quiet) $("dsmsg").textContent = result === "merged" ? "Guardado en Drive ✓ (con la ubicación GPS hecha en el teléfono)" : "Guardado en Drive ✓";
   return result;
 }
