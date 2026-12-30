@@ -472,6 +472,7 @@ async function markList(e) {
       `<div class="gpsrow"><b>${esc((d.rows[r] || {}).name || "Otras")}</b>${ms.map((m) =>
         `<button class="gpsmk${m.key === markSel ? " on" : ""}" data-k="${esc(m.key)}"><span>${esc(m.label.replace(/ · [^·]*$/, ""))}</span>
           <em>${acc(m.acc)}${m.n ? ` · ${m.n} lect.` : ""}${m.edited ? " · corregida" : ""}</em></button>`).join("")}</div>`).join("")}</div>
+    ${markEditor(info)}
     <div class="dsadd"><button class="primary" id="dsgpsfit">📡 Ajustar a sus marcas</button>
       ${info.can_restore ? `<button class="ghost" id="dsgpsback">↶ Volver a como estaba</button>` : ""}</div>
     ${info.can_restore ? `<p class="muted small">«Volver» deja la ubicación de antes del ajuste; las marcas quedan.</p>` : ""}`;
@@ -482,7 +483,50 @@ async function markList(e) {
     draw(e); markList(e);
   }));
   if ($("dsgpsback")) $("dsgpsback").onclick = () => restoreFit(e);
+  box.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => { markStep = +b.dataset.step; markList(e); }));
+  box.querySelectorAll("[data-mv]").forEach((b) => (b.onclick = () => {
+    const [de, dn] = b.dataset.mv.split(",").map((x) => +x * markStep);
+    editMark(e, "corregir", { key: markSel, de, dn }, `Marca corrida ${Math.round(markStep * 100)} cm ✓`);
+  }));
+  if ($("dsgpsdel")) $("dsgpsdel").onclick = () => {
+    const m = info.marks.find((x) => x.key === markSel);
+    if (m && confirm(`¿Quitar la marca «${m.label}»? Se borra en el ensayo (también en el teléfono al sincronizar).`)) {
+      editMark(e, "quitar", { key: markSel }, "Marca quitada ✓").then(() => { markSel = null; });
+    }
+  };
   $("dsgpsfit").onclick = () => askReplaceFitForAdjust(e) && fitUi(e);
+}
+// Corregir la marca elegida (de a 10 o 50 cm, con botones: no se arrastra, es fácil moverla sin
+// querer) o quitarla. Lo hace gps_fit.fit_json («corregir» {key, de, dn}, «quitar» {key}).
+let markStep = .1;
+function markEditor(info) {
+  const m = markSel && info.marks.find((x) => x.key === markSel);
+  if (!m) return "";
+  const arrow = (t, de, dn) => `<button class="ghost" data-mv="${de},${dn}" title="${t}">${t}</button>`;
+  return `<div class="gpsedit"><div class="label">CORREGIR «${esc(m.label)}»</div>
+    <div class="cochips">${[[.1, "10 cm"], [.5, "50 cm"]].map(([v, t]) =>
+      `<button class="chip${markStep === v ? " on" : ""}" style="--c:#1F3B2D" data-step="${v}"><span>${t}</span></button>`).join("")}</div>
+    <div class="gpspad">${arrow("↑ Norte", 0, 1)}<div>${arrow("← Oeste", -1, 0)}${arrow("Este →", 1, 0)}</div>${arrow("↓ Sur", 0, -1)}</div>
+    <div class="dsadd"><button class="ghost danger" id="dsgpsdel">Quitar esta marca</button></div>
+    <p class="muted small">Después de corregir marcas, vuelva a «Ajustar a sus marcas» para que el ensayo las siga.</p></div>`;
+}
+async function editMark(e, action, opts, ok) {
+  const d = e.d, snap = JSON.stringify(d);
+  let msg = "";
+  try {
+    const got = await gpsFit(d, action, opts);
+    if (!got.ok) {
+      throw new Error(/desconocida/i.test(got.error || "") ? "Corregir y quitar marcas desde la web llega pronto: por ahora, en el teléfono."
+        : got.error || "No se pudo cambiar la marca.");
+    }
+    for (const k of Object.keys(d)) if (!(k in got.design)) delete d[k];
+    Object.assign(d, got.design);
+    const r = await X.save(e);
+    msg = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : ok;
+  } catch (er) { msg = er.message; putBack(d, snap); }
+  draw(e);
+  await markList(e);
+  if ($("dsmapmsg")) $("dsmapmsg").textContent = msg;
 }
 // gps_fit.fit_json (Pyodide): «calcular», «ajustar», «volver» y «tal_cual»; la web no repite su lógica.
 async function gpsFit(d, action, opts = {}) {
