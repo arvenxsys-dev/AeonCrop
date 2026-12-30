@@ -192,6 +192,25 @@ async function plantasTrials(code) {
 }
 const allEntries = () => [...X.entries(), ...extra];
 
+// ------------------------------------------------------------------ ubicado con GPS (= ui/gps_fit_ui.py)
+// Un ensayo ajustado a sus marcas GPS (gps.fit) no se reubica sin avisar. Al reemplazar su ubicación
+// queda guardada la de antes (gps.before) y se marca gps.fit_off, como restore() en la app: si no,
+// la app cree que sigue ajustado o lo vuelve a ajustar sola al abrir el mapa.
+export const PLACEMENT = ["geo", "row_gap", "field", "map_off"];
+export const isFitted = (d) => !!(d.gps && d.gps.fit);
+export function askReplaceFit(d, what) {        // true si se puede seguir
+  if (!isFitted(d)) return true;
+  return confirm(`«${d.name}» está ubicado con GPS en terreno (${(d.gps.marks || []).length} marcas).\n\n¿${what}? `
+    + "La ubicación con GPS queda guardada en el ensayo y las marcas no se borran.");
+}
+export function releaseFit(d) {                 // antes de cambiar la ubicación (con la de ahora intacta)
+  if (!isFitted(d)) return false;
+  d.gps.before = Object.fromEntries(PLACEMENT.filter((k) => d[k] != null).map((k) => [k, JSON.parse(JSON.stringify(d[k]))]));
+  delete d.gps.fit;
+  d.gps.fit_off = true;
+  return true;
+}
+
 // ------------------------------------------------------------------ geometría (= trial_design.py)
 // Hacia dónde siguen las hileras (= trial_design.default_side): con el norte arriba, la Hilera 1 es
 // la más al oeste. Solo si las hileras corren casi exactamente de este a oeste (menos de
@@ -535,6 +554,8 @@ function info(e = null, sh = null) {
     const fp = fps.get(d.uid) || await footprint(d);
     const o = autoOption(d, Object.values(rbk), Math.max(0, ...fp.shapes.map((sh) => sh.u1)));
     if (!o) { $("dsmapmsg").textContent = "Anote su sector y equipo de riego (en el diseño) para ubicarlo solo"; return; }
+    if (!askReplaceFit(d, "Reposicionarlo por su sector y equipo")) return;
+    releaseFit(d);
     delete d.geo; delete d.map_off;
     d.field = { predio: predio.code, keys: [...o.keys], head: d.head || "N", shift: 0, shifts: {}, auto: true };
     draw(e); paintAll();
@@ -542,7 +563,8 @@ function info(e = null, sh = null) {
     select(e);
   };
   if ($("dsmapoff")) $("dsmapoff").onclick = async () => {
-    if (!confirm(`¿Quitar «${d.name}» del mapa? El diseño no se borra; queda sin ubicar.`)) return;
+    if (isFitted(d) ? !askReplaceFit(d, "Quitarlo del mapa") : !confirm(`¿Quitar «${d.name}» del mapa? El diseño no se borra; queda sin ubicar.`)) return;
+    releaseFit(d);
     delete d.geo; d.field = null; d.map_off = true;
     const l = layers.get(d.uid);
     if (l) { l.group.remove(); layers.delete(d.uid); }
@@ -550,9 +572,9 @@ function info(e = null, sh = null) {
     sel = null; draw(e); paintAll(); info();
   };
   $("dsmapall").onclick = () => { sel = null; paintAll(); fitAll(); info(); };
-  if ($("dsmapfield")) $("dsmapfield").onclick = () => fieldUi(e);
-  if ($("dsmappick")) $("dsmappick").onclick = () => pickRowsUi(e);
-  if ($("dsmapplace")) $("dsmapplace").onclick = () => startPlace(e);
+  if ($("dsmapfield")) $("dsmapfield").onclick = () => askReplaceFit(d, d.field ? "Cambiar sus hileras" : "Ubicarlo por hileras") && fieldUi(e);
+  if ($("dsmappick")) $("dsmappick").onclick = () => askReplaceFit(d, "Elegir otras hileras reales") && pickRowsUi(e);
+  if ($("dsmapplace")) $("dsmapplace").onclick = () => askReplaceFit(d, "Ajustarlo a mano") && startPlace(e);
   if ($("dsmapopen")) $("dsmapopen").onclick = () => X.openDesign(d.uid);
 }
 
@@ -677,6 +699,7 @@ function pickRowsUi(e) {
     $("dspok").onclick = async () => {
       if (keys.some((k) => !k)) { paint("Falta elegir la hilera real de: " + d.rows.filter((_, i) => !keys[i]).map((r) => r.name).join(", ")); return; }
       const same = JSON.stringify(f.keys) === JSON.stringify(keys);
+      releaseFit(d);
       delete d.geo; delete d.map_off;
       d.field = { predio: predio.code, keys: [...keys], head, shift: same ? +f.shift || 0 : 0, shifts: same ? { ...(f.shifts || {}) } : {},
         ...(f.size ? { size: f.size } : {}), ...(same && f.sizes ? { sizes: { ...f.sizes } } : {}) };
@@ -711,6 +734,7 @@ function fieldUi(e) {
     $("dsfcancel").onclick = () => info(d.geo || d.field ? e : null);
     $("dsfok").onclick = async () => {
       const same = JSON.stringify((d.field || {}).keys) === JSON.stringify(pick_.keys);
+      if (releaseFit(d)) delete d.geo;          // la de GPS quedó en gps.before: manda la de las hileras
       delete d.map_off;
       d.field = { predio: predio.code, keys: [...pick_.keys], head, shift: same ? +d.field.shift || 0 : 0, shifts: same ? { ...(d.field.shifts || {}) } : {},
         ...(same && d.field.size ? { size: d.field.size } : {}), ...(same && d.field.sizes ? { sizes: { ...d.field.sizes } } : {}) };
@@ -831,6 +855,7 @@ function placeUi() {
   };
   $("dsmapcancel").onclick = () => { placing = null; paintAll(); info(p.entry.d.geo ? p.entry : null); };
   $("dsmapsave").onclick = async () => {
+    releaseFit(p.entry.d);
     p.entry.d.geo = { ...p.geo, bearing: (p.geo.bearing + 360) % 360 };
     delete p.entry.d.field;                   // a mano: ya no sigue las hileras reales
     delete p.entry.d.map_off;
