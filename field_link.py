@@ -245,11 +245,12 @@ def set_gps_rows(d: dict, predio: str, keys: list) -> dict:
     """Guarda qué hilera real es cada hilera del diseño (None = ninguna). Sin ninguna, lo quita."""
     if len(keys) != len(d.get("rows") or []):
         raise ValueError("Las hileras reales no calzan con las del diseño.")
-    g = d.setdefault("gps", {})
     if any(keys):
-        g["rows"] = {"predio": str(predio or ""), "keys": [k or None for k in keys]}
-    else:
-        g.pop("rows", None)
+        d.setdefault("gps", {})["rows"] = {"predio": str(predio or ""), "keys": [k or None for k in keys]}
+    elif isinstance(d.get("gps"), dict):
+        d["gps"].pop("rows", None)
+        if not d["gps"]:                     # Seguimiento GPS muestra todo diseño con «gps»
+            del d["gps"]
     return d
 
 
