@@ -11,7 +11,6 @@ Mapa de ensayos, la app y la web.
 """
 from __future__ import annotations
 
-import copy
 import math
 import time
 
@@ -23,6 +22,8 @@ from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.label import MDIcon
 
 import gps_fit as G
+from gps_fit import (AL_REVES, PLACEMENT, can_restore, compute_fit, fit_warnings,  # noqa: F401
+                     pending_fit, placed, remember, restore)
 import perf
 import trial_design as T
 from ui import theme
@@ -33,28 +34,9 @@ from ui import zone_alerts as Z
 from ui.trial_map_ui import TrialMap, _store, field_rows, in_predio, predios, to_latlon, to_plan
 
 GREEN = "#1F3B2D"
-PLACEMENT = ("geo", "row_gap", "field", "map_off")      # lo que cambia al ajustar con las marcas
 BERRY = "#A8184A"
 BLUE = "#2F7BEA"
 MARK_SECS = 30           # tiempo sugerido quieto en cada punto
-
-
-def compute_fit(d: dict, ends: dict, mode: str = "") -> dict | None:
-    """El ajuste del ensayo `d` a sus marcas (sin guardar). ends: dónde están hoy los extremos de las hileras."""
-    if not mode:                              # solo inicios: el ensayo entero se corre a ellos
-        mode = "rows" if any(k.endswith(":tail") or ":p:" in k for k in G.marks(d)) else "whole"
-    # «Todo parejo» en un ensayo sobre las hileras del plano: parte de cómo está dibujado
-    one_end = len({k.split(":")[1] for k in G.marks(d)}) == 1
-    return G.fit_rows(d, ends=ends) if mode == "rows" else G.fit(placed(d, ends), move_only=bool(ends) and one_end)
-
-
-def placed(d: dict, ends: dict) -> dict:
-    """El diseño con su ubicación actual en «geo» (si sigue las hileras del plano, la de esas)."""
-    if d.get("field") and ends:
-        cur = G.fit(d, {k: {"lat": p[0], "lon": p[1], "acc": 1.0} for k, p in ends.items()})
-        if cur:
-            return dict(d, geo=cur["geo"], row_gap=cur["row_gap"])
-    return d
 
 
 def estado(d: dict) -> str:
@@ -65,36 +47,6 @@ def estado(d: dict) -> str:
             f" · sobre hileras del plano {'sí' if d.get('field') else 'no'}"
             + (f" · lat {geo['lat']:.5f} lon {geo['lon']:.5f}" if geo.get("lat") is not None else "")
             + f" · editado {str(d.get('updated', ''))[:19]}")
-
-
-def pending_fit(d: dict) -> bool:
-    """Tiene marcas GPS pero nunca se ajustó a ellas (y la persona no lo deshizo a propósito)."""
-    g = d.get("gps") or {}
-    return bool(d.get("rows") and G.marks(d) and not g.get("fit") and not g.get("fit_off"))
-
-
-def remember(d: dict) -> None:
-    """Guarda en el propio diseño cómo estaba ubicado antes de ajustarlo (gps["before"]), para poder volver
-    aunque se cierre la app."""
-    d.setdefault("gps", {})["before"] = {k: copy.deepcopy(d[k]) for k in PLACEMENT if d.get(k) is not None}
-
-
-def can_restore(d: dict) -> bool:
-    g = d.get("gps") or {}
-    return bool(g.get("fit") and isinstance(g.get("before"), dict))
-
-
-def restore(d: dict) -> bool:
-    """Vuelve a la ubicación de antes del ajuste; las marcas quedan y no se reajusta solo."""
-    if not can_restore(d):
-        return False
-    g = d["gps"]
-    for k in PLACEMENT:
-        d.pop(k, None)
-    d.update(copy.deepcopy(g.pop("before")))
-    g.pop("fit", None)
-    g["fit_off"] = True
-    return True
 
 
 def autofit_all() -> int:
@@ -129,16 +81,6 @@ def _acc_color(acc):
 
 def _fmt_m(m):
     return f"{m:.1f} m" if m < 100 else f"{m:.0f} m"
-
-
-AL_REVES = ("Con estas marcas la Hilera 1 queda al este de la última, al revés de lo normal (con el norte "
-            "arriba, la Hilera 1 es la más al oeste). Revise que cada marca sea de su hilera y de su extremo; no "
-            "se cambió nada solo.")
-
-
-def fit_warnings(r: dict) -> list[str]:
-    """Avisos de un ajuste por revisar antes de guardarlo (no cambian nada solos)."""
-    return [t for t in (r.get("warn"), AL_REVES if r.get("al_reves") else None) if t]
 
 
 # ============================================================================ el mapa
