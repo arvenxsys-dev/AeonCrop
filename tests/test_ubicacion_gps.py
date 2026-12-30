@@ -141,3 +141,69 @@ def test_quitar_del_mapa_suelta_el_ajuste(tmp_path, monkeypatch):
     acciones[0][1][0][1]()
     g = st.get(d["uid"])
     assert g["gps"]["before"]["geo"] and "fit" not in g["gps"] and g.get("map_off") and not g.get("geo")
+
+
+# ---- «Decir qué hilera real es cada una» (gps.rows): solo anota, no mueve el dibujo ni quita el ajuste
+import field_link as FL                  # noqa: E402
+
+
+def test_anotar_hileras_reales_no_mueve_el_dibujo_ni_quita_el_ajuste(tmp_path):
+    st = T.DesignStore(str(tmp_path))
+    d = _ajustado()
+    st.save(d)
+    geo, fit = copy.deepcopy(d["geo"]), copy.deepcopy(d["gps"]["fit"])
+    n = len(d["rows"])
+    claves = [f"k{i}" for i in range(n - 1)] + [None]
+    g = M.save_gps_rows(st, d["uid"], "AM", claves)
+    assert g["gps"]["rows"] == {"predio": "AM", "keys": claves}
+    assert g["geo"] == geo and g["gps"]["fit"] == fit and M.is_fitted(g)         # el ajuste sigue puesto
+    assert G.marks(g) and "before" not in g["gps"]
+    g = M.save_gps_rows(st, d["uid"], "AM", [None] * n)                           # sin ninguna: lo quita
+    assert "rows" not in g["gps"] and g["geo"] == geo
+
+
+def test_el_punto_de_partida_es_lo_guardado_o_lo_sugerido(monkeypatch):
+    d = _ajustado()
+    n = len(d["rows"])
+    sug = [{"key": f"s{i}", "near": f"s{i}", "near_n": i, "near_dist": 1.0} for i in range(n)]
+    sug[-1].update(key=None, near="x", near_n=194, near_dist=3.2)
+    monkeypatch.setattr(M.F, "suggest_gps_rows", lambda *a: sug)
+    keys, pistas = M.gps_rows_start(d, {}, [])
+    assert keys[:-1] == [f"s{i}" for i in range(n - 1)] and keys[-1] is None and pistas[-1]["near_n"] == 194
+    d["gps"]["rows"] = {"predio": "AM", "keys": [f"g{i}" for i in range(n)]}
+    keys, _ = M.gps_rows_start(d, {}, [])
+    assert keys == [f"g{i}" for i in range(n)]                                      # lo guardado manda
+
+
+class _Caja:
+    def add_widget(self, *_):
+        pass
+
+
+class _PantPlantas:
+    plants_card = M.TrialMapScreen.plants_card
+    p = {"code": "AM", "plan": {"geo": {}}}
+
+    def __init__(self, rbk):
+        self.rbk = rbk
+
+
+def test_plantas_de_una_parcela_ubicada_con_gps_usa_las_hileras_anotadas(monkeypatch):
+    import ui.plantas_ui as P
+    llamadas = {}
+    monkeypatch.setattr(P, "db", lambda: object())
+    monkeypatch.setattr(M, "card", lambda: _Caja())                                   # sin app de Kivy: widgets de mentira
+    monkeypatch.setattr(M, "section", lambda *a: None)
+    monkeypatch.setattr(M, "lbl", lambda *a, **k: None)
+    monkeypatch.setattr(M, "buttons", lambda *a, **k: None)
+    monkeypatch.setattr(M.F, "plot_range", lambda d, rbk, row, a, b, plan: llamadas.update(plot=(row, a, b)) or ("K7", 2.0, 9.0))
+    monkeypatch.setattr(M.F, "plants_data", lambda db, k, lo, hi: llamadas.update(datos=(k, lo, hi)))
+    d = _ajustado()
+    sh = {"row": 1, "a": 3.0, "b": 8.0}
+    pant = _PantPlantas({"K7": {}})
+    assert pant.plants_card(d, sh) is None                                           # sin gps.rows: nada
+    d["gps"]["rows"] = {"predio": "AM", "keys": [f"k{i}" for i in range(len(d["rows"]))]}
+    k = pant.plants_card(d, sh)
+    assert k is not None and llamadas["plot"] == (1, 3.0, 8.0) and llamadas["datos"] == ("K7", 2.0, 9.0)
+    monkeypatch.setattr(M.F, "plot_range", lambda *a: None)                          # no se sabe dónde queda: no hay tarjeta
+    assert pant.plants_card(d, sh) is None
