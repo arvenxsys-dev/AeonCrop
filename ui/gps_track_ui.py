@@ -19,6 +19,7 @@ from kivy.metrics import dp
 from kivymd.uix.boxlayout import MDBoxLayout
 
 import geo
+import perf
 import trial_design as T
 from ui import theme
 from ui import zone_alerts as Z
@@ -178,6 +179,8 @@ class GpsTrackScreen(PlMapScreen):
         self.uid = self.d["uid"]
         top.add_widget(pills_row([(d["name"], lambda u=d["uid"]: self.set_design(u), d["uid"] == self.uid, None, BERRY)
                                   for d in ds], 34))
+        from ui.gps_fit_ui import estado
+        perf.note("gps.abre seguimiento", estado(self.d))
         self.map = FollowMap(self.p["plan"], lambda *_: None, size_hint=(1, 1), pos_hint={"x": 0, "y": 0})
         self.map.rows_by_key = field_rows(self.p["code"])
         self.map.on_user_move = self._stop_following

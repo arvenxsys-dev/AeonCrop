@@ -23,6 +23,7 @@ from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.label import MDIcon
 
 import gps_fit as G
+import perf
 import trial_design as T
 from ui import theme
 from ui.plantas_ui import PlScreen, _screen, app, buttons, card, lbl, pills_row
@@ -54,6 +55,16 @@ def placed(d: dict, ends: dict) -> dict:
         if cur:
             return dict(d, geo=cur["geo"], row_gap=cur["row_gap"])
     return d
+
+
+def estado(d: dict) -> str:
+    """Una línea para el registro de Tiempos: cómo está guardado el ensayo (para saber si algo lo deshizo)."""
+    g = d.get("gps") or {}
+    geo = d.get("geo") or {}
+    return (f"{d.get('name', '?')} · marcas {len(G.marks(d))} · ajuste {'sí' if g.get('fit') else 'no'}"
+            f" · sobre hileras del plano {'sí' if d.get('field') else 'no'}"
+            + (f" · lat {geo['lat']:.5f} lon {geo['lon']:.5f}" if geo.get("lat") is not None else "")
+            + f" · editado {str(d.get('updated', ''))[:19]}")
 
 
 def pending_fit(d: dict) -> bool:
@@ -257,6 +268,8 @@ class GpsFitScreen(PlScreen):
         self._centered = False
         self.build()
         self.start_gps()
+        if getattr(self, "d", None):
+            perf.note("gps.abre ajuste", estado(self.d))
         if getattr(self, "map", None) is not None and pending_fit(getattr(self, "d", None) or {}):
             Clock.schedule_once(lambda *_: self._heal(), .4)
 
@@ -271,6 +284,9 @@ class GpsFitScreen(PlScreen):
             Z.keep_awake(True)               # con la pantalla apagada no hay avisos
 
     def on_leave(self, *_):
+        if getattr(self, "_sync_ev", None):
+            self._sync_ev.cancel()
+            self._sync()                         # lo pendiente sube al salir
         if self.preview and not self.saved:
             app().toast("El ajuste no se guardó: vuelva a «Ajustar» para guardarlo")
         self._walk_flush()
@@ -415,7 +431,16 @@ class GpsFitScreen(PlScreen):
         return {k: G.distance_m(m["lat"], m["lon"], *ends[k]) for k, m in G.marks(self.d).items() if k in ends}
 
     def save(self):
+        """Guarda en el teléfono al tiro; sube a Drive cuando se deja de guardar unos segundos (cada marca lanzaba
+        una sincronización de 10 s o más, y se pisaban entre ellas)."""
         _store().save(T.normalize(self.d))
+        ev = getattr(self, "_sync_ev", None)
+        if ev:
+            ev.cancel()
+        self._sync_ev = Clock.schedule_once(lambda *_: self._sync(), 8)
+
+    def _sync(self):
+        self._sync_ev = None
         try:
             from ui.design_ui import sync_now
             sync_now()
@@ -994,6 +1019,7 @@ class GpsFitScreen(PlScreen):
         self.preview = r
         self.saved = False
         if r.get("al_reves"):
+            perf.note("gps.ajuste", "NO guardado: la Hilera 1 quedaría al este · " + estado(self.d))
             app().toast("Revise las marcas: la Hilera 1 quedaría al este. El ajuste no se guardó")
         else:
             self._auto_save(r)
@@ -1008,6 +1034,7 @@ class GpsFitScreen(PlScreen):
         self.d.get("gps", {}).pop("fit_off", None)
         self.save()
         self.saved = True
+        perf.note("gps.ajuste", "guardado · " + estado(self.d))
 
     def _remember(self):
         # una vez por visita: probar «Tal cual» o «Todo parejo» no debe tapar cómo estaba al principio
