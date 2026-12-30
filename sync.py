@@ -202,28 +202,29 @@ def export_changes(db, data_dir: str, settings: dict | None = None) -> dict:
     (por defecto, los de SETTING_PREFIXES)."""
     pending = db.query("SELECT * FROM sync_dirty ORDER BY ts")
     uid_of = _uid_lookup(db)
-    changes = []
-    for d in pending:
-        table = d["entity"]
-        if table not in TABLES:
-            continue
-        row = None if d["deleted"] else db.query_one(f"SELECT * FROM {table} WHERE uid=?", (d["uid"],))
-        if row is None:
-            changes.append({"entity": table, "uid": d["uid"], "ts": d["ts"], "deleted": 1})
-            continue
-        data = {k: v for k, v in row.items() if k not in _local_cols(table)}
-        for col, ref in TABLES[table]["fk"].items():
-            data[col] = uid_of(ref, data.get(col))
-        if table in PATH_COLUMNS:
-            col = PATH_COLUMNS[table]
-            data[col] = _rel_path(data.get(col), data_dir)
-        changes.append({"entity": table, "uid": d["uid"], "ts": d["ts"], "deleted": 0, "data": data})
+    changes = [ch for d in pending if d["entity"] in TABLES for ch in [_change(db, d, data_dir, uid_of)]]
     if settings is None:
         settings = {r["key"]: r["value"] for r in db.query("SELECT key, value FROM settings")
                     if r["key"].startswith(SETTING_PREFIXES)}
     upto = pending[-1]["ts"] if pending else None
     return {"format": FORMAT, "device": device_id(db), "workspace": getattr(db, "code", ""),
             "created": _now(), "upto": upto, "changes": changes, "settings": settings}
+
+
+def _change(db, d: dict, data_dir: str | None, uid_of) -> dict:
+    """El cambio de un pendiente de sync_dirty, como va en el paquete."""
+    table = d["entity"]
+    row = None if d["deleted"] else db.query_one(f"SELECT * FROM {table} WHERE uid=?", (d["uid"],))
+    if row is None:
+        return {"entity": table, "uid": d["uid"], "ts": d["ts"], "deleted": 1}
+    local = _local_cols(table)
+    data = {k: v for k, v in row.items() if k not in local}
+    for col, ref in TABLES[table]["fk"].items():
+        data[col] = uid_of(ref, data.get(col))
+    if table in PATH_COLUMNS:
+        col = PATH_COLUMNS[table]
+        data[col] = _rel_path(data.get(col), data_dir) if data_dir is not None else data.get(col)
+    return {"entity": table, "uid": d["uid"], "ts": d["ts"], "deleted": 0, "data": data}
 
 
 def export_all(db, data_dir: str) -> dict:
@@ -250,10 +251,48 @@ def export_all(db, data_dir: str) -> dict:
             "created": _now(), "upto": None, "changes": changes, "settings": settings, "full": True}
 
 
-def mark_exported(db, bundle: dict) -> None:
-    """Tras subir el paquete: quita de pendientes lo enviado (lo que cambió después sigue)."""
-    if bundle.get("upto"):
-        db.execute("DELETE FROM sync_dirty WHERE ts <= ?", (bundle["upto"],))
+def _same(a, b) -> bool:
+    """Iguales como quedan en el paquete (JSON)."""
+    return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
+
+
+def mark_exported(db, bundle: dict, data_dir: str | None = None) -> None:
+    """Tras subir el paquete: quita de pendientes lo enviado. Lo que cambió mientras subía sigue
+    pendiente aunque tenga la misma hora (misma milésima) o una anterior (el reloj retrocedió):
+    cada pendiente se quita solo si tiene la hora con que se exportó y el registro es hoy igual al
+    enviado (armado igual que en el paquete). data_dir: el de export_changes, para comparar las
+    rutas de las fotos (sin él, la ruta no se compara)."""
+    if bundle.get("full") or not bundle.get("upto"):
+        return                                         # paquete completo: no toca los pendientes
+    db.execute("DELETE FROM sync_dirty WHERE ts <= ? AND entity NOT IN (%s)" % ",".join("?" * len(TABLES)),
+               (bundle["upto"], *TABLES))              # de tablas que no viajan: nunca se envían
+    changes = bundle.get("changes") or []
+    uid_of = _uid_lookup(db)
+    dirty = {(r["entity"], r["uid"]): r for r in db.query("SELECT * FROM sync_dirty")}
+    done = []
+    for ch in changes:
+        if ch.get("entity") not in TABLES:
+            continue
+        cur = dirty.get((ch["entity"], ch["uid"]))
+        if not cur or cur["ts"] != ch["ts"]:
+            continue                                   # cambió después (o ya no está pendiente)
+        now = _change(db, cur, data_dir, uid_of)
+        if ch.get("deleted"):
+            ok = now["deleted"] == 1                   # sigue sin existir
+        else:
+            sent, have = dict(ch.get("data") or {}), dict(now.get("data") or {})
+            if data_dir is None and ch["entity"] in PATH_COLUMNS:
+                sent.pop(PATH_COLUMNS[ch["entity"]], None)
+                have.pop(PATH_COLUMNS[ch["entity"]], None)
+            ok = not now["deleted"] and _same(sent, have)
+        if ok:
+            done.append((ch["entity"], ch["uid"], ch["ts"]))
+    import contextlib
+    with (db.batch() if hasattr(db, "batch") else contextlib.nullcontext()):
+        for k in range(0, len(done), 300):
+            part = done[k:k + 300]
+            db.execute("DELETE FROM sync_dirty WHERE " + " OR ".join(["(entity=? AND uid=? AND ts=?)"] * len(part)),
+                       [x for t in part for x in t])
 
 
 def _uid_lookup(db):
