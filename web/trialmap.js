@@ -319,7 +319,7 @@ async function showPredio(p) {
     const o = autoOption(d, Object.values(rbk), len);
     if (!o) continue;
     d.field = { predio: p.code, keys: [...o.keys], head: d.head || "N", shift: 0, shifts: {}, auto: true };
-    try { await X.save(e); } catch { /* se intenta al guardar de nuevo */ }
+    try { await X.save(e, { auto: true }); } catch { /* se intenta al guardar de nuevo */ }
   }
   const mine = allEntries().filter((e) => inPredio(e.d, p));
   await Promise.all(mine.filter((e) => !fps.has(e.d.uid) || e.d.source !== "plantas")
@@ -836,7 +836,10 @@ function placeUi() {
     delete p.entry.d.map_off;
     p.entry.d.row_gap = p.rowGap;
     placing = null;
-    try { await X.save(p.entry); $("dsmapmsg").textContent = "Ubicación guardada ✓"; } catch (er) { $("dsmapmsg").textContent = er.message; }
+    try {
+      const r = await X.save(p.entry);
+      $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la ubicación guardada en otro equipo." : "Ubicación guardada ✓";
+    } catch (er) { $("dsmapmsg").textContent = er.message; }
     paintAll();
     select(p.entry);
   };

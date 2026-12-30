@@ -152,7 +152,7 @@ async function loadAll() {
   await Promise.all(files.filter((f) => f.name.endsWith(".json")).map(async (f) => {
     try {
       const d = JSON.parse(await (await X.download(f.id)).text());
-      if (!d.deleted) out.push({ d: normalize(d), id: f.id });
+      if (!d.deleted) out.push(withBase({ d: normalize(d), id: f.id }));
     } catch { /* archivo dañado: se ignora */ }
   }));
   // diseños incluidos con la app (web/disenos): se suben a Drive una vez, como hace la app. Si
@@ -173,12 +173,71 @@ async function loadAll() {
   X.status("");
 }
 
-async function save(entry, quiet = false) {
+// ------------------------------------------------------------------ guardar sin pisar a otro equipo
+// La pestaña lee los diseños una vez; mientras tanto el teléfono (u otra pestaña) puede haber
+// guardado el mismo. Antes de subir se compara con lo que hay en Drive y con lo que se cargó
+// (entry.base). Si en Drive solo cambió la ubicación (el teléfono ajustó con GPS) y aquí se editó
+// otra cosa, se juntan; si los dos cambiaron lo mismo, no se pisa: se avisa.
+const PLACE = ["geo", "row_gap", "field", "map_off", "gps"];
+function withBase(entry) { entry.base = JSON.stringify(entry.d); return entry; }
+function changedKeys(a, b) {
+  const ks = new Set([...Object.keys(a), ...Object.keys(b)]);
+  ks.delete("updated");
+  return [...ks].filter((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
+}
+// → {action: "upload" | "adopt" | "conflict", d}
+export function reconcile(base, local, remote) {
+  if (!base || !remote || (remote.updated || "") === (base.updated || "")) return { action: "upload", d: local };
+  const inRemote = changedKeys(base, remote), inLocal = changedKeys(base, local);
+  if (!inLocal.length) return { action: "adopt", d: remote };
+  if (!inRemote.length) return { action: "upload", d: local };
+  if (!remote.deleted && inRemote.every((k) => PLACE.includes(k)) && !inLocal.some((k) => PLACE.includes(k))) {
+    const d = { ...local };
+    for (const k of PLACE) if (k in remote) d[k] = remote[k]; else delete d[k];
+    return { action: "upload", d };
+  }
+  return { action: "conflict", d: remote };
+}
+function replaceIn(target, src) {               // el editor y el mapa tienen esta misma referencia
+  for (const k of Object.keys(target)) if (!(k in src)) delete target[k];
+  Object.assign(target, src);
+}
+// opts.auto: guardado que nadie pidió (ubicación automática): ante un cambio en Drive, queda el de Drive.
+// Devuelve «saved», «merged» (se conservó la ubicación de Drive) o «adopted» (quedó la de Drive).
+function save(entry, quiet = false, opts = {}) {      // de a uno por diseño: cada uno compara con el anterior
+  const run = (entry.saving || Promise.resolve()).catch(() => {}).then(() => saveNow(entry, quiet, opts));
+  entry.saving = run;
+  return run;
+}
+async function saveNow(entry, quiet, opts) {
+  let result = "saved";
+  if (entry.id && entry.base) {
+    let remote = null;
+    try { remote = normalize(JSON.parse(await (await X.download(entry.id)).text())); } catch { remote = null; }
+    const r = reconcile(JSON.parse(entry.base), entry.d, remote);
+    if (r.action === "conflict" && !opts.auto) {
+      const ok = confirm(`«${entry.d.name || "Este ensayo"}» cambió en otro equipo (teléfono u otra pestaña) desde que se abrió aquí.\n\n`
+        + "¿Cargar la versión nueva? Se pierden los cambios hechos aquí desde entonces.\n\nCancelar = no guardar por ahora.");
+      if (!ok) throw new Error("No se guardó: el ensayo cambió en otro equipo. Recargue la página para ver la versión nueva.");
+    }
+    if (r.action !== "upload") {
+      if (r.d.deleted) designs = designs.filter((x) => x !== entry);
+      replaceIn(entry.d, r.d);
+      withBase(entry);
+      if (entry.d === cur && !r.d.deleted) { renderEditor(); drawSoon(); }
+      if (!quiet) $("dsmsg").textContent = "Se cargó la versión nueva de Drive.";
+      return "adopted";
+    }
+    if (r.d !== entry.d) { replaceIn(entry.d, r.d); result = "merged"; if (entry.d === cur) drawSoon(); }
+  }
   entry.d.updated = now();
-  const blob = new Blob([JSON.stringify(entry.d)], { type: "application/json" });
+  const sent = JSON.stringify(entry.d);       // lo que se edite mientras sube no cuenta como subido
+  const blob = new Blob([sent], { type: "application/json" });
   if (entry.id) await X.updateFile(entry.id, blob, "application/json");
   else entry.id = await X.upload(await dirId(), `${entry.d.uid}.json`, blob, "application/json");
-  if (!quiet) $("dsmsg").textContent = "Guardado en Drive ✓";
+  entry.base = sent;
+  if (!quiet) $("dsmsg").textContent = result === "merged" ? "Guardado en Drive ✓ (con la ubicación GPS hecha en el teléfono)" : "Guardado en Drive ✓";
+  return result;
 }
 function saveSoon() {
   clearTimeout(saveTimer);
@@ -198,7 +257,7 @@ export async function all(ctx) {
 }
 export const cached = () => designs.map((e) => e.d);
 export const entries = () => designs;                     // para el Mapa de ensayos
-export const saveEntry = (e) => save(e, true);
+export const saveEntry = (e, opts) => save(e, true, opts);
 export function showHome() { cur = null; renderList(); }   // los que hay ahora (con los recién creados)
 export function where(d) {
   const n = (s) => { const m = String(s ?? "").match(/\d+/); return m ? parseInt(m[0], 10) : null; };
@@ -707,8 +766,11 @@ async function exportPdf() {
 async function removeDesign() {
   if (!confirm(`¿Eliminar «${cur.name}»? Se borra también en la app.`)) return;
   const e = designs.find((x) => x.d === cur);
+  const keep = e.d;
   e.d = { uid: cur.uid, deleted: true };
-  await save(e, true);
+  try {
+    if (await save(e, true) === "adopted" && !e.d.deleted) { cur = e.d; renderEditor(); $("dsmsg").textContent = "No se eliminó: se cargó la versión nueva de Drive."; return; }
+  } catch (er) { e.d = keep; $("dsmsg").textContent = er.message; return; }
   designs = designs.filter((x) => x !== e);
   cur = null;
   renderList();
