@@ -70,3 +70,30 @@ def test_bajar_de_drive_no_pisa_un_guardado_mas_reciente(tmp_path):
     drive.antes = guarda_ajuste
     a.sync(drive)
     assert a.get(d["uid"])["geo"], "lo bajado de Drive pisó un guardado más reciente"
+
+
+def test_guardar_sin_parar_mientras_se_sincroniza(tmp_path):
+    """La persona guarda marca tras marca con la sincronización corriendo en otro hilo: siempre queda lo último."""
+    import threading
+    st = T.DesignStore(str(tmp_path))
+    d = st.save(T.new_design("Ensayo"))
+    drive, listo, fallas = DriveLento(), threading.Event(), []
+
+    def sincroniza():
+        try:
+            while not listo.is_set():
+                T.DesignStore(str(tmp_path)).sync(drive)     # cada pantalla abre el suyo
+        except Exception as exc:  # noqa: BLE001
+            fallas.append(exc)
+    h = threading.Thread(target=sincroniza)
+    h.start()
+    for i in range(300):
+        cur = st.get(d["uid"])
+        assert cur["notes"] == (str(i - 1) if i else ""), "se perdió un guardado"
+        cur["notes"] = str(i)
+        st.save(cur)
+    listo.set()
+    h.join(20)
+    assert not fallas and not h.is_alive()
+    st.sync(drive)
+    assert st.get(d["uid"])["notes"] == "299" == json.loads(drive.files[f"{d['uid']}.json"])["notes"]

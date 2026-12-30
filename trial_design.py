@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import threading
 import uuid
 
 PALETTE = ["#2E9E7A", "#C0563B", "#D08A2E", "#5B6FB8", "#C0457A", "#6E9A3A", "#4E7894", "#8A5BB0",
@@ -1372,6 +1373,10 @@ class DesignStore:
     """Los diseños en el teléfono: un JSON por diseño (data/disenos/<uid>.json). Borrar deja una
     marca («deleted») para que el borrado también llegue a Drive y a la web."""
 
+    # La sincronización corre en otro hilo y cada pantalla abre su DesignStore: el candado es de todas.
+    # Solo se toma para leer y escribir archivos, nunca mientras se habla con Drive.
+    _lock = threading.RLock()
+
     def __init__(self, folder: str):
         import os
         self.dir = folder
@@ -1417,10 +1422,11 @@ class DesignStore:
         if touch:
             d["updated"] = now()
             d["dirty"] = True
-        tmp = self._path(d["uid"]) + ".part"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False)
-        os.replace(tmp, self._path(d["uid"]))
+        with self._lock:
+            tmp = self._path(d["uid"]) + ".part"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False)
+            os.replace(tmp, self._path(d["uid"]))
         return d
 
     def add_bundled(self, folder: str) -> int:
@@ -1478,12 +1484,13 @@ class DesignStore:
                 continue
             mine = local.get(uid)
             if mine is None or (r.get("updated", "") > mine.get("updated", "")):
-                now_ = self._raw(uid)           # la sincronización tarda: si la persona guardó algo más nuevo, no se pisa
-                if now_ and now_.get("updated", "") >= r.get("updated", ""):
-                    local[uid] = now_
-                    continue
-                r.pop("dirty", None)
-                self.save(r, touch=False)
+                with self._lock:
+                    now_ = self._raw(uid)       # la sincronización tarda: si la persona guardó algo más nuevo, no se pisa
+                    if now_ and now_.get("updated", "") >= r.get("updated", ""):
+                        local[uid] = now_
+                        continue
+                    r.pop("dirty", None)
+                    self.save(r, touch=False)
                 local[uid] = r
                 got += 1
             elif mine.get("dirty") or mine.get("updated", "") > r.get("updated", ""):
@@ -1502,10 +1509,11 @@ class DesignStore:
                        + data + f"\r\n--{b}--\r\n".encode())
             url = UPLOAD.replace("/files?", f"/files/{remote[uid]}?") if uid in remote else UPLOAD
             drive._call("PATCH" if uid in remote else "POST", url, payload, f"multipart/related; boundary={b}")
-            cur = self._raw(uid)
-            if cur is not None and cur.get("updated", "") == d.get("updated", ""):
-                cur["dirty"] = False             # solo si sigue siendo lo que se subió; si se guardó algo más
-                self.save(cur, touch=False)      # nuevo durante la subida, queda pendiente para la próxima vez
+            with self._lock:
+                cur = self._raw(uid)
+                if cur is not None and cur.get("updated", "") == d.get("updated", ""):
+                    cur["dirty"] = False         # solo si sigue siendo lo que se subió; si se guardó algo más
+                    self.save(cur, touch=False)  # nuevo durante la subida, queda pendiente para la próxima vez
             sent += 1
         return {"bajados": got, "subidos": sent}
 
