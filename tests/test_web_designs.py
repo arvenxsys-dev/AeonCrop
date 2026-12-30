@@ -55,3 +55,32 @@ def test_guardado_automatico_no_pisa_ni_pregunta(tmp_path):
     r, = _run(tmp_path, [{"base": BASE, "phone": GPS, "web": {"field": {"predio": "AM", "keys": ["1"], "auto": True}},
                           "confirm": True, "auto": True}])
     assert r["uploads"] == 0 and r["result"] == "adopted" and r["local"]["geo"] == GPS["geo"] and not r["local"].get("field")
+
+
+def test_reemplazar_un_ajuste_gps_lo_guarda_y_lo_marca_como_la_app(tmp_path):
+    """trialmap.js: releaseFit deja gps.before con los mismos campos que ui/gps_fit_ui.PLACEMENT y
+    gps.fit_off, así la app no lo cree ajustado ni lo reajusta sola (pending_fit)."""
+    import ast
+    import re
+    ui = open(os.path.join(ROOT, "ui", "gps_fit_ui.py"), encoding="utf-8").read()
+    placement = list(ast.literal_eval(re.search(r"^PLACEMENT = (\(.*?\))", ui, re.M).group(1)))
+    src = open(os.path.join(ROOT, "web", "trialmap.js"), encoding="utf-8").read()
+    fns = src[src.index("export const PLACEMENT"):src.index("// ------------------------------------------------------------------ geometría")]
+    d = {"name": "E", "rows": [{"name": "Hilera 1"}], "geo": {"lat": -39.8, "lon": -73.2, "bearing": 10, "pw": [[[0, 0, 0]]]},
+         "row_gap": 3.1, "gps": {"marks": [{"key": "0:head", "lat": -39.8, "lon": -73.2, "acc": .5, "n": 2}], "fit": {"rms": .3}}}
+    js = tmp_path / "f.mjs"
+    js.write_text(fns.replace("export ", "") + f"""
+const d = {json.dumps(d)}, sinGps = {{ name: "S", geo: {{ lat: 1 }} }};
+const out = {{ placement: PLACEMENT, fitted: isFitted(d), released: releaseFit(d), again: releaseFit(d), d, otro: releaseFit(sinGps), sinGps }};
+console.log(JSON.stringify(out));""")
+    out = json.loads(subprocess.run([NODE, str(js)], capture_output=True, text=True, check=True).stdout)
+    assert out["placement"] == placement
+    assert out["fitted"] and out["released"] and not out["again"] and not out["otro"]
+    g = out["d"]["gps"]
+    assert g["before"] == {"geo": d["geo"], "row_gap": d["row_gap"]} and g["fit_off"] is True and "fit" not in g
+    assert g["marks"] == d["gps"]["marks"] and out["d"]["geo"] == d["geo"]      # nada más cambia aquí
+    assert out["sinGps"] == {"name": "S", "geo": {"lat": 1}}
+    # la app: no lo da por ajustado ni pendiente de ajustar
+    import gps_fit as G
+    pending = bool(out["d"].get("rows") and G.marks(out["d"]) and not g.get("fit") and not g.get("fit_off"))
+    assert not pending and not g.get("fit")
