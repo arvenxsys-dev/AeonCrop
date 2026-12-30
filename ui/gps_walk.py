@@ -156,18 +156,3 @@ def pieces_text(r: dict) -> str:
             else "según la precisión de cada marca (por prudencia, el GPS del teléfono se equivoca más que el diseño)")
     return (f"{n} límite{'s' if n != 1 else ''} de parcela: las marcas pedían correr {f(pid)} m en promedio y se corrieron "
             f"{f(apl)} m (máx. {f(mx)} m), {modo}.")
-
-
-# ------------------------------------------------------------------ cambios de hileras con marcas GPS
-def rows_locked(d: dict) -> bool:
-    """Las marcas GPS se guardan por posición de hilera («0:head», «3:p:T2|1#0:a»): mover, insertar, duplicar o
-    eliminar hileras las dejaría en la hilera equivocada. Con marcas, esos cambios no se hacen."""
-    return bool(G.marks(d))
-
-
-def rows_locked_text(d: dict, what: str) -> str:
-    n = len(G.marks(d))
-    return (f"«{d.get('name', 'El ensayo')}» tiene {n} marca{'s' if n != 1 else ''} GPS guardadas por posición de "
-            f"hilera. {what} las dejaría en la hilera equivocada y el próximo ajuste movería mal el ensayo, así que "
-            "por ahora no se puede. Puede agregar hileras al final, o quitar las marcas en «Ajustar con GPS» "
-            "(Mapa de ensayos) y volver a marcar después.")

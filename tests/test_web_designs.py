@@ -82,3 +82,25 @@ console.log(JSON.stringify(out));""")
     import gps_fit as G
     pending = bool(out["d"].get("rows") and G.marks(out["d"]) and not g.get("fit") and not g.get("fit_off"))
     assert not pending and not g.get("fit")
+
+
+def test_no_se_mueven_hileras_de_un_ensayo_con_marcas_gps(tmp_path):
+    """designs.js: mover, agregar, duplicar o quitar hileras dejaría las marcas GPS (guardadas por
+    posición) en la hilera equivocada: con marcas, rowsLocked avisa y la acción no sigue."""
+    src = open(os.path.join(ROOT, "web", "designs.js"), encoding="utf-8").read()
+    # cada cambio en el orden o la cantidad de hileras pasa antes por rowsLocked
+    for guard in ("from === i || rowsLocked(d)) return;", "add.onclick = () => { if (rowsLocked(d)) return;",
+                  "addB.onclick = () => {\n    if (rowsLocked(d)) return;", "rowsLocked(cur)) return;\n    [cur.rows",
+                  '$("dsrowdup").onclick = () => {\n    if (rowsLocked(cur)) return;',
+                  '$("dsrowdel").onclick = () => {\n    if (rowsLocked(cur)) return;'):
+        assert guard in src, guard
+    js = tmp_path / "l.mjs"
+    js.write_text("""globalThis.window = {}; globalThis.document = { getElementById: () => ({}) };
+const avisos = []; globalThis.alert = (m) => avisos.push(m);
+const DS = await import(%s);
+const r = [DS.rowsLocked({ name: "A", gps: { marks: [{ key: "0:head" }, { key: "1:tail" }] } }),
+  DS.rowsLocked({ name: "B", gps: { marks: [] } }), DS.rowsLocked({ name: "C" }), DS.rowsLocked(null)];
+console.log(JSON.stringify({ r, avisos }));""" % json.dumps("file://" + os.path.join(ROOT, "web", "designs.js")))
+    out = json.loads(subprocess.run([NODE, str(js)], capture_output=True, text=True, check=True).stdout)
+    assert out["r"] == [True, False, False, False]
+    assert len(out["avisos"]) == 1 and "2 marcas GPS" in out["avisos"][0] and "hilera equivocada" in out["avisos"][0]

@@ -142,3 +142,12 @@ def test_por_fit_json():
     assert not malo["ok"] and "no existe" in malo["error"]
     vu = json.loads(G.fit_json(json.dumps(r["design"]), "volver"))
     assert vu["ok"] and math.isclose(vu["design"]["geo"]["lat"], LAT)
+
+
+def test_un_diseno_sin_gps_no_queda_con_gps():
+    import gps_fit
+    import trial_design
+    d = trial_design.new_design("Sin GPS", rows=2)
+    d.pop("gps", None)
+    gps_fit.remap_rows(d, [1, 0, None])
+    assert not d.get("gps") and len(d["rows"]) == 3
