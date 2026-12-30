@@ -587,11 +587,22 @@ class DesignEditor(PlScreen):
         self.d["head"] = "" if self.d["head"] == h else h
         self.save()
 
+    def _locked(self, what: str) -> bool:
+        """Con marcas GPS, cambiar el orden o la cantidad de hileras (salvo agregar al final) las dejaría en la
+        hilera equivocada: avisa y no sigue."""
+        from ui import gps_walk as W
+        if not W.rows_locked(self.d):
+            return False
+        confirm("Marcas GPS en las hileras", W.rows_locked_text(self.d, what), [])
+        return True
+
     def move_row(self, step):
         """La hilera elegida cambia de lugar (izquierda / derecha en el plano)."""
         rows, i = self.d["rows"], self.row_i
         j = i + step
         if not rows or not 0 <= j < len(rows):
+            return
+        if self._locked("Mover la hilera"):
             return
         rows[i], rows[j] = rows[j], rows[i]
         self.row_i = j
@@ -600,7 +611,7 @@ class DesignEditor(PlScreen):
     def move_row_to(self):
         from ui.common import pick_dialog
         rows, i = self.d["rows"], self.row_i
-        if len(rows) < 2:
+        if len(rows) < 2 or self._locked("Mover la hilera"):
             return
 
         def go(j):
@@ -653,6 +664,11 @@ class DesignEditor(PlScreen):
             meters = (v * sp * d["per_polin"] if unit_pol else v) if v else None
             row = T.border_row(d, f_name.text.strip() or "Borde", meters)
             i = self.row_i + (1 if side["v"] == "der" else 0) if d["rows"] else 0
+            if i < len(d["rows"]):                # al final se puede; en medio corre las demás hileras
+                from ui import gps_walk as W
+                if W.rows_locked(d):
+                    app().toast("Con marcas GPS el borde solo se puede agregar después de la última hilera")
+                    return False
             d["rows"].insert(i, row)
             self.row_i, self.sel = i, -1
             self.save()
@@ -691,6 +707,8 @@ class DesignEditor(PlScreen):
 
     def dup_row(self):
         import copy
+        if self.row_i < len(self.d["rows"]) - 1 and self._locked("Duplicar una hilera que no es la última"):
+            return
         row = copy.deepcopy(self.d["rows"][self.row_i])
         row["name"] = f"Hilera {len(self.d['rows']) + 1}"
         self.d["rows"].insert(self.row_i + 1, row)
@@ -699,6 +717,8 @@ class DesignEditor(PlScreen):
         app().toast("Hilera duplicada: cambie lo que sea distinto")
 
     def del_row(self):
+        if self._locked("Eliminar la hilera"):
+            return
         row = self.d["rows"][self.row_i]
 
         def go():
