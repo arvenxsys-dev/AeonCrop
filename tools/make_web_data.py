@@ -139,6 +139,7 @@ def py_zip(out: str | None = None):
         for m in PY_MODULES:
             z.write(os.path.join(ROOT, f"{m}.py"), f"{m}.py")
         z.write(os.path.join(ROOT, "tools", "web", "webreport.py"), "webreport.py")
+        z.write(os.path.join(ROOT, "tools", "web", "webgps.py"), "webgps.py")
         for name in sorted(os.listdir(os.path.join(ROOT, "templates"))):
             z.write(os.path.join(ROOT, "templates", name), f"templates/{name}")
         z.write(os.path.join(ROOT, "assets", "ui", "logo_line_report.png"), "assets/ui/logo_line_report.png")

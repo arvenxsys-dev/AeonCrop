@@ -34,6 +34,8 @@ self.onmessage = async ({ data: m }) => {
       if (m.fn === "design_svg") out = py.pyimport("trial_design").svg_json(m.args[0], m.args[1] || "{}");
       else if (m.fn === "plants_design") out = py.pyimport("field_link").design_json(m.args[0]);
       else if (m.fn === "design_footprint") out = py.pyimport("trial_design").footprint_json(m.args[0]);
+      else if (m.fn === "gps_describe") out = py.pyimport("webgps").describe(m.args[0]);
+      else if (m.fn === "gps_restore") out = py.pyimport("webgps").restore(m.args[0]);
       else if (m.fn === "design_pdf") out = JSON.stringify(py.pyimport("trial_design").pdf_b64(m.args[0]));
       else if (m.fn === "weather_info") out = wr.weather_info(m.args[0], m.args[1], m.args[2] || "");
       else if (m.fn === "parse_weather") {
