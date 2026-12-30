@@ -109,6 +109,31 @@ def _fill_poly(pts):
         Mesh(vertices=vertices, indices=indices, mode="triangle_fan")
 
 
+def is_fitted(d: dict) -> bool:
+    """¿El ensayo está ubicado con las marcas GPS de terreno? (gps.fit)"""
+    return bool((d.get("gps") or {}).get("fit"))
+
+
+def release_fit(d: dict) -> bool:
+    """Antes de cambiar la ubicación de un ensayo ajustado con GPS: guarda cómo está ubicado (gps.before), quita
+    gps.fit y pone gps.fit_off (no se reajusta solo). Las marcas quedan. True si estaba ajustado."""
+    if not is_fitted(d):
+        return False
+    from ui.gps_fit_ui import remember            # (import tardío: gps_fit_ui importa este módulo)
+    remember(d)
+    g = d["gps"]
+    g.pop("fit", None)
+    g["fit_off"] = True
+    return True
+
+
+def fit_question(d: dict, what: str) -> str:
+    n = len((d.get("gps") or {}).get("marks") or [])
+    return (f"«{d.get('name', 'El ensayo')}» está ubicado con GPS en terreno ({n} marcas).\n\n¿{what}? "
+            "La ubicación con GPS queda guardada en el ensayo y las marcas no se borran: para volver a ella "
+            "basta ajustar el ensayo a sus marcas («Ajustar con GPS»).")
+
+
 class TrialMap(SectorMap):
     """El satélite (modo limpio) con los ensayos encima. trials: [(diseño, geo)]."""
     trials = ListProperty()
@@ -475,8 +500,10 @@ class TrialMapScreen(PlScreen):
             opts = F.segment_options(d, list(self.rbk.values())) if self.rbk else []
             if opts:
                 box.add_widget(buttons([("Ubicar por hileras" if not d.get("field") else "Cambiar hileras",
-                                         lambda: self.field_dialog(d), "d")], 44))
-            box.add_widget(buttons([("Elegir sus hileras reales…", lambda: self.pick_rows_dialog(d),
+                                         lambda: self.guard_fit(d, "Cambiar sus hileras" if d.get("field") else "Ubicarlo por hileras",
+                                                                lambda: self.field_dialog(d)), "d")], 44))
+            box.add_widget(buttons([("Elegir sus hileras reales…",
+                                     lambda: self.guard_fit(d, "Elegir otras hileras reales", lambda: self.pick_rows_dialog(d)),
                                      "g" if opts else "d")], 44))
             if d.get("field"):
                 f = d["field"]
@@ -496,9 +523,10 @@ class TrialMapScreen(PlScreen):
                                                       ("+ 5 %", 1.05), ("100 %", 1))], 36))
                 box.add_widget(aj)
             box.add_widget(buttons([("Ajustar a mano" if (d.get("geo") or d.get("field")) else "Ubicar a mano",
-                                     lambda: self.start_place(d), "g"),
+                                     lambda: self.guard_fit(d, "Ajustarlo a mano", lambda: self.start_place(d)), "g"),
                                     ("Abrir plano", lambda: self.open_plan(d["uid"]), "g")], 44))
-            box.add_widget(buttons([("Reposicionar por sector y equipo", lambda: self.reposition(d), "g"),
+            box.add_widget(buttons([("Reposicionar por sector y equipo",
+                                     lambda: self.guard_fit(d, "Reposicionarlo por su sector y equipo", lambda: self.reposition(d)), "g"),
                                     ("Quitar del mapa", lambda: self.remove_from_map(d), "g")], 42))
             from ui.design_ui import open_gps_fit
             box.add_widget(buttons([("Ajustar con GPS (inicios, fines y tratamientos)", lambda: open_gps_fit(d["uid"]), "d")], 42))
@@ -522,6 +550,15 @@ class TrialMapScreen(PlScreen):
             self.start_place(d)
 
     # ---------------------------------------------------------------- hileras reales
+    def guard_fit(self, d, what, go):
+        """Si el ensayo está ubicado con GPS, pregunta antes de reemplazar esa ubicación; si no, sigue."""
+        dd = _store().get(d["uid"]) or d
+        if not is_fitted(dd):
+            go()
+            return
+        from ui.common import confirm
+        confirm("Ubicado con GPS", fit_question(dd, what), [("Continuar", go)])
+
     def field_dialog(self, d):
         """Elegir en qué hileras reales va el ensayo (sector · equipo · tramo) y su cabecera."""
         from ui.common import form_dialog
@@ -547,6 +584,7 @@ class TrialMapScreen(PlScreen):
             if not st["opt"]:
                 return False
             dd = _store().get(d["uid"]) or d
+            release_fit(dd)
             dd.pop("map_off", None)
             F.link(dd, st["opt"], self.p["code"], st["head"])
             _store().save(T.normalize(dd))
@@ -564,6 +602,7 @@ class TrialMapScreen(PlScreen):
         if not o:
             app().toast("Anote su sector y equipo de riego (en el diseño) para ubicarlo solo")
             return
+        release_fit(dd)
         dd.pop("geo", None)
         dd.pop("map_off", None)
         dd["field"] = None
@@ -582,6 +621,7 @@ class TrialMapScreen(PlScreen):
 
         def go():
             dd = _store().get(d["uid"]) or d
+            release_fit(dd)
             dd.pop("geo", None)
             dd["field"] = None
             dd["map_off"] = True
@@ -592,8 +632,10 @@ class TrialMapScreen(PlScreen):
             self.load_trials()
             self.show_all()
             app().toast("Ensayo quitado del mapa")
-        confirm("Quitar del mapa", f"«{d['name']}» queda sin ubicar (el diseño no se borra). Puede volver a "
-                "ubicarlo cuando quiera.", [("Quitar", go)])
+        fitted = is_fitted(_store().get(d["uid"]) or d)
+        confirm("Quitar del mapa", (fit_question(d, "Quitarlo del mapa") if fitted else
+                f"«{d['name']}» queda sin ubicar (el diseño no se borra). Puede volver a ubicarlo cuando quiera."),
+                [("Quitar", go)])
 
     def shift_field(self, d, m):
         dd = _store().get(d["uid"]) or d
@@ -707,6 +749,7 @@ class TrialMapScreen(PlScreen):
                 nf["size"] = old["size"]
             if same and old.get("sizes"):
                 nf["sizes"] = old["sizes"]
+            release_fit(cur)
             cur["field"] = nf
             cur.pop("geo", None)
             cur.pop("map_off", None)
@@ -1003,6 +1046,7 @@ class TrialMapScreen(PlScreen):
         from ui.design_ui import sync_now
         p = self.placing
         d = _store().get(p["d"]["uid"]) or p["d"]
+        release_fit(d)
         d["geo"] = dict(p["geo"])
         d.pop("field", None)                    # a mano: ya no sigue las hileras reales
         d.pop("map_off", None)
