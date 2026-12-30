@@ -227,6 +227,118 @@ def from_south(d: dict, rows_by_key: dict, row_i: int, a: float, b: float) -> tu
     return max(0.0, L - b), max(0.0, L - a)
 
 
+# ------------------------------------------------------------------ hileras reales de un ensayo ubicado con GPS
+# d["gps"]["rows"] = {"predio": código, "keys": [clave de la hilera real o None, por hilera del diseño]}.
+# Solo dice qué hilera real es cada una (para encontrar sus plantas): el dibujo sigue saliendo de
+# «geo». Si el largo no calza con las hileras del diseño, no vale. Las versiones anteriores no lo leen.
+def gps_rows(d: dict) -> dict | None:
+    """{"predio", "keys"} si el diseño tiene sus hileras reales por GPS y calzan; si no, None."""
+    gr = (d.get("gps") or {}).get("rows") if isinstance(d.get("gps"), dict) else None
+    if not isinstance(gr, dict) or not isinstance(gr.get("keys"), list):
+        return None
+    if len(gr["keys"]) != len(d.get("rows") or []) or not any(gr["keys"]):
+        return None
+    return {"predio": str(gr.get("predio") or ""), "keys": list(gr["keys"])}
+
+
+def set_gps_rows(d: dict, predio: str, keys: list) -> dict:
+    """Guarda qué hilera real es cada hilera del diseño (None = ninguna). Sin ninguna, lo quita."""
+    if len(keys) != len(d.get("rows") or []):
+        raise ValueError("Las hileras reales no calzan con las del diseño.")
+    g = d.setdefault("gps", {})
+    if any(keys):
+        g["rows"] = {"predio": str(predio or ""), "keys": [k or None for k in keys]}
+    else:
+        g.pop("rows", None)
+    return d
+
+
+def _plan_xy(plan: dict, lat: float, lon: float) -> tuple[float, float]:
+    """lat/lon → metros del plano del predio (= to_plan de ui/trial_map_ui.py)."""
+    g = plan["geo"]
+    return lon * g["kx"] - g["x0"], lat * g["ky"] - g["y0"]
+
+
+def _design_xy(d: dict, plan: dict, i: int, u: float) -> tuple[float, float]:
+    """Un punto de la hilera i del diseño (u metros desde su cabecera, por el centro) en metros del plano."""
+    geo = d["geo"]
+    return _plan_xy(plan, *T.to_latlon(geo, *T.warp(geo, i, u, i * d["row_gap"])))
+
+
+def _seg(r: dict):
+    """(extremo sur, dirección unitaria hacia el norte, largo) de una hilera real del plano."""
+    a, b = (r["x0"], r["y0"]), (r["x1"], r["y1"])
+    s, n = (a, b) if a[1] <= b[1] else (b, a)
+    L = math.hypot(n[0] - s[0], n[1] - s[1]) or 1e-9
+    return s, ((n[0] - s[0]) / L, (n[1] - s[1]) / L), L
+
+
+def _dist_to(r: dict, x: float, y: float) -> float:
+    (sx, sy), (tx, ty), L = _seg(r)
+    t = min(L, max(0.0, (x - sx) * tx + (y - sy) * ty))
+    return math.hypot(x - sx - tx * t, y - sy - ty * t)
+
+
+def suggest_gps_rows(d: dict, plan: dict, field_rows: list[dict]) -> list[dict]:
+    """Por hilera del diseño ubicado (geo), la hilera real más cercana a su centro, sin repetir
+    ninguna: [{"key", "n", "dist", "near", "near_n", "near_dist"}]. key = None si la más cercana
+    libre está a más de media distancia entre hileras (o el diseño no está ubicado); near* dicen
+    cuál era la más cercana igual, para mostrarlo."""
+    d = T.normalize(d)
+    n = len(d["rows"])
+    out = [{"key": None, "n": None, "dist": None, "near": None, "near_n": None, "near_dist": None} for _ in range(n)]
+    if not d.get("geo") or not (plan or {}).get("geo"):
+        return out
+    cand = [r for r in field_rows if not r.get("hidden")]
+    limit = d["row_gap"] / 2
+    pairs = []
+    for i, row in enumerate(d["rows"]):
+        x, y = _design_xy(d, plan, i, T.row_length(row, d["spacing"]) / 2)
+        ds = sorted(((_dist_to(r, x, y), r) for r in cand), key=lambda t: t[0])
+        if ds:
+            dist, r = ds[0]
+            out[i].update(near=r["key"], near_n=r.get("n"), near_dist=round(dist, 2))
+        pairs += [(dist, i, r) for dist, r in ds if dist <= limit]
+    used: set = set()
+    for dist, i, r in sorted(pairs, key=lambda t: t[0]):
+        if out[i]["key"] is None and r["key"] not in used:
+            used.add(r["key"])
+            out[i].update(key=r["key"], n=r.get("n"), dist=round(dist, 2))
+    return out
+
+
+def plot_range(d: dict, rows_by_key: dict, row_i: int, a: float, b: float,
+               plan: dict | None = None) -> tuple[str, float, float] | None:
+    """(clave de la hilera real, desde, hasta en metros desde su extremo sur) de un tramo del diseño
+    (a..b metros desde la cabecera de la hilera row_i): con «field» si lo tiene (from_south); si no,
+    con gps.rows proyectando sobre la hilera real dónde quedó dibujado (geo y el plano del
+    predio). None si no se sabe."""
+    f = d.get("field") or {}
+    if lines(d, rows_by_key):
+        lo, hi = from_south(d, rows_by_key, row_i, a, b)
+        return f["keys"][row_i], lo, hi
+    gr = gps_rows(d)
+    if not gr or not d.get("geo") or not (plan or {}).get("geo") or not 0 <= row_i < len(gr["keys"]):
+        return None
+    key = gr["keys"][row_i]
+    if key not in rows_by_key:
+        return None
+    d = T.normalize(d)
+    (sx, sy), (tx, ty), L = _seg(rows_by_key[key])
+    ts = []
+    for u in (a, b):
+        x, y = _design_xy(d, plan, row_i, u)
+        ts.append(min(L, max(0.0, (x - sx) * tx + (y - sy) * ty)))
+    return key, round(min(ts), 2), round(max(ts), 2)
+
+
+def gps_rows_json(args_json: str) -> str:
+    """Para la web (Pyodide): {"design", "plan", "rows"} → la sugerencia de suggest_gps_rows."""
+    import json
+    x = json.loads(args_json)
+    return json.dumps(suggest_gps_rows(x["design"], x["plan"], x.get("rows") or []), ensure_ascii=False)
+
+
 # ------------------------------------------------------------------ datos de Plantas
 MEASURES = (("canas", "Cañas"), ("primocanas", "Primocañas"), ("lat_arriba", "Laterales arriba"),
             ("lat_abajo", "Laterales abajo"), ("largo_lat", "Largo laterales"), ("rend", "Rendimiento"))
