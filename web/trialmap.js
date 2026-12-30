@@ -562,11 +562,9 @@ async function fitUi(e) {
       try {
         const a = await gpsFit(work, "ajustar", opts());
         if (!a.ok) throw new Error(a.error || "No se pudo ajustar.");
-        for (const k of Object.keys(d)) if (!(k in a.design)) delete d[k];
-        Object.assign(d, a.design);
+        fps.set(uid, fp0);                     // lo de antes de la vista previa, por si no se guarda
+        const r = await replaceAndSave(e, a.design);
         againUids.add(uid);
-        fps.set(uid, await footprint(d));
-        const r = await X.save(e);
         $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : `Ajustado a sus marcas ✓ (±${mtxt(f.rms)} m)`;
       } catch (er) { $("dsmapmsg").textContent = er.message; fps.set(uid, fp0); }
       const l2 = layers.get(uid);
@@ -576,17 +574,28 @@ async function fitUi(e) {
   };
   show();
 }
+// Cambia el diseño de la pestaña por `next` y lo guarda; si no se guarda (error o la persona
+// cancela ante un cambio en otro equipo), la pestaña vuelve a lo de antes.
+async function replaceAndSave(e, next) {
+  const d = e.d, keep = JSON.parse(JSON.stringify(d)), fp = fps.get(d.uid);
+  const put = (x) => { for (const k of Object.keys(d)) if (!(k in x)) delete d[k]; Object.assign(d, x); };
+  put(next);
+  try {
+    fps.set(d.uid, await footprint(d));
+    return await X.save(e);
+  } catch (er) {
+    put(keep);
+    if (fp) fps.set(d.uid, fp); else fps.delete(d.uid);
+    throw er;
+  }
+}
 async function restoreFit(e) {
   const d = e.d;
   if (!confirm(`¿Volver «${d.name}» a como estaba antes de ajustarlo a sus marcas? Las marcas no se borran.`)) return;
   try {
     const got = await gpsFit(d, "volver", { again: againUids.has(d.uid) });
     if (!got.ok) throw new Error(got.error || "No se pudo volver.");
-    const back = got.design;
-    for (const k of Object.keys(d)) if (!(k in back)) delete d[k];
-    Object.assign(d, back);
-    fps.delete(d.uid); fps.set(d.uid, await footprint(d));
-    const r = await X.save(e);
+    const r = await replaceAndSave(e, got.design);
     $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Volvió a como estaba ✓";
   } catch (er) { $("dsmapmsg").textContent = er.message; }
   const l = layers.get(d.uid);
