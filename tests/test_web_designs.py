@@ -60,14 +60,8 @@ def test_guardado_automatico_no_pisa_ni_pregunta(tmp_path):
 def test_reemplazar_un_ajuste_gps_lo_guarda_y_lo_marca_como_la_app(tmp_path):
     """trialmap.js: releaseFit deja gps.before con los mismos campos que PLACEMENT (gps_fit) y
     gps.fit_off, así la app no lo cree ajustado ni lo reajusta sola (pending_fit)."""
-    import ast
-    import re
     import gps_fit
-    if hasattr(gps_fit, "PLACEMENT"):                 # Datos lo pasa de ui/gps_fit_ui.py a gps_fit.py
-        placement = list(gps_fit.PLACEMENT)
-    else:
-        ui = open(os.path.join(ROOT, "ui", "gps_fit_ui.py"), encoding="utf-8").read()
-        placement = list(ast.literal_eval(re.search(r"^PLACEMENT = (\(.*?\))", ui, re.M).group(1)))
+    placement = list(gps_fit.PLACEMENT)
     src = open(os.path.join(ROOT, "web", "trialmap.js"), encoding="utf-8").read()
     fns = src[src.index("export const PLACEMENT"):src.index("// ------------------------------------------------------------------ geometría")]
     d = {"name": "E", "rows": [{"name": "Hilera 1"}], "geo": {"lat": -39.8, "lon": -73.2, "bearing": 10, "pw": [[[0, 0, 0]]]},

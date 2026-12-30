@@ -646,3 +646,110 @@ def distance_m(lat1, lon1, lat2, lon2) -> float:
 def bearing_deg(lat1, lon1, lat2, lon2) -> float:
     kx = M_LAT * math.cos(math.radians((lat1 + lat2) / 2))
     return math.degrees(math.atan2((lon2 - lon1) * kx, (lat2 - lat1) * M_LAT)) % 360
+
+
+# ------------------------------------------------------------------ ajustar y volver (app y web)
+# Antes en ui/gps_fit_ui.py; aquí para que la web (Pyodide, sin Kivy) use lo mismo.
+import copy as _copy  # noqa: E402
+
+PLACEMENT = ("geo", "row_gap", "field", "map_off")      # lo que cambia al ajustar con las marcas
+
+
+def compute_fit(d: dict, ends: dict, mode: str = "") -> dict | None:
+    """El ajuste del ensayo `d` a sus marcas (sin guardar). ends: dónde están hoy los extremos de las hileras."""
+    if not mode:                              # solo inicios: el ensayo entero se corre a ellos
+        mode = "rows" if any(k.endswith(":tail") or ":p:" in k for k in marks(d)) else "whole"
+    # «Todo parejo» en un ensayo sobre las hileras del plano: parte de cómo está dibujado
+    one_end = len({k.split(":")[1] for k in marks(d)}) == 1
+    return fit_rows(d, ends=ends) if mode == "rows" else fit(placed(d, ends), move_only=bool(ends) and one_end)
+
+
+def placed(d: dict, ends: dict) -> dict:
+    """El diseño con su ubicación actual en «geo» (si sigue las hileras del plano, la de esas)."""
+    if d.get("field") and ends:
+        cur = fit(d, {k: {"lat": p[0], "lon": p[1], "acc": 1.0} for k, p in ends.items()})
+        if cur:
+            return dict(d, geo=cur["geo"], row_gap=cur["row_gap"])
+    return d
+
+
+def pending_fit(d: dict) -> bool:
+    """Tiene marcas GPS pero nunca se ajustó a ellas (y la persona no lo deshizo a propósito)."""
+    g = d.get("gps") or {}
+    return bool(d.get("rows") and marks(d) and not g.get("fit") and not g.get("fit_off"))
+
+
+def remember(d: dict) -> None:
+    """Guarda en el propio diseño cómo estaba ubicado antes de ajustarlo (gps["before"]), para poder volver
+    aunque se cierre la app."""
+    d.setdefault("gps", {})["before"] = {k: _copy.deepcopy(d[k]) for k in PLACEMENT if d.get(k) is not None}
+
+
+def can_restore(d: dict) -> bool:
+    g = d.get("gps") or {}
+    return bool(g.get("fit") and isinstance(g.get("before"), dict))
+
+
+def restore(d: dict) -> bool:
+    """Vuelve a la ubicación de antes del ajuste; las marcas quedan y no se reajusta solo."""
+    if not can_restore(d):
+        return False
+    g = d["gps"]
+    for k in PLACEMENT:
+        d.pop(k, None)
+    d.update(_copy.deepcopy(g.pop("before")))
+    g.pop("fit", None)
+    g["fit_off"] = True
+    return True
+
+
+AL_REVES = ("Con estas marcas la Hilera 1 queda al este de la última, al revés de lo normal (con el norte "
+            "arriba, la Hilera 1 es la más al oeste). Revise que cada marca sea de su hilera y de su extremo; no "
+            "se cambió nada solo.")
+
+
+def fit_warnings(r: dict) -> list[str]:
+    """Avisos de un ajuste por revisar antes de guardarlo (no cambian nada solos)."""
+    return [t for t in (r.get("warn"), AL_REVES if r.get("al_reves") else None) if t]
+
+
+def fit_json(design_json: str, action: str, opts_json: str = "{}") -> str:
+    """Para la web (Pyodide), como trial_design.footprint_json: recibe el diseño en JSON y devuelve
+    {"ok", "design", "fit", "warnings", "can_restore", "full", "error"}.
+
+    action:
+    * «calcular»: el ajuste a sus marcas, sin cambiar el diseño (para mostrarlo antes de guardar).
+    * «ajustar»: guarda cómo estaba (remember) y lo deja ajustado (apply).
+    * «volver»: a como estaba antes del ajuste (restore).
+    * «tal_cual»: opts {"full": true/false}: las marcas de parcela tal cual o según su precisión.
+    opts: {"ends": {clave: [lat, lon]} (dónde están hoy los extremos, si sigue las hileras del
+    plano), "mode": "" | "rows" | "whole", "again": true si ya se ajustó en esta visita (probar «tal
+    cual» o «parejo» no debe tapar cómo estaba al principio)}. El diseño solo cambia con ajustar, volver y tal_cual."""
+    import json
+    d = T.normalize(json.loads(design_json))
+    opts = json.loads(opts_json or "{}") or {}
+    ends = {k: tuple(v) for k, v in (opts.get("ends") or {}).items()}
+    out = {"ok": False, "design": d, "fit": None, "warnings": [], "error": ""}
+    if action == "tal_cual":
+        set_full(d, bool(opts.get("full")))
+        out["ok"] = True
+    elif action == "volver":
+        out["ok"] = restore(d)
+        if not out["ok"]:
+            out["error"] = "No hay una ubicación anterior a la que volver."
+    elif action in ("calcular", "ajustar"):
+        r = compute_fit(d, ends, opts.get("mode") or "")
+        if not r:
+            out["error"] = "Faltan marcas GPS para ajustar este ensayo."
+        else:
+            out.update(ok=True, fit=r, warnings=fit_warnings(r) + [w["text"] for w in r.get("marks_warn") or []])
+            if action == "ajustar":
+                if not (opts.get("again") and can_restore(d)):
+                    remember(d)
+                apply(d, r)
+                d["gps"].pop("fit_off", None)
+                out["design"] = T.normalize(d)
+    else:
+        out["error"] = f"Acción desconocida: {action}"
+    out["can_restore"], out["full"] = can_restore(out["design"]), is_full(out["design"])
+    return json.dumps(out, ensure_ascii=False)
