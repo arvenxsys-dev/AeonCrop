@@ -53,15 +53,46 @@ function normalize(d) {
   return d;
 }
 const isSectors = (d) => d && d.layout === "sectores";
-// Las marcas GPS se guardan por posición de la hilera («0:head»…): mover, agregar, duplicar o quitar
-// hileras las dejaría en la hilera equivocada. Hasta que eso se haga todo junto, no se permite.
-export function rowsLocked(d) {
+// Las marcas GPS se guardan por posición de la hilera («0:head»…): al mover, agregar, duplicar o quitar
+// hileras, gps_fit.fit_json («hileras») las lleva con su hilera (y reajusta si estaba ajustado).
+// orden: por cada hilera nueva, su índice anterior o null (nueva). Sin marcas, el cambio es directo.
+export const hasMarks = (d) => !!((d && d.gps && d.gps.marks) || []).length;
+// Cambios de hileras: (rows, orden) -> los dejan como quedan (orden = de dónde viene cada una).
+export const ROW_OPS = {
+  move: (from, to) => (rows, orden) => { rows.splice(to, 0, rows.splice(from, 1)[0]); orden.splice(to, 0, orden.splice(from, 1)[0]); },
+  swap: (a, b) => (rows, orden) => { [rows[a], rows[b]] = [rows[b], rows[a]]; [orden[a], orden[b]] = [orden[b], orden[a]]; },
+  insert: (at, row) => (rows, orden) => { rows.splice(at, 0, row); orden.splice(at, 0, null); },
+  dup: (a, copy) => (rows, orden) => { rows.splice(a + 1, 0, copy); orden.splice(a + 1, 0, a); },     // la copia, sin marcas
+  del: (a) => (rows, orden) => { rows.splice(a, 1); orden.splice(a, 1); },
+};
+let rowsBusy = false;
+async function editRows(d, edit, newRowI) {
+  if (rowsBusy) return;
+  const rows = d.rows.slice(), orden = d.rows.map((_, i) => i);
+  edit(rows, orden);
+  if (!hasMarks(d)) { d.rows = rows; rowI = newRowI; changed(); return; }
+  rowsBusy = true;
+  $("dsmsg").textContent = "Llevando las marcas GPS con sus hileras…";
+  try {
+    const got = await py("gps_fit", [JSON.stringify(d), "hileras", JSON.stringify({ orden, rows })]);
+    const r = typeof got === "string" ? JSON.parse(got) : got;
+    if (!r.ok) {
+      if (/desconocida/i.test(r.error || "")) { rowsLocked(d); $("dsmsg").textContent = ""; return; }
+      throw new Error(r.error || "No se pudo cambiar las hileras.");
+    }
+    for (const k of Object.keys(d)) if (!(k in r.design)) delete d[k];
+    Object.assign(d, normalize(r.design));
+    rowI = newRowI;
+    changed();
+    if ((r.warnings || []).length) $("dsmsg").textContent = r.warnings.map((w) => `⚠ ${w}`).join(" ");
+  } catch (er) { $("dsmsg").textContent = er.message; } finally { rowsBusy = false; }
+}
+// Mientras la web no tenga «hileras» (versión anterior del código de la app): se avisa y no se hace.
+function rowsLocked(d) {
   const n = ((d && d.gps && d.gps.marks) || []).length;
-  if (!n) return false;
   alert(`«${d.name || "Este ensayo"}» tiene ${n} marca${n === 1 ? "" : "s"} GPS tomada${n === 1 ? "" : "s"} en terreno, guardadas por el lugar de cada hilera.\n\n`
     + "Cambiar el orden o la cantidad de hileras las dejaría en la hilera equivocada, así que por ahora no se puede en un ensayo con marcas. "
     + "Sí puede cambiar los tramos, los nombres y lo demás.");
-  return true;
 }
 const secKey = (sid) => { const m = /E(\d+)-S(\d+)/.exec(sid || ""); return m ? [+m[1], +m[2]] : [0, 0]; };
 function setBlock(d, sec, code, rep) {
@@ -467,24 +498,20 @@ function renderEditor() {
     b.ondrop = (e) => {
       e.preventDefault();
       const from = parseInt(e.dataTransfer.getData("text/plain"));
-      if (Number.isNaN(from) || from === i || rowsLocked(d)) return;
-      const [r2] = d.rows.splice(from, 1);
-      d.rows.splice(i, 0, r2);
-      rowI = i;
-      changed();
+      if (Number.isNaN(from) || from === i) return;
+      editRows(d, ROW_OPS.move(from, i), i);
     };
     tabs.appendChild(b);
   });
   const add = document.createElement("button");
   add.className = "chip add"; add.textContent = "＋ Hilera";
-  add.onclick = () => { if (rowsLocked(d)) return; d.rows.push({ name: `Hilera ${d.rows.length + 1}`, items: [] }); rowI = d.rows.length - 1; changed(); };
+  add.onclick = () => editRows(d, ROW_OPS.insert(d.rows.length, { name: `Hilera ${d.rows.length + 1}`, items: [] }), d.rows.length);
   tabs.appendChild(add);
   // hilera borde completa (fuera del estudio), del largo de la más larga o del que se anote (= trial_design.border_row)
   const addB = document.createElement("button");
   addB.className = "chip add"; addB.textContent = "＋ Borde";
   addB.title = "Agregar una hilera borde (fuera del estudio)";
   addB.onclick = () => {
-    if (rowsLocked(d)) return;
     const longest = Math.max(0, ...d.rows.map((r) => rowLen(r, d.spacing)));
     const pol = usePol(d), cur = d.rows[rowI];
     const n0 = cur ? +(String(cur.name).match(/\d+/) || [0])[0] : 0;
@@ -499,9 +526,7 @@ function renderEditor() {
     const row = { name: name.trim() || "Borde", border: true,
       items: [{ t: "gap", kind: "borde", holes: Math.max(1, Math.round(meters / d.spacing)) }] };
     const i = cur ? rowI + (side ? 1 : 0) : d.rows.length;
-    d.rows.splice(i, 0, row);
-    rowI = i;
-    changed();
+    editRows(d, ROW_OPS.insert(i, row), i);
   };
   tabs.appendChild(addB);
   const row = d.rows[rowI];
@@ -822,21 +847,20 @@ export function init() {
   };
   const moveRow = (step) => {
     const j = rowI + step;
-    if (j < 0 || j >= cur.rows.length || rowsLocked(cur)) return;
-    [cur.rows[rowI], cur.rows[j]] = [cur.rows[j], cur.rows[rowI]];
-    rowI = j; changed();
+    if (j < 0 || j >= cur.rows.length) return;
+    const a = rowI;
+    editRows(cur, ROW_OPS.swap(a, j), j);
   };
   $("dsrowleft").onclick = () => moveRow(-1);
   $("dsrowright").onclick = () => moveRow(1);
   $("dsrowdup").onclick = () => {
-    if (rowsLocked(cur)) return;
-    const r = JSON.parse(JSON.stringify(cur.rows[rowI])); r.name = `Hilera ${cur.rows.length + 1}`;
-    cur.rows.splice(rowI + 1, 0, r); rowI++; changed();
+    const a = rowI, r = JSON.parse(JSON.stringify(cur.rows[a])); r.name = `Hilera ${cur.rows.length + 1}`;
+    editRows(cur, ROW_OPS.dup(a, r), a + 1);
   };
   $("dsrowdel").onclick = () => {
-    if (rowsLocked(cur)) return;
-    if (!confirm(`¿Eliminar «${cur.rows[rowI].name}»?`)) return;
-    cur.rows.splice(rowI, 1); rowI = Math.max(0, rowI - 1); changed();
+    if (!confirm(`¿Eliminar «${cur.rows[rowI].name}»?${hasMarks(cur) ? " Sus marcas GPS también se quitan." : ""}`)) return;
+    const a = rowI;
+    editRows(cur, ROW_OPS.del(a), Math.max(0, a - 1));
   };
   document.querySelectorAll("[data-dsadd]").forEach((b) => (b.onclick = () => addItem(b.dataset.dsadd)));
   $("dspng").onclick = () => exportPng().catch((e) => { $("dsmsg").textContent = e.message; });
