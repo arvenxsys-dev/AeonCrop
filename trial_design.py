@@ -1396,6 +1396,14 @@ class DesignStore:
         out.sort(key=lambda d: d.get("updated", ""), reverse=True)
         return out
 
+    def _raw(self, uid: str) -> dict | None:
+        """El archivo tal como está ahora (sin normalizar), o None."""
+        try:
+            with open(self._path(uid), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
     def get(self, uid: str) -> dict | None:
         try:
             with open(self._path(uid), encoding="utf-8") as f:
@@ -1470,6 +1478,10 @@ class DesignStore:
                 continue
             mine = local.get(uid)
             if mine is None or (r.get("updated", "") > mine.get("updated", "")):
+                now_ = self._raw(uid)           # la sincronización tarda: si la persona guardó algo más nuevo, no se pisa
+                if now_ and now_.get("updated", "") >= r.get("updated", ""):
+                    local[uid] = now_
+                    continue
                 r.pop("dirty", None)
                 self.save(r, touch=False)
                 local[uid] = r
@@ -1490,8 +1502,10 @@ class DesignStore:
                        + data + f"\r\n--{b}--\r\n".encode())
             url = UPLOAD.replace("/files?", f"/files/{remote[uid]}?") if uid in remote else UPLOAD
             drive._call("PATCH" if uid in remote else "POST", url, payload, f"multipart/related; boundary={b}")
-            d["dirty"] = False
-            self.save(d, touch=False)
+            cur = self._raw(uid)
+            if cur is not None and cur.get("updated", "") == d.get("updated", ""):
+                cur["dirty"] = False             # solo si sigue siendo lo que se subió; si se guardó algo más
+                self.save(cur, touch=False)      # nuevo durante la subida, queda pendiente para la próxima vez
             sent += 1
         return {"bajados": got, "subidos": sent}
 
