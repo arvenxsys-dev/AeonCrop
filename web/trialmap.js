@@ -914,6 +914,11 @@ export function gpsRowKeys(d, predioCode) {     // las claves guardadas, si sirv
   if (!g || Array.isArray(g) || g.predio !== predioCode || !Array.isArray(g.keys) || g.keys.length !== (d.rows || []).length) return null;
   return g.keys;
 }
+// = field_link.set_gps_rows: un ensayo ubicado a mano puede no tener «gps»; sin ninguna clave no lo deja vacío.
+export function setGpsRows(d, predioCode, keys) {
+  if (keys.some(Boolean)) (d.gps ||= {}).rows = { predio: predioCode, keys: keys.map((k) => k || null) };
+  else if (d.gps) { delete d.gps.rows; if (!Object.keys(d.gps).length) delete d.gps; }
+}
 async function gpsRowsUi(e) {
   const d = e.d;
   const all = Object.values(rbk).filter((r) => !r.hidden);
@@ -954,7 +959,7 @@ async function gpsRowsUi(e) {
       let msg2 = "";
       try {
         const next = JSON.parse(JSON.stringify(d));
-        if (keys.some(Boolean)) next.gps.rows = { predio: predio.code, keys: [...keys] }; else delete next.gps.rows;
+        setGpsRows(next, predio.code, keys);
         const r = await replaceAndSave(e, next);                // la ubicación (geo) no cambia
         msg2 = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Hileras reales anotadas ✓ (el dibujo no se movió)";
       } catch (er) { msg2 = er.message; }
