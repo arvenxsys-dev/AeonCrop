@@ -200,8 +200,8 @@ export const PLACEMENT = ["geo", "row_gap", "field", "map_off"];
 export const isFitted = (d) => !!(d.gps && d.gps.fit);
 export function askReplaceFit(d, what) {        // true si se puede seguir
   if (!isFitted(d)) return true;
-  return confirm(`«${d.name}» está ubicado con GPS en terreno (${(d.gps.marks || []).length} marcas).\n\n¿${what}? `
-    + "La ubicación con GPS queda guardada en el ensayo y las marcas no se borran.");
+  return confirm(`«${d.name}» está ubicado con GPS en terreno (${(d.gps.marks || []).length} marcas).\n\n¿${what}?\n\n`
+    + "Las marcas no se borran: para volver, ajuste el ensayo a sus marcas (por ahora, en el teléfono).");
 }
 export function releaseFit(d) {                 // antes de cambiar la ubicación (con la de ahora intacta)
   if (!isFitted(d)) return false;
@@ -317,7 +317,11 @@ async function showPredio(p) {
     const rings = s.parts.map((pt) => { const r = []; for (let i = 0; i < pt.length; i += 2) r.push(ll(p.plan, pt[i], pt[i + 1])); return r; });
     L.polygon(rings, { color: "#ffffff", weight: .6, opacity: .35, fill: false, interactive: false }).addTo(map);
   }
-  map.on("zoomend", () => $("dsmap").classList.toggle("zhi", map.getZoom() >= 19));
+  map.on("zoomend", () => {
+    $("dsmap").classList.toggle("zhi", map.getZoom() >= 19);
+    const l = sel && layers.get(sel);
+    if (l && (l.entry.d.gps?.marks || []).length) draw(l.entry);       // con mucho zoom se ven los nombres de las marcas
+  });
   map.on("click", () => { if (!placing && sel) { sel = null; paintAll(); info(); } });
   layers = new Map();
   // hileras reales (con lo corregido en Plantas) y los ensayos de Plantas
@@ -400,12 +404,20 @@ function draw(e) {
     }
   }
   // marcas tomadas con el GPS en terreno (Seguimiento GPS de la app)
+  // puntos pequeños; el nombre, de la marca elegida o, con mucho zoom, de las del ensayo elegido
+  const mine_ = sel === d.uid, near = map.getZoom() >= 21;
   for (const m of d.gps?.marks || []) {
-    const [i, end] = String(m.key).split(":");
     const col = (m.acc || 9) <= 1.5 ? "#2E9E5B" : (m.acc || 9) <= 3 ? "#D08A2E" : "#C0392B";
-    L.circleMarker([m.lat, m.lon], { radius: 6, color: "#fff", weight: 1.5, fillColor: col, fillOpacity: 1 })
-      .bindTooltip(`GPS · ${end === "head" ? "Inicio" : "Fin"} ${esc((d.rows[+i] || {}).name || "")} · ±${(+m.acc || 0).toFixed(2)} m`)
-      .addTo(group);
+    const on = mine_ && markSel === m.key;
+    const dot = L.circleMarker([m.lat, m.lon], { radius: on ? 5 : mine_ ? 3 : 2, color: on ? "#1B2A23" : "#fff", weight: on ? 2 : 1,
+      fillColor: col, fillOpacity: 1 });
+    const name = `${esc(markLabel(d, m.key))} · ±${(+m.acc || 0).toFixed(2).replace(".", ",")} m`;
+    const short = esc(markLabel(d, m.key).replace(/^(Inicio|Fin)( ·| de)?/, (x, w) => (w === "Inicio" ? "▸" : "◂")).replace(/ · Hilera (\d+)$/, " · H$1"));
+    if (on) dot.bindTooltip(name, { permanent: true, direction: "top", className: "gpstip" });
+    else if (mine_ && near) dot.bindTooltip(short, { permanent: true, direction: "right", offset: [4, 0], className: "gpstip small" });
+    else dot.bindTooltip(name);
+    dot.on("click", (ev) => { L.DomEvent.stopPropagation(ev); markSel = m.key; if (sel !== d.uid) select(e); else { draw(e); markList(e); } });
+    dot.addTo(group);
   }
   layers.set(d.uid, { group, shapes, entry: e });
 }
@@ -424,6 +436,68 @@ function sectorPolys(d) {
   return out;
 }
 function paintAll() { for (const { entry } of layers.values()) draw(entry); }
+
+// ------------------------------------------------------------------ marcas GPS (gps_fit.py por Pyodide)
+let markSel = null;
+const gpsInfo = new Map();          // uid -> {stamp, info} (lo que da webgps.describe)
+function markLabel(d, key) {       // mientras llega el nombre de gps_fit: «Inicio · Hilera 3»
+  const m = (gpsInfo.get(d.uid)?.info?.marks || []).find((x) => x.key === key);
+  if (m) return m.label;
+  const [i, end] = String(key).split(":");
+  return `${end === "head" ? "Inicio" : end === "tail" ? "Fin" : "Marca"} · ${(d.rows[+i] || {}).name || ""}`;
+}
+async function describeGps(d) {
+  const stamp = JSON.stringify([d.gps, d.rows, d.reps, d.treatments, d.spacing, d.row_gap]);
+  const have = gpsInfo.get(d.uid);
+  if (have && have.stamp === stamp) return have.info;
+  const r = await py("gps_describe", [JSON.stringify(d)]);
+  const info = typeof r === "string" ? JSON.parse(r) : r;
+  gpsInfo.set(d.uid, { stamp, info });
+  return info;
+}
+// Lista de marcas del ensayo elegido y «Volver a como estaba» (si hay ajuste y la ubicación de antes).
+async function markList(e) {
+  const box = $("dsgps"), d = e.d;
+  if (!box || !(d.gps?.marks || []).length) return;
+  let info;
+  try { info = await describeGps(d); } catch (er) { box.innerHTML = `<p class="warn small">No se pudieron leer las marcas: ${esc(er.message)}</p>`; return; }
+  if (!$("dsgps") || sel !== d.uid) return;
+  const acc = (a) => (a == null ? "" : `±${(+a).toFixed(2).replace(".", ",")} m`);
+  const rows = new Map();
+  for (const m of info.marks) (rows.has(m.row) ? rows.get(m.row) : rows.set(m.row, []).get(m.row)).push(m);
+  box.innerHTML = `<div class="label" style="margin-top:10px">MARCAS GPS (${info.marks.length})</div>
+    <p class="muted small">${info.fitted ? `Ajustado a sus marcas · ±${(+info.rms || 0).toFixed(2).replace(".", ",")} m.` : d.gps?.fit_off
+      ? "Las marcas están, pero el ensayo no está ajustado a ellas." : "Todavía no se ajusta a sus marcas."} Toque una para verla en el mapa.</p>
+    <div class="gpslist">${[...rows.entries()].sort((a, b) => (a[0] ?? 1e9) - (b[0] ?? 1e9)).map(([r, ms]) =>
+      `<div class="gpsrow"><b>${esc((d.rows[r] || {}).name || "Otras")}</b>${ms.map((m) =>
+        `<button class="gpsmk${m.key === markSel ? " on" : ""}" data-k="${esc(m.key)}"><span>${esc(m.label.replace(/ · [^·]*$/, ""))}</span>
+          <em>${acc(m.acc)}${m.n ? ` · ${m.n} lect.` : ""}${m.edited ? " · corregida" : ""}</em></button>`).join("")}</div>`).join("")}</div>
+    ${info.can_restore ? `<div class="dsadd"><button class="ghost" id="dsgpsback">↶ Volver a como estaba</button></div>
+      <p class="muted small">Deja la ubicación de antes del ajuste; las marcas quedan.</p>` : ""}`;
+  box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
+    markSel = b.dataset.k;
+    const m = info.marks.find((x) => x.key === markSel);
+    if (m) map.setView([m.lat, m.lon], Math.max(map.getZoom(), 20));
+    draw(e); markList(e);
+  }));
+  if ($("dsgpsback")) $("dsgpsback").onclick = () => restoreFit(e);
+}
+async function restoreFit(e) {
+  const d = e.d;
+  if (!confirm(`¿Volver «${d.name}» a como estaba antes de ajustarlo a sus marcas? Las marcas no se borran.`)) return;
+  try {
+    const got = await py("gps_restore", [JSON.stringify(d)]);
+    const back = typeof got === "string" ? JSON.parse(got) : got;
+    for (const k of Object.keys(d)) if (!(k in back)) delete d[k];
+    Object.assign(d, back);
+    fps.delete(d.uid); fps.set(d.uid, await footprint(d));
+    const r = await X.save(e);
+    $("dsmapmsg").textContent = r === "adopted" ? "Se cargó la versión guardada en otro equipo." : "Volvió a como estaba ✓";
+  } catch (er) { $("dsmapmsg").textContent = er.message; }
+  const l = layers.get(d.uid);
+  if (l) { l.group.remove(); layers.delete(d.uid); }
+  draw(e); paintAll(); select(e);
+}
 
 function select(e) {
   sel = e.d.uid;
@@ -477,6 +551,7 @@ function info(e = null, sh = null) {
       d.layout === "sectores" ? `${d.blocks.length} sectores completos` : `${d.rows.length} hileras`].filter(Boolean).join(" · "))}</div>`;
   if (hv) h += `<div class="mapharv">🚜 Cosecha: ${esc(harvestText(hv))}</div>`;
   if (d.gps?.fit && d.geo) h += `<div class="mapharv">📡 Ubicado con GPS en terreno · ${(d.gps.marks || []).length} marcas · ±${(+d.gps.fit.rms).toFixed(2)} m</div>`;
+  const gpsBox = (d.gps?.marks || []).length ? `<div id="dsgps"><p class="muted small">Leyendo las marcas GPS…</p></div>` : "";
   if (sh && sh.block) {
     const b = sh.block, t = d.treatments.find((x) => x.code === b.code) || { color: "#888", name: "" };
     const same = d.blocks.filter((x) => x.code === b.code);
@@ -532,7 +607,8 @@ function info(e = null, sh = null) {
     h += `<p class="muted small">¿Alguna hilera está en otra parte del predio? Ubíquelo primero con «Ubicar por hileras»;
       después «Separar hileras» le deja poner cada una sobre su hilera real.</p>`;
   }
-  $("dsmapinfo").innerHTML = h;
+  $("dsmapinfo").innerHTML = h + gpsBox;
+  markList(e);
   document.querySelectorAll("#dsmapinfo [data-sh]").forEach((b) => (b.onclick = async () => {
     d.field.shift = Math.round(((+d.field.shift || 0) + +b.dataset.sh) * 100) / 100;
     delete d.field.auto;
