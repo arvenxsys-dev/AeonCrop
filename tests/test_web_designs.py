@@ -113,6 +113,8 @@ console.log(JSON.stringify(out));""" % (json.dumps("file://" + os.path.join(ROOT
         G.set_mark(d, f"{i}:head", {"lat": -39 - i / 1e4, "lon": -73.0, "acc": .5, "n": 3})
     r = json.loads(G.fit_json(json.dumps(d), "hileras", json.dumps({"orden": out[0]["orden"],
                                                                      "rows": [d["rows"][k] for k in out[0]["orden"]]})))
-    if "desconocida" in r["error"]:
-        pytest.skip("falta unir «hileras» de fit_json (Datos); la web avisa y no cambia nada")
     assert r["ok"] and [m["lat"] for m in G.marks(r["design"]).values()] == [-39 - k / 1e4 for k in out[0]["orden"]]
+    # sin marcas también pasa por «hileras»: corrige field.keys, shifts y sizes
+    f = dict(d, gps=None, field={"predio": "AM", "keys": ["a", "b", "c", "d"], "head": "N", "shifts": {"0": 1.5}})
+    r = json.loads(G.fit_json(json.dumps(f), "hileras", json.dumps({"orden": out[2]["orden"], "rows": f["rows"] + [{"name": "N", "items": []}]})))
+    assert r["ok"] and r["design"]["field"]["keys"] == ["a", "b", "c", "d", None] and r["design"]["field"]["shifts"] == {"0": 1.5}

@@ -53,9 +53,9 @@ function normalize(d) {
   return d;
 }
 const isSectors = (d) => d && d.layout === "sectores";
-// Las marcas GPS se guardan por posición de la hilera («0:head»…): al mover, agregar, duplicar o quitar
-// hileras, gps_fit.fit_json («hileras») las lleva con su hilera (y reajusta si estaba ajustado).
-// orden: por cada hilera nueva, su índice anterior o null (nueva). Sin marcas, el cambio es directo.
+// Lo guardado por posición de la hilera (marcas GPS «0:head»…, geo.adj y geo.pw, field.keys, shifts y
+// sizes, gps.rows): al mover, agregar, duplicar o quitar hileras, gps_fit.fit_json («hileras») lo lleva
+// con su hilera y reajusta si estaba ajustado. orden: por cada hilera nueva, su índice anterior o null.
 export const hasMarks = (d) => !!((d && d.gps && d.gps.marks) || []).length;
 // Cambios de hileras: (rows, orden) -> los dejan como quedan (orden = de dónde viene cada una).
 export const ROW_OPS = {
@@ -70,22 +70,30 @@ async function editRows(d, edit, newRowI) {
   if (rowsBusy) return;
   const rows = d.rows.slice(), orden = d.rows.map((_, i) => i);
   edit(rows, orden);
-  if (!hasMarks(d)) { d.rows = rows; rowI = newRowI; changed(); return; }
-  rowsBusy = true;
-  $("dsmsg").textContent = "Llevando las marcas GPS con sus hileras…";
+  rowsBusy = true;                              // de a una: cada cambio parte del anterior
+  const btns = ["dsrowleft", "dsrowright", "dsrowdup", "dsrowdel"].map($).filter(Boolean);
+  btns.forEach((b) => (b.disabled = true));
+  $("dsmsg").textContent = hasMarks(d) ? "Llevando las marcas GPS con sus hileras…" : "Cambiando las hileras…";
   try {
     const got = await py("gps_fit", [JSON.stringify(d), "hileras", JSON.stringify({ orden, rows })]);
     const r = typeof got === "string" ? JSON.parse(got) : got;
     if (!r.ok) {
-      if (/desconocida/i.test(r.error || "")) { rowsLocked(d); $("dsmsg").textContent = ""; return; }
+      if (/desconocida/i.test(r.error || "")) {      // código de la app anterior: sin marcas, como antes
+        if (hasMarks(d)) rowsLocked(d); else { d.rows = rows; rowI = newRowI; changed(); }
+        $("dsmsg").textContent = "";
+        return;
+      }
       throw new Error(r.error || "No se pudo cambiar las hileras.");
     }
     for (const k of Object.keys(d)) if (!(k in r.design)) delete d[k];
     Object.assign(d, normalize(r.design));
     rowI = newRowI;
+    const notes = (r.warnings || []).map((w) => `⚠ ${w}`);
+    if (d.field && orden.includes(null)) notes.push("⚠ La hilera nueva todavía no tiene su hilera real: elíjala en el Mapa de ensayos («Elegir sus hileras reales…»).");
+    rowNote = notes.join(" ");
     changed();
-    if ((r.warnings || []).length) $("dsmsg").textContent = r.warnings.map((w) => `⚠ ${w}`).join(" ");
-  } catch (er) { $("dsmsg").textContent = er.message; } finally { rowsBusy = false; }
+  } catch (er) { $("dsmsg").textContent = `No se cambiaron las hileras: ${er.message}`; }     // el diseño quedó como estaba
+  finally { rowsBusy = false; btns.forEach((b) => (b.disabled = false)); }
 }
 // Mientras la web no tenga «hileras» (versión anterior del código de la app): se avisa y no se hace.
 function rowsLocked(d) {
@@ -277,12 +285,17 @@ async function saveNow(entry, quiet, opts) {
   if (entry.id) await X.updateFile(entry.id, blob, "application/json");
   else entry.id = await X.upload(await dirId(), `${entry.d.uid}.json`, blob, "application/json");
   entry.base = sent;
-  if (!quiet) $("dsmsg").textContent = result === "merged" ? "Guardado en Drive ✓ (con la ubicación GPS hecha en el teléfono)" : "Guardado en Drive ✓";
+  if (!quiet) {
+    $("dsmsg").textContent = (result === "merged" ? "Guardado en Drive ✓ (con la ubicación GPS hecha en el teléfono)" : "Guardado en Drive ✓")
+      + (rowNote ? ` ${rowNote}` : "");
+    rowNote = "";
+  }
   return result;
 }
+let rowNote = "";          // avisos de un cambio de hileras: se muestran junto con «Guardado»
 function saveSoon() {
   clearTimeout(saveTimer);
-  $("dsmsg").textContent = "Guardando…";
+  $("dsmsg").textContent = rowNote ? `Guardando… ${rowNote}` : "Guardando…";
   const e = designs.find((x) => x.d === cur);
   saveTimer = setTimeout(() => save(e).catch((er) => { $("dsmsg").textContent = `No se pudo guardar: ${er.message}`; }), 900);
 }
@@ -858,7 +871,8 @@ export function init() {
     editRows(cur, ROW_OPS.dup(a, r), a + 1);
   };
   $("dsrowdel").onclick = () => {
-    if (!confirm(`¿Eliminar «${cur.rows[rowI].name}»?${hasMarks(cur) ? " Sus marcas GPS también se quitan." : ""}`)) return;
+    const n = ((cur.gps && cur.gps.marks) || []).filter((m) => String(m.key).split(":")[0] === String(rowI)).length;
+    if (!confirm(`¿Eliminar «${cur.rows[rowI].name}»?${n ? `\n\nSe borran también sus ${n} marca${n === 1 ? "" : "s"} GPS tomada${n === 1 ? "" : "s"} en terreno.` : ""}`)) return;
     const a = rowI;
     editRows(cur, ROW_OPS.del(a), Math.max(0, a - 1));
   };
