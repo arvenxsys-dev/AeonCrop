@@ -127,6 +127,25 @@ def release_fit(d: dict) -> bool:
     return True
 
 
+def gps_rows_start(d: dict, plan: dict, real_rows: list) -> tuple[list, list]:
+    """Para «Decir qué hilera real es cada una»: (claves de partida, pistas) por hilera del diseño. Parte de lo ya
+    guardado (gps.rows); lo que falta lo sugiere Datos (la hilera real más cercana, sin repetir). Cada pista es
+    {"key", "near", "near_n", "near_dist"}: la más cercana aunque quede lejos, para decirlo («la más cercana es la 194,
+    a 3,2 m»)."""
+    sug = F.suggest_gps_rows(d, plan, real_rows)
+    saved = F.gps_rows(d)
+    keys = list(saved["keys"]) if saved else [x["key"] for x in sug]
+    return keys, sug
+
+
+def save_gps_rows(st, uid: str, predio: str, keys: list) -> dict:
+    """Guarda qué hilera real es cada hilera del diseño (gps.rows). Solo anota: no mueve el dibujo ni quita el
+    ajuste GPS (a diferencia de «Elegir sus hileras reales…», que sí reemplaza la ubicación)."""
+    dd = st.get(uid)
+    F.set_gps_rows(dd, predio, keys)
+    return st.save(T.normalize(dd))
+
+
 def fit_question(d: dict, what: str) -> str:
     n = len((d.get("gps") or {}).get("marks") or [])
     return (f"«{d.get('name', 'El ensayo')}» está ubicado con GPS en terreno ({n} marcas).\n\n¿{what}? "
@@ -505,6 +524,12 @@ class TrialMapScreen(PlScreen):
             box.add_widget(buttons([("Elegir sus hileras reales…",
                                      lambda: self.guard_fit(d, "Elegir otras hileras reales", lambda: self.pick_rows_dialog(d)),
                                      "g" if opts else "d")], 44))
+            if d.get("geo") and not d.get("field") and self.rbk:
+                saved = F.gps_rows(d)
+                box.add_widget(buttons([("Decir qué hilera real es cada una", lambda: self.gps_rows_dialog(d), "g")], 40))
+                box.add_widget(lbl((f"Anotadas: {sum(1 for k in saved['keys'] if k)} de {len(saved['keys'])} hileras. " if saved else "")
+                                   + "Solo anota cuál es cada hilera (para ver sus plantas): no mueve el dibujo ni quita "
+                                   "el ajuste GPS.", 11.5, False, theme.MUTED))
             if d.get("field"):
                 f = d["field"]
                 aj = card()
@@ -647,6 +672,82 @@ class TrialMapScreen(PlScreen):
         sync_now()
         self.load_trials()
         self.info(dd["uid"])
+
+    def gps_rows_dialog(self, d):
+        """Qué hilera real es cada hilera del diseño, sin mover nada (el ensayo está ubicado con GPS o a mano)."""
+        from ui.common import form_dialog
+        from kivy.uix.scrollview import ScrollView
+        dd = _store().get(d["uid"]) or d
+        real_rows = [r for r in self.rbk.values() if not r.get("hidden")]
+        keys, sug = gps_rows_start(dd, self.p["plan"], real_rows)
+        box = MDBoxLayout(orientation="vertical", adaptive_height=True, spacing=dp(4))
+
+        def label(k):
+            r = self.rbk.get(k) if k else None
+            return "sin anotar" if not r else \
+                f"{r.get('n')}{(' ' + r['ns']) if r.get('ns') else ''} · S{r.get('s')} E{r.get('e')} · {round(float(r.get('L') or 0))} m"
+
+        def draw():
+            box.clear_widgets()
+            box.add_widget(lbl("Anote cuál es la hilera real de cada hilera del diseño, para ver sus plantas. "
+                               "Esto no mueve el dibujo ni quita el ajuste GPS. Ya viene la más cercana a cada una; "
+                               "corrija las que no calcen.", 12, False, theme.MUTED))
+            for i, row in enumerate(dd["rows"]):
+                line = MDBoxLayout(size_hint_y=None, height=dp(36), spacing=dp(4))
+                line.add_widget(lbl(f"[b]{row['name']}[/b] {ic('arrow-right', '#5B6B60', 12)} {label(keys[i])}", 12))
+                line.add_widget(pill("Cambiar", lambda i=i: choose(i), False, 76, GREEN, 32, 12))
+                box.add_widget(line)
+                x = sug[i] if i < len(sug) else {}
+                if not keys[i] and x.get("near"):
+                    box.add_widget(lbl(f"La más cercana es la {x.get('near_n')}, a {T.fmt_m(float(x.get('near_dist') or 0))} m "
+                                       "(lejos para ser de esta hilera).", 11, False, "#C77D00"))
+
+        def choose(i):
+            from ui.common import form_dialog as fd
+            fld = field("Número de la hilera real", "", "int")
+            b2 = MDBoxLayout(orientation="vertical", adaptive_height=True, spacing=dp(4))
+            b2.add_widget(fld)
+            res = MDBoxLayout(orientation="vertical", adaptive_height=True, spacing=dp(4))
+            b2.add_widget(res)
+            dlg = {}
+
+            def pick(k):
+                keys[i] = k
+                draw()
+                if dlg.get("d"):
+                    dlg["d"].dismiss()
+
+            def find(*_):
+                res.clear_widgets()
+                res.add_widget(pills_row([("Ninguna", lambda: pick(None), False, None, GREEN)], 34))
+                try:
+                    n = int(fld.text)
+                except ValueError:
+                    return
+                hits = [r for r in real_rows if r["n"] == n][:8]
+                if not hits:
+                    res.add_widget(lbl(f"No hay una hilera {n} en este predio.", 12, False, theme.MUTED))
+                for r in hits:
+                    res.add_widget(pills_row([(label(r["key"]), lambda k=r["key"]: pick(k), False, None, GREEN)], 34))
+            fld.bind(text=find)
+            find()
+            dlg["d"] = fd(f"{dd['rows'][i]['name']}: ¿qué hilera real es?", b2, lambda _: True, ok_text="CERRAR")
+
+        draw()
+        sv = ScrollView(size_hint_y=None, do_scroll_x=False)
+        sv.add_widget(box)
+        from kivy.core.window import Window
+        box.bind(height=lambda *_: setattr(sv, "height", min(box.height, Window.height * .6)))
+        sv.height = min(box.height or dp(300), Window.height * .6)
+
+        def ok(_):
+            save_gps_rows(_store(), dd["uid"], self.p["code"], keys)
+            from ui.design_ui import sync_now
+            sync_now()
+            app().toast("Hileras reales anotadas (el dibujo y el ajuste GPS no cambian)")
+            self.load_trials()
+            self.info(dd["uid"])
+        form_dialog(f"«{dd['name']}» · qué hilera real es cada una", sv, ok, ok_text="GUARDAR")
 
     def pick_rows_dialog(self, d):
         """La hilera real de cada hilera del diseño, a mano (sirve aunque se llamen «Hilera 1…4»).
@@ -888,11 +989,19 @@ class TrialMapScreen(PlScreen):
     def plants_card(self, d, sh):
         """Lo que Plantas sabe de las plantas de esta parcela (eventos y mediciones)."""
         key = sh.get("field_key")
-        if not key or not self.rbk:
+        if not self.rbk or (not key and not F.gps_rows(d)):
             return None
         try:
             from ui.plantas_ui import db as plant_db
-            lo, hi = F.from_south(d, self.rbk, sh["row"], sh.get("group_a", sh["a"]), sh.get("group_b", sh["b"]))
+            if key:
+                lo, hi = F.from_south(d, self.rbk, sh["row"], sh.get("group_a", sh["a"]), sh.get("group_b", sh["b"]))
+            else:                                  # ubicado con GPS: sus hileras reales anotadas (gps.rows)
+                gr = F.gps_rows(d)
+                real = self.rbk if gr["predio"] in ("", self.p["code"]) else field_rows(gr["predio"])
+                res = F.plot_range(d, real, sh["row"], sh.get("group_a", sh["a"]), sh.get("group_b", sh["b"]), self.p["plan"])
+                if not res:
+                    return None
+                key, lo, hi = res
             data = F.plants_data(plant_db(), key, lo, hi)
         except Exception as exc:  # noqa: BLE001
             print("datos de Plantas:", exc)
