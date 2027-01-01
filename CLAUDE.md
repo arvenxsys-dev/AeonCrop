@@ -74,6 +74,7 @@ Cada chat es una sesión con su propia copia: no ve lo de los otros hasta que se
 | Investigador | `claude/investigacion` | fichas de cultivos y tablas con fuentes, solo en `investigacion/`; no toca código |
 | Ideas y mejoras | ninguna | conversa las ideas de la persona y propone cómo integrarlas; lo aprobado se lo pasa al coordinador; no toca archivos |
 | Análisis de mis datos | ninguna | analiza en solo lectura lo que la app guarda en Drive; su memoria vive en el Drive de la persona, nunca en el repositorio |
+| Comercial y difusión | ninguna | prospección comercial, competencia e Instagram; propone mejoras a «Ideas y mejoras»; lo comercial es privado y nunca va al repositorio |
 
 **Todo pasa por el coordinador.** La persona usuaria pide el trabajo en el chat coordinador y él lo
 encarga al chat que corresponde. Si la persona te pide algo directamente, avísale al coordinador
