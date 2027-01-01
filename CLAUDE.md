@@ -38,6 +38,8 @@ propio predio. Detalle en `README.md`; ideas en `IDEAS.md`.
 - **GPS**: las marcas del teléfono pesan según su precisión, o «tal cual» si la persona lo elige; el
   ajuste se guarda solo y siempre se puede volver a como estaba. Imagen satelital de Esri por defecto;
   Mapbox es opcional, con la clave de la persona guardada solo en su teléfono.
+- **Cupo**: el coordinador usa el modelo más alto; los otros chats, uno más simple (Sonnet), con
+  conversaciones cortas: lo que hay que saber vive en esta guía y en el código, no en el chat.
 - **Sincronización**: un guardado nunca pisa algo más nuevo, y un cambio solo se da por enviado si es el
   mismo que se subió.
 
@@ -48,7 +50,7 @@ propio predio. Detalle en `README.md`; ideas en `IDEAS.md`.
 - La app se siente «pegada a ratos»: esperar el registro de Ajustes › Registro de errores › Tiempos.
 - Después de la prueba en terreno: tamaño de las marcas del mapa GPS y si se usa Mapbox.
 - Por decidir: las mediciones de Plantas siguen agrupadas de mayo a abril; mantener o no el estado 08 de
-  frambuesa; pasar los chats de área a un modelo más simple para ahorrar cupo.
+  frambuesa.
 - Rumbo universal: dibujar el predio propio, hileras y cuarteles con ayuda, NDVI. Al liberar la app, que
   no traiga de base predios de una empresa (hoy no se borran).
 
