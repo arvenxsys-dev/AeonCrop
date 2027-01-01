@@ -261,7 +261,7 @@ class DriveSync:
         if bundle["changes"] or (sent_hash or {}).get("value") != settings_hash:
             for fo in folders:
                 self._put(fo, f"{_stamp()}-{device}.json", sync.dumps(bundle))
-            sync.mark_exported(db, bundle)
+            sync.mark_exported(db, bundle, self.data_dir)
             db.execute("INSERT OR REPLACE INTO sync_state(key, value) VALUES ('settings_sent', ?)",
                        (settings_hash,))
             stats["sent"] = len(bundle["changes"])

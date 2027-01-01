@@ -118,3 +118,26 @@ console.log(JSON.stringify(out));""" % (json.dumps("file://" + os.path.join(ROOT
     f = dict(d, gps=None, field={"predio": "AM", "keys": ["a", "b", "c", "d"], "head": "N", "shifts": {"0": 1.5}})
     r = json.loads(G.fit_json(json.dumps(f), "hileras", json.dumps({"orden": out[2]["orden"], "rows": f["rows"] + [{"name": "N", "items": []}]})))
     assert r["ok"] and r["design"]["field"]["keys"] == ["a", "b", "c", "d", None] and r["design"]["field"]["shifts"] == {"0": 1.5}
+
+
+def test_hileras_reales_se_guardan_igual_que_en_la_app(tmp_path):
+    """setGpsRows (trialmap.js) = field_link.set_gps_rows, también en un ensayo ubicado a mano, sin «gps»."""
+    import shutil
+    import field_link
+    if not shutil.which("node"):
+        pytest.skip("sin Node.js")
+    src = open(os.path.join(ROOT, "web", "trialmap.js"), encoding="utf-8").read()
+    i = src.index("export function setGpsRows")
+    fn = src[i:src.index("\n}\n", i) + 3].replace("export ", "")
+    base = [{}, {"gps": {"marks": [{"key": "0:head"}]}}, {"gps": {"rows": {"predio": "X", "keys": ["a", "b"]}}}]
+    casos = [(d, k) for d in base for k in (["k1", None], [None, None])]
+    js = tmp_path / "r.mjs"
+    js.write_text(fn + f"const c = {json.dumps(casos)}; for (const [d, k] of c) setGpsRows(d, 'AM', k); console.log(JSON.stringify(c.map((x) => x[0])));")
+    web = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
+    app = []
+    for d, k in casos:
+        d = dict(json.loads(json.dumps(d)), rows=[{}, {}])
+        field_link.set_gps_rows(d, "AM", k)
+        d.pop("rows")
+        app.append(d)
+    assert web == app
