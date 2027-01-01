@@ -25,6 +25,11 @@ Cada chat es una sesión con su propia copia: no ve lo de los otros hasta que se
 | Ideas y mejoras | ninguna | no toca archivos: conversa cada idea, propone cómo integrarla y la encarga al chat que corresponde |
 | Análisis de mis datos | ninguna | no toca el repositorio: analiza en solo lectura lo que la app guarda en Drive; su memoria vive en el Drive de la persona, nunca aquí |
 
+**Todo pasa por el coordinador.** La persona usuaria pide el trabajo en el chat coordinador y él lo
+encarga al chat que corresponde. Si la persona te pide algo directamente, avísale al coordinador
+(`send_message`) antes de empezar y sigue lo que él diga. No te encargues trabajo con otros chats:
+responde solo lo que el coordinador te pidió y avísale al terminar.
+
 1. Al empezar: `git fetch origin claude/lab-1.2` y partir de ahí (o unirla a tu rama).
 2. Trabaja en tu rama y en los archivos de tu área. Si necesitas uno de otra área, avísalo en tu respuesta.
 3. `main.py`, `database.py` y `web/app.js` son grandes y compartidos: cambios mínimos, sin reordenar
