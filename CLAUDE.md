@@ -116,6 +116,21 @@ pytest -q tests/test_core.py & pytest -q tests --ignore=tests/test_core.py & wai
 - El mulch del modelo 3D: `node lab/frambuesa3d/prueba.mjs`.
 - Las pruebas no reemplazan ver la app: si no se probó en un teléfono, dilo.
 
+## Cómo escribir código
+
+Vale para cada cambio nuevo; no se reescribe código que ya funciona.
+
+- Antes de escribir, lee el código relacionado y reutiliza lo que ya existe (funciones, pantallas, estilos).
+- Haz el cambio más chico que resuelva la tarea completa, incluidos las pruebas y los lugares que usan lo
+  que cambias.
+- No agregues funciones, opciones ni dependencias que nadie pidió.
+- Corrige la causa del error, no solo el síntoma.
+- Nunca recortes seguridad, validación de datos, manejo de errores, accesibilidad ni protección contra
+  pérdida de datos.
+- Deja una prueba chica cuando haya lógica nueva importante.
+- Al terminar, di qué no se hizo o no se comprobó.
+- Si tienes el skill `ponytail`, úsalo en nivel full para las tareas de código.
+
 ## Reglas del código
 
 - **El repositorio es público.** No agregar datos personales, claves, ni planes o datos privados de una
